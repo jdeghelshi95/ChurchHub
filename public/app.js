@@ -221,7 +221,7 @@ function dayMarks(d){const cant=[],ok=[];for(const p of L.data.people){if(saidNo
 function markStrip(d){const {cant,ok}=dayMarks(d);if(!cant.length&&!ok.length)return '';
   return `<div class="marks">${cant.length?`<div><div class="small muted">Marked can\u2019t serve</div><div class="chips">${cant.map(p=>chip(p,'no',XIC)).join('')}</div></div>`:''}
   ${ok.length?`<div><div class="small muted">Marked available</div><div class="chips">${ok.map(p=>chip(p,'yes',CHK)).join('')}</div></div>`:''}</div>`}
-const NAV=[['Scheduling',0,[['schedule','Schedule'],['avail','Availability'],['remind','Reminder',1]]],['Supervisor tools',0,[['att','Attendance'],['stats','Attendance stats',1],['profile','Volunteer profiles',1],['guides','Guides']]],['Admin tools',0,[['days','Volunteers',1],['roles','Roles',1],['people','People & numbers',1],['shirts','Shirts',1]]]];
+const NAV=[['Overview',0,[['pastor','Pastoral view']]],['Scheduling',0,[['schedule','Schedule'],['avail','Availability'],['remind','Reminder',1]]],['Supervisor tools',0,[['att','Attendance'],['stats','Attendance stats',1],['profile','Volunteer profiles',1],['guides','Guides']]],['Admin tools',0,[['days','Volunteers',1],['roles','Roles',1],['people','People & numbers',1],['shirts','Shirts',1]]]];
 function navBar(){const gs=NAV.map(([l,,t])=>[l,t.filter(x=>can()||!x[2])]).filter(g=>g[1].length);const cur=gs.find(g=>g[1].some(x=>x[0]===L.tab))||gs[0];
   return `<nav class="nav" aria-label="Dashboard sections"><div class="groups">${gs.map(([l,t])=>`<button data-t="${t[0][0]}" aria-pressed="${l===cur[0]}">${l}</button>`).join('')}</div>
   <div class="subs">${cur[1].map(([t,l])=>`<button data-t="${t}" aria-pressed="${t===L.tab}">${l}</button>`).join('')}</div></nav>`}
@@ -233,7 +233,7 @@ function leaderView(){
     if(!id||a?.a==='no')issues.push({s,r,a,id});else if(wrongDay(id,s.date,r))issues.push({s,r,a,id,wrong:1})}
   app.innerHTML=`<div class="top"><div><p class="muted">Team dashboard${can()?'':' \u00b7 Supervisor view'}</p><h1>${APP_NAME}</h1></div><div class="row">${V.token?'<button id="mine">My schedule</button>':''}<button id="refresh">Refresh</button><button class="link" id="out">Sign out</button></div></div>
   ${navBar()}
-  ${L.tab==='stats'?statsView():L.tab==='profile'?profileView():L.tab==='avail'?availView():L.tab==='remind'?remindView():L.tab==='shirts'?shirtsView():L.tab==='guides'?guidesView():L.tab==='people'?peopleView():L.tab==='roles'?rolesView():L.tab==='days'?offView():L.tab==='att'?attView():`
+  ${L.tab==='pastor'?pastorView():L.tab==='stats'?statsView():L.tab==='profile'?profileView():L.tab==='avail'?availView():L.tab==='remind'?remindView():L.tab==='shirts'?shirtsView():L.tab==='guides'?guidesView():L.tab==='people'?peopleView():L.tab==='roles'?rolesView():L.tab==='days'?offView():L.tab==='att'?attView():`
   <section class="panel"><div class="row"><select id="month" class="grow" aria-label="Month">${list.map(m=>`<option value="${m}"${m===L.month?' selected':''}>${monthName(m)}${months[m].live?' (live)':''}</option>`).join('')}</select>
   <span class="pill ${mo.live?'yes':'wait'}">${mo.live?'Live':'Not posted'}</span></div>
   ${can()?`<div class="row"><button class="primary" id="post">${mo.live?'Take this month down':'Post this month'}</button>${mo.live?'<button id="share">Copy message for volunteers</button>':''}</div>
@@ -250,6 +250,7 @@ function leaderView(){
   const mi=document.getElementById('mine');if(mi)mi.onclick=()=>{location.hash=''};
   document.getElementById('refresh').onclick=()=>leaderCall({action:'load'},'Up to date.');
   app.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{L.tab=b.dataset.t;leaderView()});
+  if(L.tab==='pastor')return bindPastor();
   if(L.tab==='stats')return bindStats();
   if(L.tab==='profile')return bindProfile();
   if(L.tab==='avail')return bindAvail();
@@ -377,6 +378,63 @@ function statsView(){
 function bindStats(){app.querySelectorAll('[data-sr]').forEach(b=>b.onclick=()=>{L.sr=+b.dataset.sr;leaderView()});
   app.querySelectorAll('[data-sv]').forEach(b=>b.onclick=()=>{L.sv=b.dataset.sv;keep(leaderView)});
   app.querySelectorAll('[data-prof]').forEach(b=>b.onclick=()=>{L.pid=b.dataset.prof;L.tab='profile';leaderView();scrollTo(0,0)})}
+/* ---------- Pastoral view: every team's coverage and attendance on one calendar ---------- */
+// Health of one service: red when a slot is open or someone can't serve, yellow while anyone hasn't replied
+// or is on a day they didn't pick, green when every slot is filled and confirmed. Past dates use attendance instead.
+const HEALTH={g:['yes','Covered'],y:['wait','Waiting on replies'],r:['no','Missing people'],p:['','Not marked yet']};
+function svcHealth(s,group){
+  const roles=ROLES.filter(r=>r in s.slots&&(!group||GROUP[r]===group));const t={open:0,cant:0,wait:0,ok:0,P:0,T:0,M:0,E:0,un:0,n:roles.length};
+  for(const r of roles){const id=s.slots[r];
+    if(s.date<today){const m=L.data.attendance?.[key(s.date,r)]?.s;if(!id)t.open++;else if(m)t[m]++;else t.un++;continue}
+    const a=answerOf(id,s.date,r);if(!id)t.open++;else if(a?.a==='no')t.cant++;else if(!a||wrongDay(id,s.date,r))t.wait++;else t.ok++}
+  if(!t.n)t.h='';
+  else if(s.date<today)t.h=t.M||t.open?'r':t.T?'y':t.un?'p':'g';
+  else t.h=t.open||t.cant?'r':t.wait?'y':'g';
+  return t}
+const svcOn=d=>Object.values(L.data.months).flatMap(m=>m.services).find(s=>s.date===d);
+function healthNote(t,past){if(!t.h)return '';
+  if(past)return t.M||t.open?`${t.M+t.open} missed`:t.T?`${t.T} late`:t.un?`${t.un} to mark`:'All there';
+  return t.open+t.cant?`${t.open+t.cant} short`:t.wait?`${t.wait} waiting`:'Full'}
+function teamStats(){
+  const since=addDays(today,-90);const out={};
+  for(const g of Object.keys(GROUPS))out[g]={slots:0,ok:0,wait:0,short:0,P:0,T:0,M:0,next:''};
+  for(const s of Object.values(L.data.months).flatMap(m=>m.services)){if(s.date<today)continue;
+    for(const g of Object.keys(GROUPS)){const t=svcHealth(s,g);if(!t.n)continue;const o=out[g];o.slots+=t.n;o.ok+=t.ok;o.wait+=t.wait;o.short+=t.open+t.cant;
+      if(t.open+t.cant&&(!o.next||s.date<o.next))o.next=s.date}}
+  for(const [k,v] of Object.entries(L.data.attendance||{})){const [d,r]=k.split('|');if(d<since||d>today||!GROUP[r])continue;const o=out[GROUP[r]];if(v.s in o)o[v.s]++}
+  return out}
+function pastorView(){
+  const m=L.pm||today.slice(0,7);const [y,mo]=m.split('-').map(Number);const n=new Date(y,mo,0).getDate();const lead=new Date(y,mo-1,1).getDay();
+  const step=k=>{const x=new Date(y,mo-1+k,1);return `${x.getFullYear()}-${pad(x.getMonth()+1)}`};const g=L.pt||'';
+  const cells=[];for(let i=0;i<lead;i++)cells.push('<span></span>');let first='';const count={g:0,y:0,r:0,p:0};
+  for(let d=1;d<=n;d++){const ds=`${m}-${pad(d)}`;const s=svcOn(ds);const t=s&&svcHealth(s,g);
+    if(!t?.h){cells.push(`<span class="c">${d}</span>`);continue}
+    count[t.h]++;if(!first||(ds>=today&&first<today))first=ds;const [,label]=HEALTH[t.h];
+    cells.push(`<button class="c h${t.h}${ds===today?' now':''}" data-pd="${ds}" aria-pressed="${ds===L.pd}" aria-label="${dayName(ds)}: ${label}, ${healthNote(t,ds<today)}"><b>${d}</b><small>${healthNote(t,ds<today)}</small></button>`)}
+  if(!L.pd||L.pd.slice(0,7)!==m||!svcOn(L.pd))L.pd=first;
+  const ts=teamStats();let up=0,full=0,short=0;
+  for(const s of Object.values(L.data.months).flatMap(x=>x.services)){if(s.date<today)continue;const h=svcHealth(s,'').h;if(!h)continue;up++;if(h==='g')full++;if(h==='r')short++}
+  const att=Object.values(ts).reduce((a,o)=>[a[0]+o.P+o.T,a[1]+o.P+o.T+o.M],[0,0]);
+  const pick=L.pd&&svcOn(L.pd);
+  const detail=pick?(()=>{const past=L.pd<today;const rs=ROLES.filter(r=>r in pick.slots&&(!g||GROUP[r]===g));
+    return `<h3>${dayName(L.pd)}</h3>${rs.map(r=>{const id=pick.slots[r];const mk=MARK[L.data.attendance?.[key(L.pd,r)]?.s||''];
+      return `<div class="slot line ${RC[GROUP[r]]}">${tag(r)}<span>${id?esc(nameOf(id)):'<span class="err">Nobody scheduled</span>'}</span>${past?(id?`<span class="pill ${mk[0]}">${mk[1]}</span>`:'<span class="pill no">Open</span>'):statusPill(answerOf(id,L.pd,r),!id,wrongDay(id,L.pd,r))}</div>`}).join('')}`})():'<p class="small muted">No services this month.</p>';
+  const badge=o=>o.short?`<span class="pill no">${XIC}${o.short} short</span>`:o.wait?`<span class="pill wait">${o.wait} waiting</span>`:o.slots?`<span class="pill yes">${CHK}Covered</span>`:'<span class="pill">No dates</span>';
+  const rate=o=>{const t=o.P+o.T+o.M;return t?Math.round((o.P+o.T)/t*100)+'%':'—'};
+  return `<section class="panel"><h2>Pastoral view</h2><p class="small muted">How every team is doing. Upcoming dates show who still needs to be scheduled or confirmed. Past dates show attendance. Tap a day to see each role.</p></section>
+  <section class="panel stats"><div><b>${up}</b><span class="small muted">Upcoming services</span></div><div><b>${full}</b><span class="small muted">Fully covered</span></div><div><b>${short}</b><span class="small muted">Missing people</span></div><div><b>${att[1]?Math.round(att[0]/att[1]*100)+'%':'—'}</b><span class="small muted">Show-up, 90 days</span></div></section>
+  <section class="panel"><h2>Teams</h2><div class="scroll"><table class="st"><thead><tr><th>Team</th><th>Status</th><th>Confirmed</th><th>Next gap</th><th>Show-up</th><th>Missed</th></tr></thead><tbody>
+  ${Object.entries(ts).map(([k,o])=>`<tr><td>${gtag(k)}</td><td>${badge(o)}</td><td>${o.ok} of ${o.slots}</td><td>${o.next?dt(o.next).toLocaleDateString('en-US',{month:'short',day:'numeric'}):'—'}</td><td>${rate(o)}</td><td>${o.M}</td></tr>`).join('')}</tbody></table></div>
+  <p class="small muted">Confirmed and next gap count upcoming dates. Show-up and missed count the last 90 days of attendance marks.</p></section>
+  <section class="panel"><div class="calnav"><button data-pm="${step(-1)}" aria-label="Previous month">←</button><h2>${monthName(m)}</h2><button data-pm="${step(1)}" aria-label="Next month">→</button></div>
+  <div class="tabs"><button data-pt="" aria-pressed="${!g}">All teams</button>${Object.keys(GROUPS).map(k=>`<button data-pt="${k}" aria-pressed="${k===g}">${esc(GROUPS[k])}</button>`).join('')}</div>
+  <div class="cal pcal">${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(w=>`<span class="wd">${w}</span>`).join('')}${cells.join('')}</div>
+  <div class="key small">${Object.entries(HEALTH).map(([k,[,l]])=>`<span><i class="h${k}"></i>${l}${count[k]?` (${count[k]})`:''}</span>`).join('')}</div>
+  <div>${detail}</div></section>`}
+function bindPastor(){
+  app.querySelectorAll('[data-pm]').forEach(b=>b.onclick=()=>{L.pm=b.dataset.pm;L.pd=null;leaderView()});
+  app.querySelectorAll('[data-pt]').forEach(b=>b.onclick=()=>{L.pt=b.dataset.pt;keep(leaderView)});
+  app.querySelectorAll('[data-pd]').forEach(b=>b.onclick=()=>{L.pd=b.dataset.pd;keep(leaderView)})}
 // Every date this person was scheduled, newest first, with its attendance mark if one was given.
 function historyOf(id){const att=L.data.attendance||{};const out=[];
   for(const [k,v] of Object.entries(att))if(v.id===id){const [date,role]=k.split('|');out.push({date,role,s:v.s})}
