@@ -35,7 +35,7 @@ export function ShirtPicker() {
       <div className="grid grid-cols-4 gap-2">
         {SHIRT_SIZES.map((s) => (
           <button key={s} type="button" disabled={busy} aria-pressed={s === data.shirt} onClick={() => pick(s)}
-            className={cn('min-h-11 rounded-xl text-sm font-semibold ring-1 transition active:scale-95', s === data.shirt ? 'bg-indigo-600 text-white ring-indigo-600' : 'bg-white text-gray-800 ring-gray-300 hover:bg-gray-50 dark:bg-white/5 dark:text-gray-200 dark:ring-white/10')}>
+            className={cn('min-h-11 rounded-xl text-sm font-semibold ring-1 transition active:scale-95', s === data.shirt ? 'bg-accent-600 text-white ring-accent-600' : 'bg-white text-gray-800 ring-gray-300 hover:bg-gray-50 dark:bg-white/5 dark:text-gray-200 dark:ring-white/10')}>
             {s}
           </button>
         ))}

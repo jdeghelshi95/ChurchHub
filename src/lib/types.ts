@@ -38,6 +38,15 @@ export type LeaderData = {
   guides: Record<string, Guide[]>;
   shirtsOff: boolean;
   shirts: Record<string, string>;
+  /** Date → person id → where else they serve that day, like "Kids · Preschool teacher". */
+  busy: Record<string, Record<string, string>>;
+  /** The Kids and Band schedules, for the pastoral view. */
+  ministries: {
+    kids: { date: string; title: string; slots: { label: string; personId: string }[] }[];
+    band: { date: string; title: string; players: { id: string; part: string }[]; songs: number }[];
+  };
+  /** The signed-in volunteer's Kids Ministry role, if any. */
+  kidsRole: string | null;
 };
 
 export type MemberSlot = { name: string; me: boolean };
@@ -55,6 +64,12 @@ export type MemberData = {
   days: string;
   canMon: boolean;
   access: Access | null;
+  theme: string;
+  /** Upcoming dates they serve in other ministries. */
+  other: { date: string; what: string }[];
+  /** Their Kids Ministry and Band roles, if any. */
+  kids: string | null;
+  band: string | null;
   myGroups: string[];
   guides: Record<string, Guide[]>;
   shirtOpen: boolean;

@@ -53,9 +53,14 @@ export function LeaderProvider({ children }: { children: ReactNode }) {
     } else toast((e as Error).message);
   }, [toast]);
 
+  // Requests are numbered so a slow refresh can't overwrite the answer to a newer change.
+  const sent = useRef(0);
+  const applied = useRef(0);
   const act = useCallback<LeaderState['act']>(async (body, done) => {
     try {
-      receive(await post<LeaderData>('/api/leader', body, headers()));
+      const n = ++sent.current;
+      const d = await post<LeaderData>('/api/leader', body, headers());
+      if (n > applied.current) { applied.current = n; receive(d); }
       if (done) toast(done);
       return true;
     } catch (e) {

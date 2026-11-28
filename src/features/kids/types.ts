@@ -1,0 +1,68 @@
+// Shapes of the Kids Ministry data the API sends (api/kids.js).
+
+export type Diapers = 'no' | 'diapers' | 'pullups' | 'training';
+export type Kid = {
+  id: string; name: string; birth: string;
+  allergies: string; medical: string; diapers: Diapers; bottle: string; food: string; notes: string;
+  /** Filled in for staff: their age today and the room they belong in. */
+  age?: number; roomId?: string;
+};
+export type Adult = { id: string; name: string; relation: string; phone: string };
+export type Room = { id: string; name: string; min: number; max: number };
+export type Entry = {
+  fid: string; kidId: string; name: string; roomId: string; code: string; inAt: string; by: string;
+  outAt?: string; outBy?: string; printedAt?: string;
+  /** For staff: the child's details, age and parent. */
+  info?: (Kid & { age: number; parent: string; phone: string; pickup: string }) | null;
+};
+export type Message = { from: 'parent' | 'staff'; name: string; text: string; at: string };
+export type LabelDesign = { header: string; footer: string; age: boolean; room: boolean; allergy: boolean; medical: boolean; parent: boolean; date: boolean; big: boolean };
+export type StaffRole = 'lead' | 'teacher' | 'assistant' | 'checkin';
+
+export type ParentData = {
+  token?: string;
+  family: { id: string; parent: string; phone: string; adults: Adult[]; kids: Kid[]; theme?: string; hasPin: boolean };
+  date: string;
+  rooms: Room[];
+  entries: Entry[];
+  /** Today's pickup code for this family, once checked in. */
+  code: string;
+  /** Set when staff asked the family to come pick up. */
+  reminder: { at: string; by: string } | null;
+  chat: Message[];
+  unread: boolean;
+  /** Kid id → number of visits. */
+  history: Record<string, number>;
+  kidRooms: Record<string, string>;
+};
+
+export type StaffFamily = { id: string; parent: string; phone: string; hasPin: boolean; adults: Adult[]; code: string; kids: (Kid & { age: number; roomId: string })[] };
+export type Material = { id: string; title: string; video: string; link: string; note: string; by: string; at: string };
+export type KidsSlot = { id: string; roomId: string; role: 'teacher' | 'assistant' | 'checkin'; label: string; personId: string };
+export type KidsService = { id: string; date: string; title: string; slots: KidsSlot[] };
+
+export type StaffData = {
+  me: { level: StaffRole | 'admin'; name: string; id?: string };
+  date: string;
+  rooms: Room[];
+  label: LabelDesign;
+  entries: Entry[];
+  reminders: Record<string, { at: string; by: string }>;
+  families: StaffFamily[];
+  chats: { fid: string; parent: string; kids: string; messages: Message[]; unread: boolean; last: string }[];
+  materials: Record<string, Material[]>;
+  schedule: KidsService[];
+  busy: Record<string, Record<string, string>>;
+  team: { id: string; name: string; role: StaffRole }[];
+  attendance: { perDate: { date: string; count: number }[]; perKid: Record<string, { n: number; last: string; name: string }> };
+  /** Everyone in Church Hub, for leaders managing the team. */
+  staff: { id: string; name: string; kids: { role: StaffRole } | null; media: boolean }[];
+  /** Set after creating a family, so the page can open it. */
+  newFamily?: string;
+};
+
+export const DIAPER_LABEL: Record<Diapers, string> = { no: 'No', diapers: 'Diapers', pullups: 'Pull-ups', training: 'Potty training' };
+export const ROLE_LABEL: Record<string, string> = { lead: 'Kids Ministry lead', teacher: 'Teacher', assistant: 'Assistant teacher', checkin: 'Check-in desk', admin: 'Admin' };
+export const roomName = (rooms: Room[], id?: string) => rooms.find((r) => r.id === id)?.name || 'Room';
+export const timeOf = (iso: string) => new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+export const fmtPhone = (p: string) => (p ? `(${p.slice(0, 3)}) ${p.slice(3, 6)}-${p.slice(6)}` : '');

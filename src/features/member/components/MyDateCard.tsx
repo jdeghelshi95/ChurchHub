@@ -66,7 +66,7 @@ export function MyDateCard({ date, role }: { date: string; role: string }) {
       </div>
       <div className="grid content-center justify-items-start gap-1.5">
         <RoleTag role={role} />
-        <span className="text-lg font-semibold text-indigo-600 dark:text-indigo-300">Setup {setupAt(date)}</span>
+        <span className="text-lg font-semibold text-accent-600 dark:text-accent-300">Setup {setupAt(date)}</span>
         {answer ? (
           answer.a === 'yes' ? <Badge tone="g" icon={<CheckIcon className="size-3" />}>Confirmed</Badge> : <Badge tone="r" icon={<XIcon className="size-3" />}>Unable to serve</Badge>
         ) : (

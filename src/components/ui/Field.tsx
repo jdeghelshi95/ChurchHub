@@ -2,20 +2,23 @@ import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTML
 import { cn } from '@/lib/cn';
 
 const control =
-  'block w-full min-w-0 rounded-xl border-0 bg-white px-3.5 py-2.5 text-base text-gray-900 shadow-sm ring-1 ring-gray-300 ring-inset placeholder:text-gray-400 ' +
-  'focus:ring-2 focus:ring-indigo-500 focus:outline-none sm:text-sm dark:bg-white/5 dark:text-white dark:ring-white/10 dark:placeholder:text-gray-500 dark:focus:ring-indigo-400';
+  'block min-w-0 rounded-xl border-0 bg-white px-3.5 py-2.5 text-base text-gray-900 shadow-sm ring-1 ring-gray-300 ring-inset placeholder:text-gray-400 ' +
+  'focus:ring-2 focus:ring-accent-500 focus:outline-none sm:text-sm dark:bg-white/5 dark:text-white dark:ring-white/10 dark:placeholder:text-gray-500 dark:focus:ring-accent-400';
+
+/** Full width unless the caller gives a width of its own, like w-20. */
+const width = (className?: string) => (/(^|\s)w-/.test(className || '') ? '' : 'w-full');
 
 export function Input({ className, ...rest }: InputHTMLAttributes<HTMLInputElement>) {
-  return <input className={cn(control, 'min-h-11', className)} {...rest} />;
+  return <input className={cn(control, width(className), 'min-h-11', className)} {...rest} />;
 }
 
 export function Textarea({ className, ...rest }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
-  return <textarea className={cn(control, 'min-h-28', className)} {...rest} />;
+  return <textarea className={cn(control, 'w-full', 'min-h-28', className)} {...rest} />;
 }
 
 export function Select({ className, children, ...rest }: SelectHTMLAttributes<HTMLSelectElement>) {
   return (
-    <select className={cn(control, 'min-h-11 appearance-none bg-[length:16px] bg-[right_12px_center] bg-no-repeat pr-9', className)} style={{ backgroundImage: CHEVRON }} {...rest}>
+    <select className={cn(control, width(className), 'min-h-11 appearance-none bg-[length:16px] bg-[right_12px_center] bg-no-repeat pr-9', className)} style={{ backgroundImage: CHEVRON }} {...rest}>
       {children}
     </select>
   );
@@ -36,7 +39,7 @@ export function Field({ label, hint, htmlFor, children }: { label: ReactNode; hi
 export function Checkbox({ label, className, ...rest }: InputHTMLAttributes<HTMLInputElement> & { label: ReactNode }) {
   return (
     <label className={cn('inline-flex min-h-9 cursor-pointer items-center gap-2 text-sm text-gray-800 dark:text-gray-200', className)}>
-      <input type="checkbox" className="size-4.5 rounded border-gray-300 accent-indigo-600" {...rest} />
+      <input type="checkbox" className="size-4.5 rounded border-gray-300 accent-accent-600" {...rest} />
       {label}
     </label>
   );

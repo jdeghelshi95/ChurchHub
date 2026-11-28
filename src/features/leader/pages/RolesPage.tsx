@@ -42,7 +42,7 @@ export function RolesPage() {
                     const k = p.id + '|' + g;
                     return (
                       <td key={g} className="px-2 py-2 text-center">
-                        <input type="checkbox" className="size-5 accent-indigo-600" aria-label={`${groupLabel(g)}: ${p.name}`} checked={local[k] ?? !!p.roles[g]} onChange={(e) => toggle(p.id, g, e.target.checked)} />
+                        <input type="checkbox" className="size-5 accent-accent-600" aria-label={`${groupLabel(g)}: ${p.name}`} checked={local[k] ?? !!p.roles[g]} onChange={(e) => toggle(p.id, g, e.target.checked)} />
                       </td>
                     );
                   })}

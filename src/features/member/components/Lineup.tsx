@@ -31,9 +31,9 @@ export function Lineup({ months }: { months: MemberData['months'] }) {
               </summary>
               <ul className="mt-3 grid gap-1.5">
                 {ROLES.filter((r) => s.slots[r]).map((r) => (
-                  <li key={r} className={cn('grid grid-cols-[8rem_minmax(0,1fr)] items-center gap-3 rounded-lg border-l-4 py-1.5 pl-3', s.slots[r].me && 'bg-indigo-50 dark:bg-indigo-400/10')} style={{ borderColor: groupInk(groupOf(r))[0] }}>
+                  <li key={r} className={cn('grid grid-cols-[8rem_minmax(0,1fr)] items-center gap-3 rounded-lg border-l-4 py-1.5 pl-3', s.slots[r].me && 'bg-accent-50 dark:bg-accent-400/10')} style={{ borderColor: groupInk(groupOf(r))[0] }}>
                     <RoleTag role={r} mine={s.slots[r].me} className="justify-self-start" />
-                    <span className={cn('truncate text-sm', s.slots[r].me ? 'font-semibold text-indigo-700 dark:text-indigo-300' : s.slots[r].name ? 'text-gray-800 dark:text-gray-200' : 'text-gray-400 italic')}>{s.slots[r].name || 'Open'}</span>
+                    <span className={cn('truncate text-sm', s.slots[r].me ? 'font-semibold text-accent-700 dark:text-accent-300' : s.slots[r].name ? 'text-gray-800 dark:text-gray-200' : 'text-gray-400 italic')}>{s.slots[r].name || 'Open'}</span>
                   </li>
                 ))}
               </ul>

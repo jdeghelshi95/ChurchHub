@@ -12,6 +12,29 @@
   @keyframes float { 0%, 100% { transform: translate(0, 0) } 50% { transform: translate(14px, -10px) } }
 }
 
+/* The accent colour follows the person's theme. Each shade mixes the theme colour with white or black. */
+@theme inline {
+  --color-accent-50: color-mix(in oklab, var(--accent) 7%, white);
+  --color-accent-100: color-mix(in oklab, var(--accent) 14%, white);
+  --color-accent-200: color-mix(in oklab, var(--accent) 28%, white);
+  --color-accent-300: color-mix(in oklab, var(--accent) 48%, white);
+  --color-accent-400: color-mix(in oklab, var(--accent) 72%, white);
+  --color-accent-500: color-mix(in oklab, var(--accent) 88%, white);
+  --color-accent-600: var(--accent);
+  --color-accent-700: color-mix(in oklab, var(--accent) 84%, black);
+  --color-accent-800: color-mix(in oklab, var(--accent) 68%, black);
+  --color-accent-900: color-mix(in oklab, var(--accent) 52%, black);
+  --color-accent-950: color-mix(in oklab, var(--accent) 36%, black);
+}
+:root, [data-theme=indigo] { --accent: #4f46e5; }
+[data-theme=teal] { --accent: #0d9488; }
+[data-theme=blue] { --accent: #2563eb; }
+[data-theme=purple] { --accent: #9333ea; }
+[data-theme=pink] { --accent: #db2777; }
+[data-theme=red] { --accent: #dc2626; }
+[data-theme=orange] { --accent: #ea580c; }
+[data-theme=green] { --accent: #16a34a; }
+
 @layer base {
   html { -webkit-text-size-adjust: 100%; }
   body { @apply bg-gray-50 text-gray-900 antialiased dark:bg-gray-950 dark:text-gray-100; }
@@ -30,3 +53,26 @@
   .blob { animation: float 9s ease-in-out infinite }
   .blob + .blob { animation-duration: 12s; animation-direction: reverse }
 }
+
+/* Kids Ministry labels and the door poster. They are drawn into #print-root and only appear when printing. */
+#print-root { display: none; }
+@media print {
+  @page { margin: 3mm; }
+  body { background: #fff !important; color: #000; }
+  #root { display: none !important; }
+  #print-root { display: block; }
+}
+.label { display: grid; grid-template-columns: 1fr auto; gap: 3mm; align-items: center; width: 58mm; padding: 2mm; break-after: page; font: 500 10pt/1.25 Inter, sans-serif; color: #000; background: #fff; }
+.label.big { width: 90mm; font-size: 13pt; }
+.label.big .lname { font-size: 30pt; }
+.label.big .lcode, .label.big .lcode svg { width: 28mm; height: auto; }
+.lhead { grid-column: 1 / -1; font: 700 9pt/1.1 Inter, sans-serif; letter-spacing: .06em; text-transform: uppercase; border-bottom: 1pt solid #000; padding-bottom: 1mm; }
+.lname { font: 800 22pt/1 Inter, sans-serif; letter-spacing: -.01em; }
+.lwarn { border: 1.5pt solid #000; padding: 0 1.5mm; font-weight: 700; width: fit-content; margin-block: 1mm; }
+.lsmall { font-size: 8pt; }
+.lcode { display: grid; justify-items: center; gap: 1mm; width: 20mm; }
+.lcode svg { width: 20mm; height: 20mm; }
+.lcode b { font: 800 14pt/1 Inter, sans-serif; letter-spacing: .08em; }
+.poster { text-align: center; padding: 20mm 10mm; font: 500 16pt/1.4 Inter, sans-serif; color: #000; }
+.poster h1 { font-size: 40pt; font-weight: 800; margin: 0 0 6mm; }
+.poster svg { width: 110mm; height: 110mm; margin: 10mm auto; display: block; }

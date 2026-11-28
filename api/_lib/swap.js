@@ -1,5 +1,6 @@
 import { DAY_BIT } from '../../shared/roles.js';
 import { GROUP, pickFor, readFolder, updateJson } from './store.js';
+import { otherBusy, asOff } from './busy.js';
 
 const BIT = DAY_BIT;
 const said = (answers, id, date) => Object.entries(answers[id] || {}).some(([k, v]) => k.startsWith(date + '|') && v.a === 'no');
@@ -23,7 +24,8 @@ function choose(month, service, role, fromId, people, answers, off, on) {
 // With firm set, a slot only moves when someone who picked that day can take it.
 export async function autoSwap(fromId, targets, people, anyMonth = false, firm = false) {
   if (!targets.length) return [];
-  const [answers, off, on] = await Promise.all([readFolder('answers/'), readFolder('off/'), readFolder('on/')]);
+  const [answers, offDays, on, busy] = await Promise.all([readFolder('answers/'), readFolder('off/'), readFolder('on/'), otherBusy('production')]);
+  const off = asOff(busy, offDays);
   const today = new Date().toISOString().slice(0, 10);
   let done = [];
   await updateJson('months.json', (months) => {

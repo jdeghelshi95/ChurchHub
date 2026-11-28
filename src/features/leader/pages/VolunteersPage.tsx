@@ -72,7 +72,7 @@ export function VolunteersPage() {
             <span className="text-gray-500">Add a serving role:</span>
             {missing.map((g) => (
               <button key={g} type="button" onClick={() => act({ action: 'setWeekdays', personId: who.id, group: g, bits: '1111' }, 'Role added. Uncheck any days they can’t serve.')}
-                className="rounded-full px-2.5 py-1 text-xs font-medium text-indigo-600 ring-1 ring-indigo-200 hover:bg-indigo-50 dark:text-indigo-300 dark:ring-indigo-400/30 dark:hover:bg-white/5">
+                className="rounded-full px-2.5 py-1 text-xs font-medium text-accent-600 ring-1 ring-accent-200 hover:bg-accent-50 dark:text-accent-300 dark:ring-accent-400/30 dark:hover:bg-white/5">
                 + {groupLabel(g)}
               </button>
             ))}

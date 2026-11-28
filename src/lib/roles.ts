@@ -1,7 +1,7 @@
 import { ROLES, MONDAY_ROLES, GROUP, GROUP_LABEL, TEAMS, TEAM_OF, SHIRT_SIZES } from '../../shared/roles.js';
 
 export { ROLES, MONDAY_ROLES, TEAMS, SHIRT_SIZES };
-export type TeamId = 'media' | 'kids' | 'worship' | 'diaconado';
+export type TeamId = 'production' | 'kids' | 'band' | 'diaconado';
 
 export const groupOf = (role: string) => (GROUP as Record<string, string>)[role];
 export const groupLabel = (group: string) => (GROUP_LABEL as Record<string, string>)[group] || group;
@@ -22,12 +22,12 @@ const GROUP_TONE: Record<string, string> = {
   Photos: 'bg-pink-50 text-pink-700 ring-pink-600/20 dark:bg-pink-400/10 dark:text-pink-300 dark:ring-pink-400/25',
 };
 const TEAM_TONE: Record<TeamId, string> = {
-  media: 'bg-sky-50 text-sky-700 ring-sky-600/20 dark:bg-sky-400/10 dark:text-sky-300 dark:ring-sky-400/25',
+  production: 'bg-sky-50 text-sky-700 ring-sky-600/20 dark:bg-sky-400/10 dark:text-sky-300 dark:ring-sky-400/25',
   kids: 'bg-fuchsia-50 text-fuchsia-700 ring-fuchsia-600/20 dark:bg-fuchsia-400/10 dark:text-fuchsia-300 dark:ring-fuchsia-400/25',
-  worship: 'bg-violet-50 text-violet-700 ring-violet-600/20 dark:bg-violet-400/10 dark:text-violet-300 dark:ring-violet-400/25',
+  band: 'bg-violet-50 text-violet-700 ring-violet-600/20 dark:bg-violet-400/10 dark:text-violet-300 dark:ring-violet-400/25',
   diaconado: 'bg-amber-50 text-amber-800 ring-amber-600/20 dark:bg-amber-400/10 dark:text-amber-300 dark:ring-amber-400/25',
 };
-export const groupTone = (group: string) => GROUP_TONE[group] || TEAM_TONE[teamOfGroup(group)] || TEAM_TONE.media;
+export const groupTone = (group: string) => GROUP_TONE[group] || TEAM_TONE[teamOfGroup(group)] || TEAM_TONE.production;
 
 /** Solid colour of each group, for the left edge of a lineup row and the reminder image. */
 const GROUP_INK: Record<string, [string, string]> = {
@@ -35,14 +35,15 @@ const GROUP_INK: Record<string, [string, string]> = {
   CamSteady: ['#15703d', '#d6f2e0'], CamWireless: ['#6227c9', '#ece3ff'], Photos: ['#ad1668', '#ffdfef'],
 };
 const TEAM_INK: Record<TeamId, [string, string]> = {
-  media: ['#0369a1', '#e0f2fe'], kids: ['#a21caf', '#fae8ff'], worship: ['#6d28d9', '#ede9fe'], diaconado: ['#92400e', '#fef3c7'],
+  production: ['#0369a1', '#e0f2fe'], kids: ['#a21caf', '#fae8ff'], band: ['#6d28d9', '#ede9fe'], diaconado: ['#92400e', '#fef3c7'],
 };
-export const groupInk = (group: string) => GROUP_INK[group] || TEAM_INK[teamOfGroup(group)] || TEAM_INK.media;
+export const groupInk = (group: string) => GROUP_INK[group] || TEAM_INK[teamOfGroup(group)] || TEAM_INK.production;
 
 /** Gradient behind each team's icon. */
 export const TEAM_GRADIENT: Record<TeamId, string> = {
-  media: 'from-sky-500 to-cyan-400 shadow-sky-500/30',
+  production: 'from-sky-500 to-cyan-400 shadow-sky-500/30',
   kids: 'from-fuchsia-500 to-pink-400 shadow-fuchsia-500/30',
-  worship: 'from-violet-500 to-purple-400 shadow-violet-500/30',
+  band: 'from-violet-500 to-purple-400 shadow-violet-500/30',
   diaconado: 'from-amber-500 to-orange-400 shadow-amber-500/30',
 };
+export const teamName = (t: TeamId) => TEAMS.find((x) => x.id === t)!.name;

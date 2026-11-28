@@ -12,7 +12,7 @@ const OPTIONS: { mark: Mark; label: string; on: string; off: string }[] = [
   { mark: 'P', label: 'Present', on: 'bg-emerald-600 text-white', off: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300' },
   { mark: 'T', label: 'Tardy', on: 'bg-amber-500 text-white', off: 'bg-amber-50 text-amber-800 dark:bg-amber-400/10 dark:text-amber-300' },
   { mark: 'M', label: 'Missed', on: 'bg-rose-600 text-white', off: 'bg-rose-50 text-rose-700 dark:bg-rose-400/10 dark:text-rose-300' },
-  { mark: 'E', label: 'Excused', on: 'bg-indigo-600 text-white', off: 'bg-indigo-50 text-indigo-700 dark:bg-indigo-400/10 dark:text-indigo-300' },
+  { mark: 'E', label: 'Excused', on: 'bg-accent-600 text-white', off: 'bg-accent-50 text-accent-700 dark:bg-accent-400/10 dark:text-accent-300' },
 ];
 
 /** Mark who showed up for each past service. */

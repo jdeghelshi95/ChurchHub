@@ -35,7 +35,7 @@ export function ProfilePage() {
 
   return (
     <>
-      <PageHeader title={p.name} description="Their roles, how often they showed up, and every date they were scheduled." actions={<Link to={`/leader/volunteers/${p.id}`} className="rounded-xl px-3 py-2 text-sm font-semibold text-indigo-600 hover:bg-indigo-50 dark:text-indigo-400 dark:hover:bg-white/5">Edit this volunteer</Link>} />
+      <PageHeader title={p.name} description="Their roles, how often they showed up, and every date they were scheduled." actions={<Link to={`/leader/volunteers/${p.id}`} className="rounded-xl px-3 py-2 text-sm font-semibold text-accent-600 hover:bg-accent-50 dark:text-accent-400 dark:hover:bg-white/5">Edit this volunteer</Link>} />
       <Card>
         <Select aria-label="Volunteer" value={p.id} onChange={(e) => go(`/leader/profiles/${e.target.value}`)}>
           {data.people.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}

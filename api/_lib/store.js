@@ -52,7 +52,8 @@ export async function readFolder(prefix) {
     for (const b of page.blobs) {
       const id = b.pathname.slice(prefix.length, -'.json'.length);
       if (b.size <= 2) { out[id] = {}; continue; }
-      const stamp = String(b.uploadedAt);
+      // The upload time to the millisecond, plus the size, so two saves in the same second still count as a change.
+      const stamp = `${new Date(b.uploadedAt).getTime()}:${b.size}`;
       const hit = folderCache.get(b.pathname);
       if (hit?.stamp === stamp) out[id] = hit.data;
       else todo.push({ id, path: b.pathname, stamp });

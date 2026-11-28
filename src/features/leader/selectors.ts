@@ -36,13 +36,14 @@ export function createSelectors(d: LeaderData) {
     const g = groupOf(role), cur = s.slots[role], on = Object.values(s.slots);
     const counts: Record<string, number> = {};
     for (const x of d.months[month]?.services || []) for (const id of Object.values(x.slots)) if (id) counts[id] = (counts[id] || 0) + 1;
-    const free: Person[] = [], other: Person[] = [], cant: Person[] = [], busy: Person[] = [];
+    const free: Person[] = [], other: Person[] = [], cant: Person[] = [], busy: Person[] = [], away: Person[] = [];
+    const gone = d.busy?.[s.date] || {};
     for (const p of d.people) {
       if (!p.roles[g]) continue;
-      (saidNo(p.id, s.date) ? cant : p.id !== cur && on.includes(p.id) ? busy : picked(p, g, s.date) ? free : other).push(p);
+      (gone[p.id] && p.id !== cur ? away : saidNo(p.id, s.date) ? cant : p.id !== cur && on.includes(p.id) ? busy : picked(p, g, s.date) ? free : other).push(p);
     }
     free.sort((a, b) => (counts[a.id] || 0) - (counts[b.id] || 0));
-    return { free, other, cant, busy, counts };
+    return { free, other, cant, busy, away, gone, counts };
   };
 
   /** A slot's status for upcoming dates. */
@@ -88,22 +89,44 @@ export function createSelectors(d: LeaderData) {
     return out.sort((a, b) => b.date.localeCompare(a.date));
   };
 
-  /** How one team stands on one service: coverage for upcoming dates, attendance for past ones. */
-  const teamDay = (s: Service, team: TeamId) => {
-    const roles = ROLES.filter((r) => r in s.slots && teamOf(r) === team);
-    const t = { n: roles.length, open: 0, cant: 0, wait: 0, ok: 0, P: 0, T: 0, M: 0, E: 0, un: 0, score: null as number | null, tone: 'n' as Tone };
+  /** Who serves for a ministry on a date: role (or part) and person id. Empty when the ministry doesn't meet that day. */
+  const rosterOf = (date: string, team: TeamId): { role: string; id: string }[] => {
+    if (team === 'kids') return d.ministries?.kids.filter((s) => s.date === date).flatMap((s) => s.slots.map((x) => ({ role: x.label, id: x.personId }))) || [];
+    if (team === 'band') {
+      const sets = d.ministries?.band.filter((s) => s.date === date) || [];
+      return sets.flatMap((s) => (s.players.length ? s.players.map((p) => ({ role: p.part || 'Band', id: p.id })) : [{ role: 'Band', id: '' }]));
+    }
+    const s = serviceOn(date);
+    return s ? ROLES.filter((r) => r in s.slots && teamOf(r) === team).map((r) => ({ role: r, id: s.slots[r] })) : [];
+  };
+  /** Every date any ministry serves, oldest first. */
+  const pastoralDates = () => [...new Set([...allServices().map((s) => s.date), ...(d.ministries?.kids || []).map((s) => s.date), ...(d.ministries?.band || []).map((s) => s.date)])].sort();
+
+  /**
+   * How one ministry stands on one date. Upcoming: green when every role is filled and confirmed, yellow while
+   * waiting (on replies, or on a Band setlist), orange with one person missing, red with two or more.
+   * Past: the Production and Diaconado attendance score. Kids and Band don't take staff attendance, so past days are gray.
+   */
+  const teamDay = (date: string, team: TeamId) => {
+    const roster = rosterOf(date, team);
+    const t = { n: roster.length, open: 0, cant: 0, wait: 0, ok: 0, P: 0, T: 0, M: 0, E: 0, un: 0, score: null as number | null, tone: 'n' as Tone };
     if (!t.n) return t;
-    const past = s.date < today();
-    for (const r of roles) {
-      const id = s.slots[r];
+    const past = date < today();
+    const tracked = team === 'production' || team === 'diaconado';
+    for (const { role, id } of roster) {
       if (past) {
-        const m = d.attendance?.[key(s.date, r)]?.s;
+        if (!tracked) continue;
+        const m = d.attendance?.[key(date, role)]?.s;
         if (!id) t.M++; else if (m) t[m]++; else t.un++;
         continue;
       }
-      const a = answerOf(id, s.date, r);
-      if (!id) t.open++; else if (a?.a === 'no') t.cant++; else if (!a || wrongDay(id, s.date, r)) t.wait++; else t.ok++;
+      if (!id) { t.open++; continue; }
+      if (!tracked) { t.ok++; continue; }
+      const a = answerOf(id, date, role);
+      if (a?.a === 'no') t.cant++; else if (!a || wrongDay(id, date, role)) t.wait++; else t.ok++;
     }
+    // A Band service with players but no songs yet is still waiting on its setlist.
+    if (team === 'band' && !past && t.ok && d.ministries.band.some((s) => s.date === date && !s.songs)) { t.wait = t.ok; t.ok = 0; }
     if (past) {
       const n = t.P + t.T + t.M;
       t.score = n ? (t.P + t.T) / n : null;
@@ -115,22 +138,22 @@ export function createSelectors(d: LeaderData) {
     return t;
   };
 
-  /** Each team's upcoming coverage and last-90-days attendance. */
+  /** Each ministry's upcoming coverage and last-90-days attendance. */
   const teamTotals = () => {
     const since = addDays(today(), -90);
     const RANK: Record<Tone, number> = { n: 0, b: 0, g: 1, y: 2, o: 3, r: 4 };
     const out = Object.fromEntries(TEAMS.map((t) => [t.id, { slots: 0, ok: 0, wait: 0, short: 0, P: 0, T: 0, M: 0, next: '', tone: 'g' as Tone }])) as Record<TeamId, { slots: number; ok: number; wait: number; short: number; P: number; T: number; M: number; next: string; tone: Tone }>;
-    for (const s of allServices()) {
+    for (const date of pastoralDates()) {
       for (const { id } of TEAMS) {
-        const team = id as TeamId, t = teamDay(s, team);
+        const team = id as TeamId, t = teamDay(date, team);
         if (!t.n) continue;
         const o = out[team];
-        if (s.date < today()) {
-          if (s.date >= since) { o.P += t.P; o.T += t.T; o.M += t.M; }
+        if (date < today()) {
+          if (date >= since) { o.P += t.P; o.T += t.T; o.M += t.M; }
           continue;
         }
         o.slots += t.n; o.ok += t.ok; o.wait += t.wait; o.short += t.open + t.cant;
-        if (t.open + t.cant && (!o.next || s.date < o.next)) o.next = s.date;
+        if (t.open + t.cant && (!o.next || date < o.next)) o.next = date;
         if (RANK[t.tone] > RANK[o.tone]) o.tone = t.tone;
       }
     }
@@ -138,7 +161,7 @@ export function createSelectors(d: LeaderData) {
     return out;
   };
 
-  return { person, nameOf, allServices, serviceOn, answerOf, saidNo, saidYes, offered, picked, wrongDay, candidates, slotStatus, dayMarks, streaks, historyOf, teamDay, teamTotals };
+  return { person, nameOf, allServices, serviceOn, answerOf, saidNo, saidYes, offered, picked, wrongDay, candidates, slotStatus, dayMarks, streaks, historyOf, rosterOf, pastoralDates, teamDay, teamTotals };
 }
 
 export type Selectors = ReturnType<typeof createSelectors>;

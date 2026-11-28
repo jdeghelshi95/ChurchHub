@@ -9,10 +9,13 @@ A React app (TypeScript, Vite, Tailwind) in `src/`, with Node serverless functio
 ## Layout
 
 - `shared/roles.js` holds the roles, groups and ministry teams. The API and the web app both import it, so a new role only needs adding there.
-- `api/` holds the serverless functions. `api/leader.js` serves the dashboard, `api/member.js` the volunteer pages, and `api/ping.js` the change stamp that lets open pages refresh.
+- `api/` holds the serverless functions. `api/leader.js` serves the Production dashboard, `api/member.js` the volunteer pages, `api/kids.js` Kids Ministry, `api/band.js` the Band, and `api/ping.js` the change stamp that lets open pages refresh. `api/_lib/busy.js` stops anyone being scheduled in two ministries on the same day.
 - `src/lib/` has the API client, date helpers, types and role colours.
 - `src/components/` has shared building blocks; `src/components/ui/` holds generic ones like Button, Card, Badge and the calendar grid.
 - `src/features/member/` is the volunteer side, and `src/features/auth/` the sign-in screens.
+- `src/features/kids/` is Kids Ministry: `parent/` for parents checking in their children, `staff/` for the Kids Team (rooms and pickup, check-in desk, print station, families, messages, schedule and setup), and `shared/` for labels, QR codes, the chat box and family forms.
+- `src/features/band/` is the Band (setlists, songs and charts, members), and `src/features/diaconado/` the Diaconado lineup.
+- `src/components/AppShell.tsx` is the frame every dashboard shares: ministry switcher, colour themes, refresh and sign out.
 - `src/features/leader/` is the dashboard: `LeaderContext.tsx` loads the data, `selectors.ts` holds the scheduling logic (who can serve, statuses, team health), `nav.ts` lists the pages, and each page has its own file under `pages/`, `pastoral/` or `reminder/`.
 
 ## Working on it
@@ -24,7 +27,7 @@ npm run typecheck
 npm run build
 ```
 
-Vercel runs `npm run build` and serves `dist/` (see `vercel.json`). Old `/#leader` links redirect to `/leader`.
+Vercel runs `npm run build` and serves `dist/` (see `vercel.json`). Old links like `/#leader`, `/#parent`, `/#kids` and `/#band` redirect to the new pages, so printed door posters still work.
 
 The leader code and session secret are Vercel environment variables and never belong in this repository. `api/_lib/seed.js` holds made-up sample volunteers for testing. Never commit real names, member numbers or children's details here.
 

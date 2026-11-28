@@ -1,0 +1,82 @@
+import { useEffect, useState, type FormEvent } from 'react';
+import { Button } from '@/components/ui/Button';
+import { Card, PageHeader } from '@/components/ui/Card';
+import { ConfirmButton } from '@/components/ui/ConfirmButton';
+import { Checkbox, Field, Input } from '@/components/ui/Field';
+import { PrinterIcon } from '@/components/ui/icons';
+import { dayName } from '@/lib/dates';
+import { ChildLabel, printNode } from '../../shared/print';
+import { Qr, passText } from '../../shared/qr';
+import type { LabelDesign, Room } from '../../types';
+import { useKids } from '../KidsContext';
+
+const FLAGS: [keyof LabelDesign, string][] = [['age', 'Age'], ['room', 'Room'], ['allergy', 'Allergies'], ['medical', 'Medical needs'], ['parent', 'Parent’s name'], ['date', 'Date'], ['big', 'Larger label and text']];
+
+/** Rooms and the ages they take, what prints on each label, and the door poster parents scan. */
+export function SetupPage() {
+  const { data, act } = useKids();
+  const [rooms, setRooms] = useState<Room[]>(data.rooms);
+  const [nr, setNr] = useState({ name: '', min: '', max: '' });
+  const [label, setLabel] = useState<LabelDesign>(data.label);
+  useEffect(() => setRooms(data.rooms), [data.rooms]);
+  const setRoom = (i: number, k: keyof Room, v: string) => setRooms(rooms.map((r, j) => (j === i ? { ...r, [k]: k === 'name' ? v : Number(v) } : r)));
+  const addRoom = async (e: FormEvent) => {
+    e.preventDefault();
+    if (await act({ action: 'setRooms', rooms: [...rooms, { id: '', ...nr }] }, 'Room added.')) setNr({ name: '', min: '', max: '' });
+  };
+  const link = location.origin + '/parent';
+  const sample = { name: 'Mateo Rivera', age: 5, room: data.rooms[0]?.name || 'Room', allergies: 'Peanuts', medical: 'Inhaler', parent: 'Ana Rivera', day: dayName(data.date), code: '4821', qr: passText(data.date, '4821') };
+
+  return (
+    <>
+      <PageHeader title="Rooms and labels" description="Set up rooms by age, design the printed labels, and print the door poster." />
+      <Card title="Rooms and age groups" description="Children are placed in a room by age. Change a name or the ages and save, or delete a room you don’t use.">
+        <div className="grid gap-2">
+          {rooms.map((r, i) => (
+            <div key={r.id} className="flex flex-wrap items-center gap-2">
+              <Input aria-label="Room name" maxLength={40} className="min-w-40 flex-1" value={r.name} onChange={(e) => setRoom(i, 'name', e.target.value)} />
+              <span className="text-xs text-gray-500">Ages</span>
+              <Input aria-label="Youngest age" type="number" min={0} max={17} className="w-20" value={r.min} onChange={(e) => setRoom(i, 'min', e.target.value)} />
+              <span className="text-xs text-gray-500">to</span>
+              <Input aria-label="Oldest age" type="number" min={0} max={17} className="w-20" value={r.max} onChange={(e) => setRoom(i, 'max', e.target.value)} />
+              <ConfirmButton variant="link" className="text-rose-600" confirmLabel="Tap again to delete" onConfirm={() => act({ action: 'setRooms', rooms: rooms.filter((x) => x.id !== r.id) }, 'Room deleted.')}>Delete</ConfirmButton>
+            </div>
+          ))}
+        </div>
+        <Button variant="primary" className="mt-3" onClick={() => act({ action: 'setRooms', rooms }, 'Rooms saved.')}>Save rooms</Button>
+        <form className="mt-4 flex flex-wrap gap-2 border-t border-gray-100 pt-4 dark:border-white/5" onSubmit={addRoom}>
+          <Input aria-label="New room name" placeholder="New room name" maxLength={40} required className="min-w-40 flex-1" value={nr.name} onChange={(e) => setNr({ ...nr, name: e.target.value })} />
+          <Input aria-label="Youngest age" type="number" min={0} max={17} placeholder="From" required className="w-20" value={nr.min} onChange={(e) => setNr({ ...nr, min: e.target.value })} />
+          <Input aria-label="Oldest age" type="number" min={0} max={17} placeholder="To" required className="w-20" value={nr.max} onChange={(e) => setNr({ ...nr, max: e.target.value })} />
+          <Button type="submit">Add room</Button>
+        </form>
+      </Card>
+
+      <Card title="Label design" description="Choose what prints on each child’s label. The name, pickup code and QR code always print.">
+        <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); act({ action: 'setLabel', label }, 'Label design saved.'); }}>
+          <Field label="Top line" htmlFor="labhead"><Input id="labhead" maxLength={40} placeholder="For example: your church or ministry name" value={label.header} onChange={(e) => setLabel({ ...label, header: e.target.value })} /></Field>
+          <div className="grid grid-cols-2 gap-x-4 sm:grid-cols-3">
+            {FLAGS.map(([k, l]) => <Checkbox key={k} label={l} checked={!!label[k]} onChange={(e) => setLabel({ ...label, [k]: e.target.checked })} />)}
+          </div>
+          <Field label="Bottom line" htmlFor="labfoot"><Input id="labfoot" maxLength={60} placeholder="For example: Return this label at pickup" value={label.footer} onChange={(e) => setLabel({ ...label, footer: e.target.value })} /></Field>
+          <div>
+            <p className="mb-2 text-xs font-medium text-gray-500">Preview</p>
+            <div className="overflow-x-auto rounded-xl bg-gray-100 p-4 dark:bg-white/5 [&_.label]:mx-auto [&_.label]:rounded [&_.label]:shadow-md"><ChildLabel o={label} d={sample} /></div>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="primary" type="submit">Save label design</Button>
+            <Button onClick={() => printNode(<ChildLabel o={label} d={sample} />)}><PrinterIcon className="size-4.5" />Print a test label</Button>
+          </div>
+        </form>
+      </Card>
+
+      <Card title="Door poster" description="Print this for the door. Parents scan it with their phone camera to register and check in their kids.">
+        <Qr text={link} className="mx-auto block w-48 rounded-2xl bg-white p-3 shadow-md [&_svg]:h-auto [&_svg]:w-full" />
+        <p className="mt-3 text-center text-sm break-all text-gray-500">{link}</p>
+        <Button className="mt-3" onClick={() => printNode(
+          <div className="poster"><h1>Kids Ministry check-in</h1><p>Scan with your phone camera to register and check in your kids.</p><Qr text={link} /><p>{link}</p></div>,
+        )}><PrinterIcon className="size-4.5" />Print poster</Button>
+      </Card>
+    </>
+  );
+}

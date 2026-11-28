@@ -23,7 +23,7 @@ export function MonthSelect({ className, live }: { className?: string; live?: bo
 export function SlotSelect({ service, role }: { service: Service; role: string }) {
   const { sel, month, act } = useLeaderData();
   const cur = service.slots[role];
-  const { free, other, cant, busy, counts } = sel.candidates(month, service, role);
+  const { free, other, cant, busy, away, gone, counts } = sel.candidates(month, service, role);
   const group = (label: string, list: Person[], mark: string, showCount = false) =>
     list.length ? (
       <optgroup label={label}>
@@ -42,6 +42,7 @@ export function SlotSelect({ service, role }: { service: Service; role: string }
       {group(`Didn’t pick ${weekday(service.date)}s (last resort)`, other, '⚠️')}
       {group('Can’t serve this day', cant, '❌')}
       {group('Already serving this day', busy, '➖')}
+      {away.length > 0 && <optgroup label="Serving in another ministry that day">{away.map((p) => <option key={p.id} disabled>⛔ {p.name} ({gone[p.id]})</option>)}</optgroup>}
     </Select>
   );
 }
@@ -49,7 +50,7 @@ export function SlotSelect({ service, role }: { service: Service; role: string }
 /** A lineup row: coloured edge, role, who is on it, and their status. */
 export function SlotRow({ role, children, status, highlight }: { role: string; children: ReactNode; status?: ReactNode; highlight?: boolean }) {
   return (
-    <div className={cn('grid grid-cols-[minmax(0,7.5rem)_minmax(0,1fr)_auto] items-center gap-3 rounded-lg border-l-4 py-1.5 pl-3 max-sm:grid-cols-[minmax(0,1fr)_auto]', highlight && 'bg-indigo-50 dark:bg-indigo-400/10')} style={{ borderColor: groupInk(groupOf(role))[0] }}>
+    <div className={cn('grid grid-cols-[minmax(0,7.5rem)_minmax(0,1fr)_auto] items-center gap-3 rounded-lg border-l-4 py-1.5 pl-3 max-sm:grid-cols-[minmax(0,1fr)_auto]', highlight && 'bg-accent-50 dark:bg-accent-400/10')} style={{ borderColor: groupInk(groupOf(role))[0] }}>
       <RoleTag role={role} className="justify-self-start max-sm:col-span-2" />
       <div className="min-w-0">{children}</div>
       {status}

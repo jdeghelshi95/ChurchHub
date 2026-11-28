@@ -9,7 +9,7 @@ import { cn } from '@/lib/cn';
 import type { Selectors } from '../selectors';
 
 const SAY = (t: ReturnType<Selectors['teamDay']>, past: boolean) =>
-  past ? (t.score === null ? 'not marked yet' : `${Math.round(t.score * 100)}% showed up`) : t.open + t.cant ? `${t.open + t.cant} missing` : t.wait ? `${t.wait} waiting on a reply` : 'all confirmed';
+  past ? (t.score === null ? 'no attendance marked' : `${Math.round(t.score * 100)}% showed up`) : t.open + t.cant ? `${t.open + t.cant} missing` : t.wait ? `${t.wait} waiting on a reply` : 'all confirmed';
 
 /** The month calendar: each service day shows every team's icon in its status colour. */
 export function TeamCalendar({ sel, month, onMonth, filter, onFilter, selected, onSelect }: {
@@ -31,9 +31,8 @@ export function TeamCalendar({ sel, month, onMonth, filter, onFilter, selected, 
       {/* The key makes the glyphs pop in again when the month or team changes. */}
       <div key={month + filter} className="pop-in mt-4">
         <MonthGrid month={month} renderDay={(d) => {
-          const s = sel.serviceOn(d);
           const past = d < now, isToday = d === now, isSel = d === selected;
-          const rows = s ? teams.map((t) => ({ team: t.id as TeamId, name: t.name, day: sel.teamDay(s, t.id as TeamId) })).filter((x) => x.day.n) : [];
+          const rows = teams.map((t) => ({ team: t.id as TeamId, name: t.name, day: sel.teamDay(d, t.id as TeamId) })).filter((x) => x.day.n);
           const num = (
             <span className={cn('grid size-8 place-items-center rounded-full text-[15px] tabular-nums transition',
               isSel ? (isToday ? 'bg-rose-500 font-semibold text-white shadow-md shadow-rose-500/30' : 'bg-gray-900 font-semibold text-white shadow-md dark:bg-white dark:text-gray-900')

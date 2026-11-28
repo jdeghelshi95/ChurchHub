@@ -16,9 +16,27 @@ import { VolunteersPage } from '@/features/leader/pages/VolunteersPage';
 import { RolesPage } from '@/features/leader/pages/RolesPage';
 import { PeoplePage } from '@/features/leader/pages/PeoplePage';
 import { ShirtsPage } from '@/features/leader/pages/ShirtsPage';
+import { ParentPage } from '@/features/kids/parent/ParentPage';
+import { KidsLayout } from '@/features/kids/staff/KidsLayout';
+import { TodayPage } from '@/features/kids/staff/pages/TodayPage';
+import { KidsSchedulePage } from '@/features/kids/staff/pages/SchedulePage';
+import { MaterialsPage } from '@/features/kids/staff/pages/MaterialsPage';
+import { DeskPage } from '@/features/kids/staff/pages/DeskPage';
+import { StationPage } from '@/features/kids/staff/pages/StationPage';
+import { KidsAttendancePage } from '@/features/kids/staff/pages/AttendancePage';
+import { FamiliesPage } from '@/features/kids/staff/pages/FamiliesPage';
+import { MessagesPage } from '@/features/kids/staff/pages/MessagesPage';
+import { StaffPage } from '@/features/kids/staff/pages/StaffPage';
+import { SetupPage } from '@/features/kids/staff/pages/SetupPage';
+import { BandLayout } from '@/features/band/BandLayout';
+import { SetsPage } from '@/features/band/pages/SetsPage';
+import { SongsPage } from '@/features/band/pages/SongsPage';
+import { MembersPage } from '@/features/band/pages/MembersPage';
+import { DiaconadoPage } from '@/features/diaconado/DiaconadoPage';
 
-// Links shared before the move to React used /#leader for the dashboard.
-if (location.hash === '#leader') history.replaceState(null, '', '/leader');
+// Links shared before the move to React used #leader, #parent, #kids and #band. Send them to the new pages.
+const OLD = { '#leader': '/leader', '#parent': '/parent', '#kids': '/kids', '#band': '/band', '#diaconado': '/diaconado' } as Record<string, string>;
+if (OLD[location.hash]) history.replaceState(null, '', OLD[location.hash]);
 
 export function App() {
   return (
@@ -41,6 +59,30 @@ export function App() {
               <Route path="roles" element={<RolesPage />} />
               <Route path="people" element={<PeoplePage />} />
               <Route path="shirts" element={<ShirtsPage />} />
+            </Route>
+            <Route path="/parent" element={<ParentPage />} />
+            <Route path="/kids" element={<KidsLayout />}>
+              <Route index element={<Navigate to="today" replace />} />
+              <Route path="today" element={<TodayPage />} />
+              <Route path="schedule" element={<KidsSchedulePage />} />
+              <Route path="materials" element={<MaterialsPage />} />
+              <Route path="desk" element={<DeskPage />} />
+              <Route path="station" element={<StationPage />} />
+              <Route path="attendance" element={<KidsAttendancePage />} />
+              <Route path="families/:id?" element={<FamiliesPage />} />
+              <Route path="messages/:fid?" element={<MessagesPage />} />
+              <Route path="staff" element={<StaffPage />} />
+              <Route path="plan" element={<KidsSchedulePage edit />} />
+              <Route path="setup" element={<SetupPage />} />
+            </Route>
+            <Route path="/band" element={<BandLayout />}>
+              <Route index element={<Navigate to="sets" replace />} />
+              <Route path="sets" element={<SetsPage />} />
+              <Route path="songs" element={<SongsPage />} />
+              <Route path="members" element={<MembersPage />} />
+            </Route>
+            <Route path="/diaconado" element={<LeaderProvider><LeaderLayout ministry="diaconado" /></LeaderProvider>}>
+              <Route index element={<DiaconadoPage />} />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

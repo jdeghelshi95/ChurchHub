@@ -70,7 +70,7 @@ export function AvailabilityCalendar() {
               aria-pressed={o || e}
               aria-label={`${dayName(d)}: ${label}${mine.has(d) ? ', you are scheduled' : ''}`}
               onClick={() => toggle(d)}
-              className={cn('m-0.5 grid min-h-13 w-[calc(100%-4px)] place-items-center content-center gap-0.5 rounded-xl text-sm font-semibold tabular-nums transition active:scale-95', cls, mine.has(d) && 'ring-2 ring-indigo-500 dark:ring-indigo-400')}
+              className={cn('m-0.5 grid min-h-13 w-[calc(100%-4px)] place-items-center content-center gap-0.5 rounded-xl text-sm font-semibold tabular-nums transition active:scale-95', cls, mine.has(d) && 'ring-2 ring-accent-500 dark:ring-accent-400')}
             >
               {n}
               <span className="h-3.5">{icon}</span>
@@ -83,7 +83,7 @@ export function AvailabilityCalendar() {
           { swatch: <span className="grid size-4 place-items-center rounded bg-emerald-100 text-emerald-700 dark:bg-emerald-400/20"><CheckIcon className="size-3" /></span>, label: 'Can serve' },
           { swatch: <span className="grid size-4 place-items-center rounded bg-rose-100 text-rose-700 dark:bg-rose-400/20"><XIcon className="size-3" /></span>, label: 'Can’t serve' },
           { swatch: <span className="size-4 rounded ring-1 ring-gray-300 ring-dashed" />, label: 'Not my usual day' },
-          { swatch: <span className="size-4 rounded ring-2 ring-indigo-500" />, label: 'I’m scheduled' },
+          { swatch: <span className="size-4 rounded ring-2 ring-accent-500" />, label: 'I’m scheduled' },
         ]} />
       </div>
     </Card>

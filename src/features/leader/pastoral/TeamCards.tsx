@@ -6,7 +6,7 @@ import { TEAMS, TEAM_GRADIENT, type TeamId } from '@/lib/roles';
 import { cn } from '@/lib/cn';
 import type { Selectors } from '../selectors';
 
-const RING: Record<Tone, string> = { g: 'text-emerald-500', y: 'text-amber-400', o: 'text-orange-500', r: 'text-rose-500', n: 'text-gray-300 dark:text-gray-600', b: 'text-indigo-500' };
+const RING: Record<Tone, string> = { g: 'text-emerald-500', y: 'text-amber-400', o: 'text-orange-500', r: 'text-rose-500', n: 'text-gray-300 dark:text-gray-600', b: 'text-accent-500' };
 
 /** A card per team: status, share of roles confirmed, next gap and attendance. Tapping one filters the calendar. */
 export function TeamCards({ totals, filter, onFilter }: { totals: ReturnType<Selectors['teamTotals']>; filter: TeamId | ''; onFilter: (t: TeamId | '') => void }) {
@@ -21,7 +21,7 @@ export function TeamCards({ totals, filter, onFilter }: { totals: ReturnType<Sel
         const on = filter === team;
         return (
           <button key={team} type="button" aria-pressed={on} onClick={() => onFilter(on ? '' : team)}
-            className={cn(cardClass, 'group relative p-4 text-left transition duration-200 hover:-translate-y-0.5 hover:shadow-lg', on && 'ring-2 ring-indigo-500 dark:ring-indigo-400')}>
+            className={cn(cardClass, 'group relative p-4 text-left transition duration-200 hover:-translate-y-0.5 hover:shadow-lg', on && 'ring-2 ring-accent-500 dark:ring-accent-400')}>
             <div className="flex items-start gap-3">
               <span className={cn('grid size-11 shrink-0 place-items-center rounded-xl bg-linear-to-br text-white shadow-lg', TEAM_GRADIENT[team])}><TeamIcon team={team} className="size-6" strokeWidth={1.8} /></span>
               <div className="min-w-0 flex-1">

@@ -4,6 +4,7 @@ import { memberToken } from '@/lib/storage';
 import type { MemberData } from '@/lib/types';
 import { useLiveRefresh } from '@/hooks/useLiveRefresh';
 import { memberApi } from './memberApi';
+import { applyTheme } from '@/lib/theme';
 
 type MemberState = {
   token: string | null;
@@ -37,7 +38,9 @@ export function MemberProvider({ children }: { children: ReactNode }) {
   const reload = useCallback(async () => {
     if (!token) return;
     try {
-      setData(await memberApi.load(token));
+      const d = await memberApi.load(token);
+      if (d.theme) applyTheme(d.theme);
+      setData(d);
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) signOut('Please sign in again.');
       else if (!data) signOut((e as Error).message);
@@ -56,6 +59,7 @@ export function MemberProvider({ children }: { children: ReactNode }) {
   const signedIn = useCallback((r: MemberData & { token: string }) => {
     memberToken.set(r.token);
     setToken(r.token);
+    if (r.theme) applyTheme(r.theme);
     setData(r);
     setMessage('');
   }, []);

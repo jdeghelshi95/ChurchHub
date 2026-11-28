@@ -13,7 +13,7 @@ const VIEWS: { key: Key; label: string; column: string; tone: string }[] = [
   { key: 'M', label: 'Most missed', column: 'Missed', tone: 'text-rose-600 bg-rose-50 dark:bg-rose-400/10 dark:text-rose-300' },
   { key: 'T', label: 'Most tardy', column: 'Tardy', tone: 'text-amber-700 bg-amber-50 dark:bg-amber-400/10 dark:text-amber-300' },
   { key: 'P', label: 'Most present', column: 'Present', tone: 'text-emerald-700 bg-emerald-50 dark:bg-emerald-400/10 dark:text-emerald-300' },
-  { key: 'E', label: 'Most excused', column: 'Excused', tone: 'text-indigo-700 bg-indigo-50 dark:bg-indigo-400/10 dark:text-indigo-300' },
+  { key: 'E', label: 'Most excused', column: 'Excused', tone: 'text-accent-700 bg-accent-50 dark:bg-accent-400/10 dark:text-accent-300' },
   { key: 'show', label: 'Best show-up rate', column: 'Show-up rate', tone: 'text-emerald-700 bg-emerald-50 dark:bg-emerald-400/10 dark:text-emerald-300' },
   { key: 'row', label: 'Misses in a row', column: 'In a row', tone: 'text-rose-600 bg-rose-50 dark:bg-rose-400/10 dark:text-rose-300' },
 ];
@@ -89,7 +89,7 @@ export function StatsPage() {
               {rows.map((x, i) => (
                 <tr key={x.p.id}>
                   <td className="py-2.5 pr-2 pl-4 text-right text-gray-400 tabular-nums sm:pl-6">{i + 1}</td>
-                  <td className="py-2.5 pr-3 whitespace-nowrap"><Link to={`/leader/profiles/${x.p.id}`} className="font-medium text-indigo-600 hover:underline dark:text-indigo-400">{x.p.name}</Link></td>
+                  <td className="py-2.5 pr-3 whitespace-nowrap"><Link to={`/leader/profiles/${x.p.id}`} className="font-medium text-accent-600 hover:underline dark:text-accent-400">{x.p.name}</Link></td>
                   {cols.map((c, j) => <td key={c.key} className={cn('px-3 py-2.5 text-center tabular-nums', j === 0 && v.tone + ' font-semibold', c.key === 'row' && x.row >= 3 && 'font-semibold text-rose-600')}>{fmt(x, c.key)}</td>)}
                   <td className="py-2.5 pr-4 pl-3 whitespace-nowrap text-gray-500 sm:pr-6">{x.r.last ? shortDate(x.r.last) : '—'}</td>
                 </tr>

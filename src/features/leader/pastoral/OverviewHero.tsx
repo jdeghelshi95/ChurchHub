@@ -3,7 +3,7 @@ import { useCountUp } from '@/hooks/useCountUp';
 /** The gradient banner at the top of the pastoral view, with headline numbers. */
 export function OverviewHero({ upcoming, covered, missing, showUp }: { upcoming: number; covered: number; missing: number; showUp: number | null }) {
   return (
-    <section className="relative min-w-0 overflow-hidden rounded-3xl bg-linear-to-br from-indigo-600 via-violet-600 to-sky-500 p-5 text-white shadow-xl shadow-indigo-600/20 sm:p-7">
+    <section className="relative min-w-0 overflow-hidden rounded-3xl bg-linear-to-br from-accent-800 via-accent-600 to-accent-400 p-5 text-white shadow-xl shadow-accent-600/20 sm:p-7">
       <div aria-hidden="true" className="blob pointer-events-none absolute -top-16 -right-10 size-56 rounded-full bg-white/20 blur-3xl" />
       <div aria-hidden="true" className="blob pointer-events-none absolute -bottom-20 -left-10 size-56 rounded-full bg-sky-300/30 blur-3xl" />
       <div className="relative">

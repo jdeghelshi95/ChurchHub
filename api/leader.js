@@ -1,5 +1,6 @@
 import { createHash, timingSafeEqual, randomInt } from 'node:crypto';
 import { autoSwap } from './_lib/swap.js';
+import { otherBusy, asOff } from './_lib/busy.js';
 import { DAY_BIT } from '../shared/roles.js';
 import { load, read, write, readFolder, updateJson, route, answersPath, pinPath, offPath, onPath, isServiceDate, buildMonth, tally, pickFor, GROUP, tokenId, tokenValid, ytId, SHIRT_SIZES } from './_lib/store.js';
 
@@ -32,6 +33,8 @@ export default route(async (req, res, body) => {
     if (!service || !(role in service.slots)) return res.status(404).json({ error: 'That slot no longer exists.' });
     const person = personId ? people.find((p) => p.id === personId) : null;
     if (personId && !person?.roles[GROUP[role]]) return res.status(400).json({ error: 'That person isn’t qualified for this role.' });
+    const elsewhere = personId && (await otherBusy('production'))[date]?.[personId];
+    if (elsewhere) return res.status(409).json({ error: `${person.name} is already serving that day (${elsewhere}). Pick someone else, or free them up there first.` });
     service.slots[role] = personId || '';
     await updateJson('months.json', (all) => {
       const s = all[month]?.services.find((x) => x.date === date);
@@ -45,11 +48,12 @@ export default route(async (req, res, body) => {
   } else if (action === 'createMonth') {
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month || '')) return res.status(400).json({ error: 'Pick a month first.' });
     if (mo) return res.status(409).json({ error: 'That month already exists.' });
-    months[month] = buildMonth(month, people, months, await readFolder('off/'), await readFolder('on/'));
+    months[month] = buildMonth(month, people, months, asOff(await otherBusy('production'), await readFolder('off/')), await readFolder('on/'));
     await write('months.json', months);
   } else if (action === 'fillOpen') {
     if (!mo) return res.status(404).json({ error: 'Month not found.' });
-    const [ans, offNow, onNow] = await Promise.all([readFolder('answers/'), readFolder('off/'), readFolder('on/')]);
+    const [ans, offDays, onNow, busyNow] = await Promise.all([readFolder('answers/'), readFolder('off/'), readFolder('on/'), otherBusy('production')]);
+    const offNow = asOff(busyNow, offDays);
     const today = new Date().toISOString().slice(0, 10);
     const saidNo = (id, d) => Object.entries(ans[id] || {}).some(([k, v]) => k.startsWith(d + '|') && v.a === 'no');
     await updateJson('months.json', (all) => {
@@ -184,8 +188,13 @@ export default route(async (req, res, body) => {
     return res.status(400).json({ error: 'Unknown action.' });
   }
 
-  const [answers, off, on, pins, attendance, swaps, guides, settings, shirts] = await Promise.all([readFolder('answers/'), readFolder('off/'), readFolder('on/'), readFolder('pins/'), read('attendance.json'), read('swaps.json'), read('guides.json'), read('settings.json'), read('shirts.json')]);
+  const [answers, off, on, pins, attendance, swaps, guides, settings, shirts, busy, kidsSchedule, bandSets] = await Promise.all([readFolder('answers/'), readFolder('off/'), readFolder('on/'), readFolder('pins/'), read('attendance.json'), read('swaps.json'), read('guides.json'), read('settings.json'), read('shirts.json'), otherBusy('production'), read('kids/schedule.json'), read('band/sets.json')]);
   const pinSet = Object.fromEntries(people.map((p) => [p.id, !!pins[p.id]?.hash]));
   const shown = level === 'admin' ? people : people.map(({ number, username, ...p }) => p);
-  res.json({ level, people: shown, months, answers, off, on, pinSet, attendance: attendance || {}, swaps: swaps?.items || [], guides: guides || {}, shirtsOff: !!settings?.shirtsOff, shirts: level === 'admin' ? shirts || {} : {} });
+  // Kids and Band schedules feed the pastoral view, so it can show every ministry together.
+  const ministries = {
+    kids: (kidsSchedule?.services || []).map((s) => ({ date: s.date, title: s.title || '', slots: s.slots.map((x) => ({ label: x.label, personId: x.personId })) })),
+    band: (bandSets?.items || []).map((s) => ({ date: s.date, title: s.title || '', players: s.players, songs: s.songs.length })),
+  };
+  res.json({ level, busy, ministries, kidsRole: people.find((p) => p.id === tokenId(req.headers['x-member-token']))?.kids?.role || null, people: shown, months, answers, off, on, pinSet, attendance: attendance || {}, swaps: swaps?.items || [], guides: guides || {}, shirtsOff: !!settings?.shirtsOff, shirts: level === 'admin' ? shirts || {} : {} });
 });

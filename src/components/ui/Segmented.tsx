@@ -58,7 +58,7 @@ export function Segmented<T extends string>({
           aria-hidden="true"
           className={cn(
             'pointer-events-none absolute left-0',
-            pill ? 'top-1 bottom-1 rounded-lg bg-white shadow-sm ring-1 ring-gray-900/5 dark:bg-gray-700 dark:ring-white/10' : 'bottom-0 h-0.5 rounded-full bg-indigo-500 dark:bg-indigo-400',
+            pill ? 'top-1 bottom-1 rounded-lg bg-white shadow-sm ring-1 ring-gray-900/5 dark:bg-gray-700 dark:ring-white/10' : 'bottom-0 h-0.5 rounded-full bg-accent-500 dark:bg-accent-400',
             animate && 'transition-[transform,width] duration-400 ease-[cubic-bezier(.3,.8,.2,1)] motion-reduce:transition-none',
           )}
           style={{ width: box.w, transform: `translateX(${box.x}px)` }}
@@ -74,10 +74,10 @@ export function Segmented<T extends string>({
             aria-pressed={on}
             onClick={() => onChange(o.value)}
             className={cn(
-              'relative z-10 flex flex-[1_0_auto] items-center justify-center gap-1.5 text-sm whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-indigo-500',
+              'relative z-10 flex flex-[1_0_auto] items-center justify-center gap-1.5 text-sm whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-accent-500',
               pill ? 'rounded-lg px-3 py-1.5 font-medium' : 'flex-none py-2.5',
               on
-                ? pill ? 'text-gray-900 dark:text-white' : 'font-semibold text-indigo-600 dark:text-indigo-300'
+                ? pill ? 'text-gray-900 dark:text-white' : 'font-semibold text-accent-600 dark:text-accent-300'
                 : 'font-medium text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200',
             )}
           >
