@@ -418,42 +418,51 @@ function teamTotals(){
   for(const o of Object.values(out))if(!o.slots)o.lv='n';
   return out}
 const dot=(lv,label)=>`<i class="dot l${lv}"${label?` title="${esc(label)}"`:''}></i>`;
+// A team icon inside a small circle filled with its status colour.
+const glyph=(k,lv,label)=>`<span class="gl l${lv}"${label?` title="${esc(label)}"`:''}>${TICON[k]}</span>`;
+// Short status for one slot in the day list: past days show the attendance mark.
+function slotState(id,d,r){
+  if(d<today){if(!id)return ['r','Open'];const s=L.data.attendance?.[key(d,r)]?.s;return s?[{P:'g',T:'y',M:'r',E:'n'}[s],MARK[s][1]]:['n','Not marked']}
+  if(!id)return ['r','Open'];const a=answerOf(id,d,r);if(a?.a==='no')return ['r','Can’t serve'];
+  if(wrongDay(id,d,r))return ['o','Not their day'];return a?['g','Serving']:['y','No reply']}
 function pastorView(){
   const m=L.pm||today.slice(0,7);const [y,mo]=m.split('-').map(Number);const n=new Date(y,mo,0).getDate();const lead=new Date(y,mo-1,1).getDay();
   const step=k=>{const x=new Date(y,mo-1+k,1);return `${x.getFullYear()}-${pad(x.getMonth()+1)}`};const f=L.pt||'';
   const show=TEAMS.filter(([k])=>!f||k===f);
-  const cells=[];for(let i=0;i<lead;i++)cells.push('<span></span>');let first='';
+  // Select today or the next service this month, or else its last service, before drawing the days.
+  const svcDays=allServices().filter(s=>s.date.startsWith(m)&&show.some(([k])=>teamDay(s,k).n)).map(s=>s.date).sort();
+  if(!L.pd||!svcDays.includes(L.pd))L.pd=svcDays.find(d=>d>=today)||svcDays[svcDays.length-1]||null;
+  const cells=[];for(let i=0;i<lead;i++)cells.push('<span class="c"></span>');
   for(let d=1;d<=n;d++){const ds=`${m}-${pad(d)}`;const s=svcOn(ds);const past=ds<today;
     const ts=s?show.map(([k,l])=>[k,l,teamDay(s,k)]).filter(x=>x[2].n):[];
-    if(!ts.length){cells.push(`<span class="c">${d}</span>`);continue}
-    if(!first||(ds>=today&&first<today))first=ds;
-    const worst=ts.reduce((w,x)=>RANK[x[2].lv]>RANK[w]?x[2].lv:w,'n');
+    const cls=`${ds===today?' now':''}${past?' past':''}`;
+    if(!ts.length){cells.push(`<span class="c off${cls}"><span class="num">${d}</span></span>`);continue}
     const say=ts.map(([,l,t])=>`${l} ${teamSay(t,past)}`).join(', ');
-    cells.push(`<button class="c l${worst}${ds===today?' now':''}${f?' one':''}" data-pd="${ds}" aria-pressed="${ds===L.pd}" aria-label="${dayName(ds)}: ${esc(say)}"><b>${d}</b><span class="tm">${ts.map(([k,,t])=>`<span class="ti">${TICON[k]}${dot(t.lv)}</span>`).join('')}</span></button>`)}
-  if(!L.pd||L.pd.slice(0,7)!==m||!svcOn(L.pd))L.pd=first;
+    cells.push(`<button class="c${cls}${f?' one':''}" data-pd="${ds}" aria-pressed="${ds===L.pd}" aria-label="${dayName(ds)}: ${esc(say)}"><span class="num">${d}</span><span class="gls">${ts.map(([k,l,t])=>glyph(k,t.lv)).join('')}</span></button>`)}
+  while(cells.length%7)cells.push('<span class="c"></span>');
   const tt=teamTotals();let up=0,full=0,short=0;
   for(const s of allServices()){if(s.date<today)continue;const ls=TEAMS.map(([k])=>teamDay(s,k)).filter(t=>t.n).map(t=>t.lv);if(!ls.length)continue;up++;if(ls.every(l=>l==='g'))full++;if(ls.some(l=>l==='o'||l==='r'))short++}
   const att=Object.values(tt).reduce((a,o)=>[a[0]+o.P+o.T,a[1]+o.P+o.T+o.M],[0,0]);
   const rate=o=>{const t=o.P+o.T+o.M;return t?Math.round((o.P+o.T)/t*100)+'%':'—'};
   const pick=L.pd&&svcOn(L.pd);
-  const detail=pick?(()=>{const past=L.pd<today;
-    return `<h3>${dayName(L.pd)}</h3>${show.map(([k,l])=>{const t=teamDay(pick,k);if(!t.n)return '';const rs=ROLES.filter(r=>r in pick.slots&&TEAM_OF[GROUP[r]]===k);
-      return `<div class="tday"><div class="thead"><span class="tbadge t-${k}">${TICON[k]}${esc(l)}</span>${dot(t.lv)}<span class="small muted">${(past?PAST_LEVEL:LEVEL)[t.lv]}${past&&t.un?` · ${t.un} not marked`:''}</span></div>
-      ${rs.map(r=>{const id=pick.slots[r];const mk=MARK[L.data.attendance?.[key(L.pd,r)]?.s||''];
-        return `<div class="slot line ${RC[GROUP[r]]}">${tag(r)}<span>${id?esc(nameOf(id)):'<span class="err">Nobody scheduled</span>'}</span>${past?(id?`<span class="pill ${mk[0]}">${mk[1]}</span>`:'<span class="pill no">Open</span>'):statusPill(answerOf(id,L.pd,r),!id,wrongDay(id,L.pd,r))}</div>`}).join('')}</div>`}).join('')}`})():'<p class="small muted">No services this month.</p>';
-  const status=o=>o.lv==='n'?'<span class="small muted">No upcoming dates</span>':`<span class="tstat">${dot(o.lv)}${o.short?`${o.short} missing`:o.wait?`${o.wait} waiting`:'All confirmed'}</span>`;
-  return `<section class="panel"><h2>Pastoral view</h2><p class="small muted">How each ministry team is doing. Every service day shows an icon for each team, with a coloured dot underneath. Upcoming days show whether every role is filled and confirmed. Past days show the attendance score. Tap a day to see each role.</p></section>
+  const agenda=pick?(()=>{const past=L.pd<today;const D=dt(L.pd);
+    return `<div class="agenda"><h3 class="adate">${D.toLocaleDateString('en-US',{weekday:'long'})}<span>${D.toLocaleDateString('en-US',{month:'long',day:'numeric'})}${past?' · attendance':''}</span></h3>
+    ${show.map(([k,l])=>{const t=teamDay(pick,k);if(!t.n)return '';const rs=ROLES.filter(r=>r in pick.slots&&TEAM_OF[GROUP[r]]===k);
+      return `<div class="group"><div class="ghead">${glyph(k,t.lv)}<b>${esc(l)}</b><span>${(past?PAST_LEVEL:LEVEL)[t.lv]}</span></div>
+      <ul>${rs.map(r=>{const id=pick.slots[r];const [lv,txt]=slotState(id,L.pd,r);
+        return `<li class="t-${k}"><span class="rl">${esc(r)}</span><span class="nm${id?'':' none'}">${id?esc(nameOf(id)):'Nobody scheduled'}</span><span class="st s${lv}">${txt}</span></li>`}).join('')}</ul></div>`}).join('')}</div>`})():'<p class="small muted">No services this month.</p>';
+  const status=o=>o.lv==='n'?'No upcoming dates':o.short?`${o.short} missing`:o.wait?`${o.wait} waiting`:'All confirmed';
+  return `<section class="panel"><h2>Pastoral view</h2><p class="small muted">How each ministry team is doing. Every service day shows each team’s icon in a coloured circle. Upcoming days show whether every role is filled and confirmed. Past days show the attendance score. Tap a day to see each role.</p></section>
   <section class="panel stats"><div><b>${up}</b><span class="small muted">Upcoming services</span></div><div><b>${full}</b><span class="small muted">Every team covered</span></div><div><b>${short}</b><span class="small muted">Missing people</span></div><div><b>${att[1]?Math.round(att[0]/att[1]*100)+'%':'—'}</b><span class="small muted">Show-up, 90 days</span></div></section>
-  <section class="panel"><h2>Teams</h2><div class="teams">${TEAMS.map(([k,l])=>{const o=tt[k];return `<div class="tcard"><span class="tbadge t-${k}">${TICON[k]}${esc(l)}</span>${status(o)}
-    <dl><div><dt>Confirmed</dt><dd>${o.ok} of ${o.slots}</dd></div><div><dt>Next gap</dt><dd>${o.next?dt(o.next).toLocaleDateString('en-US',{month:'short',day:'numeric'}):'—'}</dd></div><div><dt>Show-up</dt><dd>${rate(o)}</dd></div><div><dt>Missed</dt><dd>${o.M}</dd></div></dl></div>`}).join('')}</div>
+  <section class="panel"><h2>Teams</h2><div class="teams">${TEAMS.map(([k,l])=>{const o=tt[k];return `<div class="tcard">${glyph(k,o.lv)}<div class="tname"><b>${esc(l)}</b><span>${status(o)}</span></div>
+    <dl><div><dt>Confirmed</dt><dd>${o.ok}/${o.slots}</dd></div><div><dt>Next gap</dt><dd>${o.next?dt(o.next).toLocaleDateString('en-US',{month:'short',day:'numeric'}):'—'}</dd></div><div><dt>Show-up</dt><dd>${rate(o)}</dd></div><div><dt>Missed</dt><dd>${o.M}</dd></div></dl></div>`}).join('')}</div>
   <p class="small muted">Confirmed and next gap count upcoming dates. Show-up and missed count the last 90 days of attendance marks.</p></section>
-  <section class="panel"><div class="calnav"><button data-pm="${step(-1)}" aria-label="Previous month">←</button><h2>${monthName(m)}</h2><button data-pm="${step(1)}" aria-label="Next month">→</button></div>
-  <div class="tabs"><button data-pt="" aria-pressed="${!f}">All teams</button>${TEAMS.map(([k,l])=>`<button data-pt="${k}" aria-pressed="${k===f}">${TICON[k]}${esc(l)}</button>`).join('')}</div>
-  <div class="cal pcal">${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(w=>`<span class="wd">${w}</span>`).join('')}${cells.join('')}</div>
-  <div class="pkey small"><div><b>Teams</b>${TEAMS.map(([k,l])=>`<span class="ti">${TICON[k]}${esc(l)}</span>`).join('')}</div>
-  <div><b>Upcoming</b>${['g','y','o','r'].map(k=>`<span>${dot(k)}${LEVEL[k]}</span>`).join('')}</div>
-  <div><b>Past</b>${['g','y','o','r','n'].map(k=>`<span>${dot(k)}${PAST_LEVEL[k]}</span>`).join('')}</div></div>
-  <div>${detail}</div></section>`}
+  <section class="panel acal"><div class="ahead"><h2>${dt(m+'-01').toLocaleDateString('en-US',{month:'long'})} <span>${y}</span></h2>
+    <div class="anav">${m!==today.slice(0,7)?`<button class="today" data-pm="${today.slice(0,7)}">Today</button>`:''}<button data-pm="${step(-1)}" aria-label="Previous month"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg></button><button data-pm="${step(1)}" aria-label="Next month"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg></button></div></div>
+  <div class="seg" role="group" aria-label="Team">${[['','All'],...TEAMS].map(([k,l])=>`<button data-pt="${k}" aria-pressed="${k===f}">${k?TICON[k]:''}<span>${esc(l)}</span></button>`).join('')}</div>
+  <div class="mgrid">${['S','M','T','W','T','F','S'].map(w=>`<span class="wd">${w}</span>`).join('')}${cells.join('')}</div>
+  <div class="akey"><span>${['g','y','o','r'].map(k=>dot(k)).join('')}Upcoming: covered, waiting, 1 missing, 2+ missing</span><span>${['g','y','o','r','n'].map(k=>dot(k)).join('')}Past: 90%+, 75%+, 50%+, under 50%, not marked</span></div>
+  ${agenda}</section>`}
 function bindPastor(){
   app.querySelectorAll('[data-pm]').forEach(b=>b.onclick=()=>{L.pm=b.dataset.pm;L.pd=null;leaderView()});
   app.querySelectorAll('[data-pt]').forEach(b=>b.onclick=()=>{L.pt=b.dataset.pt;keep(leaderView)});
