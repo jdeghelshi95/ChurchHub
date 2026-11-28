@@ -231,17 +231,14 @@ function markStrip(d){const {cant,ok}=dayMarks(d);if(!cant.length&&!ok.length)re
   return `<div class="marks">${cant.length?`<div><div class="small muted">Marked can\u2019t serve</div><div class="chips">${cant.map(p=>chip(p,'no',XIC)).join('')}</div></div>`:''}
   ${ok.length?`<div><div class="small muted">Marked available</div><div class="chips">${ok.map(p=>chip(p,'yes',CHK)).join('')}</div></div>`:''}</div>`}
 const NAV=[['Overview',0,[['pastor','Pastoral view']]],['Scheduling',0,[['schedule','Schedule'],['avail','Availability'],['remind','Reminder',1]]],['Supervisor tools',0,[['att','Attendance'],['stats','Attendance stats',1],['profile','Volunteer profiles',1],['guides','Guides']]],['Admin tools',0,[['days','Volunteers',1],['roles','Roles',1],['people','People & numbers',1],['shirts','Shirts',1]]]];
-function navBar(){const gs=NAV.map(([l,,t])=>[l,t.filter(x=>can()||!x[2])]).filter(g=>g[1].length);const cur=gs.find(g=>g[1].some(x=>x[0]===L.tab))||gs[0];
-  return `<nav class="nav" aria-label="Dashboard sections"><div class="groups">${gs.map(([l,t])=>`<button data-t="${t[0][0]}" aria-pressed="${l===cur[0]}">${l}</button>`).join('')}</div>
-  <div class="subs">${cur[1].map(([t,l])=>`<button data-t="${t}" aria-pressed="${t===L.tab}">${l}</button>`).join('')}</div></nav>`}
 function leaderView(){
   const {months,people}=L.data;const mo=months[L.month];const list=Object.keys(months).sort();
   let yes=0,no=0,wait=0,open=0;const issues=[];
   for(const s of mo.services)for(const r of ROLES){if(!(r in s.slots)||s.date<today)continue;const id=s.slots[r];const a=answerOf(id,s.date,r);
     if(!id)open++;else if(!a)wait++;else if(a.a==='yes')yes++;else no++;
     if(!id||a?.a==='no')issues.push({s,r,a,id});else if(wrongDay(id,s.date,r))issues.push({s,r,a,id,wrong:1})}
-  app.innerHTML=`<div class="top"><div><p class="muted">Team dashboard${can()?'':' \u00b7 Supervisor view'}</p><h1>${APP_NAME}</h1></div><div class="row">${V.token?'<button id="mine">My schedule</button>':''}<button id="refresh">Refresh</button><button class="link" id="out">Sign out</button></div></div>
-  ${navBar()}
+  glideSave();
+  app.innerHTML=`${topBar()}
   ${L.tab==='pastor'?pastorView():L.tab==='stats'?statsView():L.tab==='profile'?profileView():L.tab==='avail'?availView():L.tab==='remind'?remindView():L.tab==='shirts'?shirtsView():L.tab==='guides'?guidesView():L.tab==='people'?peopleView():L.tab==='roles'?rolesView():L.tab==='days'?offView():L.tab==='att'?attView():`
   <section class="panel"><div class="row"><select id="month" class="grow" aria-label="Month">${list.map(m=>`<option value="${m}"${m===L.month?' selected':''}>${monthName(m)}${months[m].live?' (live)':''}</option>`).join('')}</select>
   <span class="pill ${mo.live?'yes':'wait'}">${mo.live?'Live':'Not posted'}</span></div>
@@ -256,6 +253,7 @@ function leaderView(){
   <section class="panel"><h2>Lineup</h2>${legend()}${can()?'<p class="small muted">Change a name and only that slot changes.</p>':''}<div>${mo.services.map(s=>{const unsure=ROLES.some(r=>r in s.slots&&(!s.slots[r]||answerOf(s.slots[r],s.date,r)?.a==='no'||wrongDay(s.slots[r],s.date,r)));const dm=s.date>=today?dayMarks(s.date):{cant:[],ok:[]};
   return `<details class="date"${s.date>=today&&s.date<=addDays(today,10)?' open':''}><summary>${dayName(s.date)}${setupTag(s.date)}<span class="row">${dm.ok.length?`<span class="pill yes">${CHK}${dm.ok.length} available</span>`:''}${dm.cant.length?`<span class="pill no">${XIC}${dm.cant.length} can’t</span>`:''}${unsure?'<span class="pill wait">Needs attention</span>':''}</span></summary>
   ${ROLES.filter(r=>r in s.slots).map(r=>`<div class="slot line ${RC[GROUP[r]]}${isMe(s.slots[r])?' mine':''}">${tag(r,isMe(s.slots[r]))}${slotCell(s,r)}${statusPill(answerOf(s.slots[r],s.date,r),!s.slots[r],wrongDay(s.slots[r],s.date,r))}</div>`).join('')}${s.date>=today?markStrip(s.date):''}</details>`}).join('')}</div></section>`}`;
+  glidePlace();enterAnim();
   document.getElementById('out').onclick=()=>{store.del('leaderCode',sessionStorage);store.del('memberToken');L.code=null;V.token=null;V.data=null;L.data=null;location.hash=''};
   const mi=document.getElementById('mine');if(mi)mi.onclick=()=>{location.hash=''};
   document.getElementById('refresh').onclick=()=>leaderCall({action:'load'},'Up to date.');
@@ -417,14 +415,68 @@ function teamTotals(){
       if(RANK[t.lv]>RANK[o.lv])o.lv=t.lv}}
   for(const o of Object.values(out))if(!o.slots)o.lv='n';
   return out}
+/* ---------- Header and navigation (Tailwind) ---------- */
+const NAV_ICON={Overview:'<path d="M3 3h5.5v5.5H3zM11.5 3H17v5.5h-5.5zM3 11.5h5.5V17H3zM11.5 11.5H17V17h-5.5z"/>',
+  Scheduling:'<rect x="3" y="4.5" width="14" height="12.5" rx="2"/><path d="M3 8.5h14M7 2.5v4M13 2.5v4"/>',
+  'Supervisor tools':'<path d="M7 3.5h6v2.5H7z"/><path d="M13 4.5h2a1 1 0 0 1 1 1V17a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5.5a1 1 0 0 1 1-1h2"/><path d="m7.5 12 2 2 3.5-4"/>',
+  'Admin tools':'<circle cx="10" cy="10" r="2.6"/><path d="M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M4.7 15.3l1.4-1.4M13.9 6.1l1.4-1.4"/>'};
+const ico=(p,c='size-5')=>`<svg class="${c}" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+function topBar(){
+  const gs=NAV.map(([l,,t])=>[l,t.filter(x=>can()||!x[2])]).filter(g=>g[1].length);const cur=gs.find(g=>g[1].some(x=>x[0]===L.tab))||gs[0];
+  const hour=new Date().getHours();const hi=hour<12?'Good morning':hour<18?'Good afternoon':'Good evening';
+  return `<header class="tw sticky top-2 z-30 min-w-0 rounded-2xl bg-white/80 shadow-lg shadow-gray-900/5 ring-1 ring-gray-900/5 backdrop-blur-xl dark:bg-gray-900/75 dark:ring-white/10 dark:shadow-black/30">
+  <div class="flex items-center gap-3 px-4 pt-3 pb-2">
+    <span class="grid size-10 place-items-center rounded-xl bg-linear-to-br from-indigo-500 via-violet-500 to-sky-400 text-white shadow-md shadow-indigo-500/30">${ico('<path d="M10 2.5v4M8 4.5h4M4 17.5V10l6-3.5 6 3.5v7.5"/><path d="M8.5 17.5v-3.5a1.5 1.5 0 0 1 3 0v3.5M2.5 17.5h15"/>','size-5')}</span>
+    <div class="min-w-0 flex-1"><p class="text-xs font-medium text-gray-500 dark:text-gray-400">${hi}${can()?'':' · Supervisor'}</p><h1 class="truncate text-lg font-semibold tracking-tight text-gray-900 dark:text-white">${APP_NAME}</h1></div>
+    ${V.token?`<button id="mine" class="hidden rounded-lg px-3 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-900/5 sm:block dark:text-gray-200 dark:hover:bg-white/10">My schedule</button>`:''}
+    <button id="refresh" class="grid size-10 place-items-center rounded-full text-gray-600 transition hover:bg-gray-900/5 active:scale-95 dark:text-gray-300 dark:hover:bg-white/10" aria-label="Refresh">${ico('<path d="M16.5 10a6.5 6.5 0 1 1-1.9-4.6M16.5 3.5v3.5H13"/>')}</button>
+    <button id="out" class="rounded-full bg-gray-900 px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-gray-700 active:scale-95 dark:bg-white dark:text-gray-900 dark:hover:bg-gray-200">Sign out</button>
+  </div>
+  <nav aria-label="Dashboard sections" class="px-2 pb-2">
+    <div data-glide="grp" class="relative flex gap-1 overflow-x-auto rounded-xl bg-gray-900/5 p-1 [scrollbar-width:none] dark:bg-white/5">
+      <span class="glide-ind top-1 bottom-1 rounded-lg bg-white shadow-sm ring-1 ring-gray-900/5 dark:bg-gray-700 dark:ring-white/10"></span>
+      ${gs.map(([l,t])=>`<button data-t="${t[0][0]}" aria-pressed="${l===cur[0]}" class="relative z-10 flex flex-[1_0_auto] items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium whitespace-nowrap transition-colors ${l===cur[0]?'text-gray-900 dark:text-white':'text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200'}">${ico(NAV_ICON[l]||NAV_ICON.Overview,'size-4.5')}${esc(l)}</button>`).join('')}
+    </div>
+    ${cur[1].length>1?`<div data-glide="sub" class="relative mt-1 flex gap-5 overflow-x-auto px-3 [scrollbar-width:none]">
+      <span class="glide-ind bottom-0 h-0.5 rounded-full bg-indigo-500 dark:bg-indigo-400"></span>
+      ${cur[1].map(([t,l])=>`<button data-t="${t}" aria-pressed="${t===L.tab}" class="relative shrink-0 py-2.5 text-sm whitespace-nowrap transition-colors ${t===L.tab?'font-semibold text-indigo-600 dark:text-indigo-300':'font-medium text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200'}">${esc(l)}</button>`).join('')}
+    </div>`:''}
+  </nav></header>`}
+// Remembers where each selected tab was, so after a redraw its highlight can slide across instead of jumping.
+const GLIDE={};const calm=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+function glideSave(){app.querySelectorAll('[data-glide]').forEach(c=>{const a=c.querySelector('[aria-pressed=true]');if(a)GLIDE[c.dataset.glide]={x:a.offsetLeft,w:a.offsetWidth}})}
+function glidePlace(){app.querySelectorAll('[data-glide]').forEach(c=>{const ind=c.querySelector('.glide-ind'),a=c.querySelector('[aria-pressed=true]');if(!ind||!a)return;
+  const to={x:a.offsetLeft,w:a.offsetWidth},from=GLIDE[c.dataset.glide]||to,set=p=>{ind.style.width=p.w+'px';ind.style.transform=`translateX(${p.x}px)`};
+  ind.style.transition='none';set(from);ind.style.opacity=1;
+  if(!calm()&&(from.x!==to.x||from.w!==to.w)){ind.getBoundingClientRect();ind.style.transition='transform .4s cubic-bezier(.3,.8,.2,1),width .4s cubic-bezier(.3,.8,.2,1)'}
+  set(to);GLIDE[c.dataset.glide]=to;
+  if(c.scrollWidth>c.clientWidth&&(a.offsetLeft<c.scrollLeft||a.offsetLeft+a.offsetWidth>c.scrollLeft+c.clientWidth))c.scrollTo({left:a.offsetLeft-24,behavior:calm()?'auto':'smooth'})})}
+// Runs the page-opening animation only when the page changed, not on every redraw.
+function enterAnim(){if(L.shown===L.tab)return;L.shown=L.tab;app.classList.remove('tw-enter');[...app.children].forEach((el,i)=>el.style.setProperty('--i',i));app.offsetWidth;app.classList.add('tw-enter');
+  if(!calm())app.querySelectorAll('[data-count]').forEach(el=>{const end=+el.dataset.count,suf=el.dataset.suffix||'',t0=performance.now();
+    const f=t=>{const k=Math.min(1,(t-t0)/900),e=1-Math.pow(1-k,3);el.textContent=Math.round(end*e)+suf;if(k<1)requestAnimationFrame(f)};requestAnimationFrame(f)})}
+
+/* ---------- Pastoral view (Tailwind) ---------- */
 const dot=(lv,label)=>`<i class="dot l${lv}"${label?` title="${esc(label)}"`:''}></i>`;
+const GLC={g:'bg-emerald-500 text-white',y:'bg-amber-400 text-amber-950',o:'bg-orange-500 text-white',r:'bg-rose-500 text-white',n:'bg-gray-300 text-gray-700 dark:bg-gray-600 dark:text-gray-100'};
+const DOTC={g:'bg-emerald-500',y:'bg-amber-400',o:'bg-orange-500',r:'bg-rose-500',n:'bg-gray-400'};
+const BADGE={g:'bg-emerald-50 text-emerald-700 ring-emerald-600/20 dark:bg-emerald-400/10 dark:text-emerald-300 dark:ring-emerald-400/20',
+  y:'bg-amber-50 text-amber-800 ring-amber-600/20 dark:bg-amber-400/10 dark:text-amber-300 dark:ring-amber-400/20',
+  o:'bg-orange-50 text-orange-700 ring-orange-600/20 dark:bg-orange-400/10 dark:text-orange-300 dark:ring-orange-400/20',
+  r:'bg-rose-50 text-rose-700 ring-rose-600/20 dark:bg-rose-400/10 dark:text-rose-300 dark:ring-rose-400/20',
+  n:'bg-gray-50 text-gray-600 ring-gray-500/20 dark:bg-gray-400/10 dark:text-gray-300 dark:ring-gray-400/20'};
+const RINGC={g:'text-emerald-500',y:'text-amber-400',o:'text-orange-500',r:'text-rose-500',n:'text-gray-300 dark:text-gray-600'};
+const TGRAD={media:'from-sky-500 to-cyan-400 shadow-sky-500/30',kids:'from-fuchsia-500 to-pink-400 shadow-fuchsia-500/30',worship:'from-violet-500 to-purple-400 shadow-violet-500/30',diaconado:'from-amber-500 to-orange-400 shadow-amber-500/30'};
+const badge=(lv,txt)=>`<span class="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ring-1 ring-inset ${BADGE[lv]}"><span class="size-1.5 rounded-full ${DOTC[lv]}"></span>${txt}</span>`;
 // A team icon inside a small circle filled with its status colour.
-const glyph=(k,lv,label)=>`<span class="gl l${lv}"${label?` title="${esc(label)}"`:''}>${TICON[k]}</span>`;
+const glyph=(k,lv,size='size-[18px]',icon='size-[11px]',extra='')=>`<span class="gl grid ${size} place-items-center rounded-full ${GLC[lv]} shadow-sm ${extra}">${TICON[k].replace('class="tic"',`class="${icon}" stroke-width="2"`)}</span>`;
 // Short status for one slot in the day list: past days show the attendance mark.
 function slotState(id,d,r){
   if(d<today){if(!id)return ['r','Open'];const s=L.data.attendance?.[key(d,r)]?.s;return s?[{P:'g',T:'y',M:'r',E:'n'}[s],MARK[s][1]]:['n','Not marked']}
   if(!id)return ['r','Open'];const a=answerOf(id,d,r);if(a?.a==='no')return ['r','Can’t serve'];
   if(wrongDay(id,d,r))return ['o','Not their day'];return a?['g','Serving']:['y','No reply']}
+const initials=s=>String(s).split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase();
+const CARD='rounded-2xl bg-white shadow-sm ring-1 ring-gray-900/5 dark:bg-gray-900 dark:ring-white/10';
 function pastorView(){
   const m=L.pm||today.slice(0,7);const [y,mo]=m.split('-').map(Number);const n=new Date(y,mo,0).getDate();const lead=new Date(y,mo-1,1).getDay();
   const step=k=>{const x=new Date(y,mo-1+k,1);return `${x.getFullYear()}-${pad(x.getMonth()+1)}`};const f=L.pt||'';
@@ -432,39 +484,59 @@ function pastorView(){
   // Select today or the next service this month, or else its last service, before drawing the days.
   const svcDays=allServices().filter(s=>s.date.startsWith(m)&&show.some(([k])=>teamDay(s,k).n)).map(s=>s.date).sort();
   if(!L.pd||!svcDays.includes(L.pd))L.pd=svcDays.find(d=>d>=today)||svcDays[svcDays.length-1]||null;
-  const cells=[];for(let i=0;i<lead;i++)cells.push('<span class="c"></span>');
-  for(let d=1;d<=n;d++){const ds=`${m}-${pad(d)}`;const s=svcOn(ds);const past=ds<today;
+  const calAnim=L.calShown!==m+f;L.calShown=m+f;const agAnim=L.agShown!==L.pd+f;L.agShown=L.pd+f;
+  const cells=[];for(let i=0;i<lead;i++)cells.push('<span></span>');
+  for(let d=1;d<=n;d++){const ds=`${m}-${pad(d)}`;const s=svcOn(ds);const past=ds<today,now=ds===today,sel=ds===L.pd;
     const ts=s?show.map(([k,l])=>[k,l,teamDay(s,k)]).filter(x=>x[2].n):[];
-    const cls=`${ds===today?' now':''}${past?' past':''}`;
-    if(!ts.length){cells.push(`<span class="c off${cls}"><span class="num">${d}</span></span>`);continue}
+    const num=`<span class="grid size-8 place-items-center rounded-full text-[15px] tabular-nums transition ${sel?(now?'bg-rose-500 font-semibold text-white shadow-md shadow-rose-500/30':'bg-gray-900 font-semibold text-white shadow-md dark:bg-white dark:text-gray-900'):now?'font-semibold text-rose-500':ts.length?(past?'text-gray-500 group-hover:bg-gray-100 dark:text-gray-400 dark:group-hover:bg-white/10':'text-gray-900 group-hover:bg-gray-100 dark:text-gray-100 dark:group-hover:bg-white/10'):'text-gray-300 dark:text-gray-600'}">${d}</span>`;
+    if(!ts.length){cells.push(`<span class="flex min-h-20 flex-col items-center border-t border-gray-100 pt-1.5 dark:border-white/5">${num}</span>`);continue}
     const say=ts.map(([,l,t])=>`${l} ${teamSay(t,past)}`).join(', ');
-    cells.push(`<button class="c${cls}${f?' one':''}" data-pd="${ds}" aria-pressed="${ds===L.pd}" aria-label="${dayName(ds)}: ${esc(say)}"><span class="num">${d}</span><span class="gls">${ts.map(([k,l,t])=>glyph(k,t.lv)).join('')}</span></button>`)}
-  while(cells.length%7)cells.push('<span class="c"></span>');
+    cells.push(`<button data-pd="${ds}" aria-pressed="${sel}" aria-label="${dayName(ds)}: ${esc(say)}" class="group flex min-h-20 flex-col items-center gap-1.5 border-t border-gray-100 pt-1.5 pb-2 dark:border-white/5" style="--d:${d}">${num}
+      <span class="grid ${f?'grid-cols-1':'grid-cols-2 sm:grid-cols-4'} justify-center gap-0.5 ${past?'opacity-80':''}">${ts.map(([k,,t])=>glyph(k,t.lv,f?'size-6':'size-4 sm:size-[18px]',f?'size-3.5':'size-2.5 sm:size-[11px]')).join('')}</span></button>`)}
   const tt=teamTotals();let up=0,full=0,short=0;
   for(const s of allServices()){if(s.date<today)continue;const ls=TEAMS.map(([k])=>teamDay(s,k)).filter(t=>t.n).map(t=>t.lv);if(!ls.length)continue;up++;if(ls.every(l=>l==='g'))full++;if(ls.some(l=>l==='o'||l==='r'))short++}
-  const att=Object.values(tt).reduce((a,o)=>[a[0]+o.P+o.T,a[1]+o.P+o.T+o.M],[0,0]);
+  const att=Object.values(tt).reduce((a,o)=>[a[0]+o.P+o.T,a[1]+o.P+o.T+o.M],[0,0]);const show90=att[1]?Math.round(att[0]/att[1]*100):null;
   const rate=o=>{const t=o.P+o.T+o.M;return t?Math.round((o.P+o.T)/t*100)+'%':'—'};
-  const pick=L.pd&&svcOn(L.pd);
+  const stat=(v,l,suf='')=>`<div class="rounded-xl bg-white/10 p-3 ring-1 ring-white/20 backdrop-blur-sm"><dd class="text-2xl font-semibold tracking-tight tabular-nums"${v===null?'':` data-count="${v}" data-suffix="${suf}"`}>${v===null?'—':v+suf}</dd><dt class="mt-0.5 text-xs text-white/80">${l}</dt></div>`;
+  const hero=`<section class="tw relative min-w-0 overflow-hidden rounded-3xl bg-linear-to-br from-indigo-600 via-violet-600 to-sky-500 p-5 text-white shadow-xl shadow-indigo-600/20 sm:p-7">
+    <div class="blob pointer-events-none absolute -top-16 -right-10 size-56 rounded-full bg-white/20 blur-3xl"></div><div class="blob pointer-events-none absolute -bottom-20 -left-10 size-56 rounded-full bg-sky-300/30 blur-3xl"></div>
+    <div class="relative"><p class="text-sm font-medium text-white/80">Pastoral overview</p><h2 class="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">${up?`${full} of ${up} upcoming services are fully covered`:'No upcoming services yet'}</h2>
+    <p class="mt-2 max-w-xl text-sm text-white/80">Every team’s icon sits on each service day in its status colour. Upcoming days show whether each role is filled and confirmed. Past days show the attendance score.</p>
+    <dl class="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-4">${stat(up,'Upcoming services')}${stat(full,'Every team covered')}${stat(short,'Missing people')}${stat(show90,'Show-up, 90 days','%')}</dl></div></section>`;
+  const teams=`<section class="tw grid min-w-0 gap-3 sm:grid-cols-2">${TEAMS.map(([k,l])=>{const o=tt[k];const p=o.slots?o.ok/o.slots:0;const C=2*Math.PI*20;
+    const st=o.lv==='n'?'No upcoming dates':o.short?`${o.short} missing`:o.wait?`${o.wait} waiting`:'All confirmed';
+    return `<button data-pt="${k===f?'':k}" aria-pressed="${k===f}" class="group ${CARD} relative p-4 text-left transition duration-200 hover:-translate-y-0.5 hover:shadow-lg ${k===f?'ring-2 ring-indigo-500 dark:ring-indigo-400':''}">
+      <div class="flex items-start gap-3"><span class="grid size-11 place-items-center rounded-xl bg-linear-to-br ${TGRAD[k]} text-white shadow-lg">${TICON[k].replace('class="tic"','class="size-6" stroke-width="1.8"')}</span>
+      <div class="min-w-0 flex-1"><h3 class="text-base font-semibold text-gray-900 dark:text-white">${esc(l)}</h3><div class="mt-1">${badge(o.lv,st)}</div></div>
+      <div class="relative grid size-14 place-items-center"><svg class="absolute inset-0 -rotate-90" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20" fill="none" stroke-width="5" class="stroke-gray-100 dark:stroke-white/10"/><circle class="ring-arc ${RINGC[o.lv]}" cx="24" cy="24" r="20" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${(C*(1-p)).toFixed(1)}" style="--c:${C.toFixed(1)}"/></svg><span class="text-xs font-semibold tabular-nums text-gray-900 dark:text-white">${o.slots?Math.round(p*100)+'%':'—'}</span></div></div>
+      <dl class="mt-4 grid grid-cols-3 divide-x divide-gray-100 rounded-xl bg-gray-50 py-2 text-center dark:divide-white/5 dark:bg-white/5">
+        <div><dt class="text-[11px] text-gray-500 dark:text-gray-400">Next gap</dt><dd class="text-sm font-semibold text-gray-900 dark:text-white">${o.next?dt(o.next).toLocaleDateString('en-US',{month:'short',day:'numeric'}):'—'}</dd></div>
+        <div><dt class="text-[11px] text-gray-500 dark:text-gray-400">Show-up</dt><dd class="text-sm font-semibold text-gray-900 dark:text-white">${rate(o)}</dd></div>
+        <div><dt class="text-[11px] text-gray-500 dark:text-gray-400">Missed</dt><dd class="text-sm font-semibold text-gray-900 dark:text-white">${o.M}</dd></div></dl>
+      <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">${o.ok} of ${o.slots} upcoming roles confirmed · tap to ${k===f?'show all teams':'filter the calendar'}</p></button>`}).join('')}</section>`;
+  const pick=L.pd&&svcOn(L.pd);let row=0;
   const agenda=pick?(()=>{const past=L.pd<today;const D=dt(L.pd);
-    return `<div class="agenda"><h3 class="adate">${D.toLocaleDateString('en-US',{weekday:'long'})}<span>${D.toLocaleDateString('en-US',{month:'long',day:'numeric'})}${past?' · attendance':''}</span></h3>
-    ${show.map(([k,l])=>{const t=teamDay(pick,k);if(!t.n)return '';const rs=ROLES.filter(r=>r in pick.slots&&TEAM_OF[GROUP[r]]===k);
-      return `<div class="group"><div class="ghead">${glyph(k,t.lv)}<b>${esc(l)}</b><span>${(past?PAST_LEVEL:LEVEL)[t.lv]}</span></div>
-      <ul>${rs.map(r=>{const id=pick.slots[r];const [lv,txt]=slotState(id,L.pd,r);
-        return `<li class="t-${k}"><span class="rl">${esc(r)}</span><span class="nm${id?'':' none'}">${id?esc(nameOf(id)):'Nobody scheduled'}</span><span class="st s${lv}">${txt}</span></li>`}).join('')}</ul></div>`}).join('')}</div>`})():'<p class="small muted">No services this month.</p>';
-  const status=o=>o.lv==='n'?'No upcoming dates':o.short?`${o.short} missing`:o.wait?`${o.wait} waiting`:'All confirmed';
-  return `<section class="panel"><h2>Pastoral view</h2><p class="small muted">How each ministry team is doing. Every service day shows each team’s icon in a coloured circle. Upcoming days show whether every role is filled and confirmed. Past days show the attendance score. Tap a day to see each role.</p></section>
-  <section class="panel stats"><div><b>${up}</b><span class="small muted">Upcoming services</span></div><div><b>${full}</b><span class="small muted">Every team covered</span></div><div><b>${short}</b><span class="small muted">Missing people</span></div><div><b>${att[1]?Math.round(att[0]/att[1]*100)+'%':'—'}</b><span class="small muted">Show-up, 90 days</span></div></section>
-  <section class="panel"><h2>Teams</h2><div class="teams">${TEAMS.map(([k,l])=>{const o=tt[k];return `<div class="tcard">${glyph(k,o.lv)}<div class="tname"><b>${esc(l)}</b><span>${status(o)}</span></div>
-    <dl><div><dt>Confirmed</dt><dd>${o.ok}/${o.slots}</dd></div><div><dt>Next gap</dt><dd>${o.next?dt(o.next).toLocaleDateString('en-US',{month:'short',day:'numeric'}):'—'}</dd></div><div><dt>Show-up</dt><dd>${rate(o)}</dd></div><div><dt>Missed</dt><dd>${o.M}</dd></div></dl></div>`}).join('')}</div>
-  <p class="small muted">Confirmed and next gap count upcoming dates. Show-up and missed count the last 90 days of attendance marks.</p></section>
-  <section class="panel acal"><div class="ahead"><h2>${dt(m+'-01').toLocaleDateString('en-US',{month:'long'})} <span>${y}</span></h2>
-    <div class="anav">${m!==today.slice(0,7)?`<button class="today" data-pm="${today.slice(0,7)}">Today</button>`:''}<button data-pm="${step(-1)}" aria-label="Previous month"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg></button><button data-pm="${step(1)}" aria-label="Next month"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg></button></div></div>
-  <div class="seg" role="group" aria-label="Team">${[['','All'],...TEAMS].map(([k,l])=>`<button data-pt="${k}" aria-pressed="${k===f}">${k?TICON[k]:''}<span>${esc(l)}</span></button>`).join('')}</div>
-  <div class="mgrid">${['S','M','T','W','T','F','S'].map(w=>`<span class="wd">${w}</span>`).join('')}${cells.join('')}</div>
-  <div class="akey"><span>${['g','y','o','r'].map(k=>dot(k)).join('')}Upcoming: covered, waiting, 1 missing, 2+ missing</span><span>${['g','y','o','r','n'].map(k=>dot(k)).join('')}Past: 90%+, 75%+, 50%+, under 50%, not marked</span></div>
-  ${agenda}</section>`}
+    return `<div class="${agAnim?'ag-anim':''} mt-5 border-t border-gray-100 pt-5 dark:border-white/10"><div class="flex items-baseline justify-between gap-3"><h3 class="text-xl font-semibold tracking-tight text-gray-900 dark:text-white">${D.toLocaleDateString('en-US',{weekday:'long'})}</h3><p class="text-sm text-gray-500 dark:text-gray-400">${D.toLocaleDateString('en-US',{month:'long',day:'numeric'})}${past?' · attendance':''}</p></div>
+    <div class="mt-3 grid gap-3">${show.map(([k,l])=>{const t=teamDay(pick,k);if(!t.n)return '';const rs=ROLES.filter(r=>r in pick.slots&&TEAM_OF[GROUP[r]]===k);
+      return `<div class="overflow-hidden rounded-xl ring-1 ring-gray-900/5 dark:ring-white/10"><div class="flex items-center gap-2.5 bg-gray-50 px-3 py-2.5 dark:bg-white/5">${glyph(k,t.lv,'size-7','size-4')}<span class="text-sm font-semibold text-gray-900 dark:text-white">${esc(l)}</span><span class="ml-auto">${badge(t.lv,(past?PAST_LEVEL:LEVEL)[t.lv])}</span></div>
+      <ul class="m-0 list-none divide-y divide-gray-100 p-0 dark:divide-white/5">${rs.map(r=>{const id=pick.slots[r];const [lv,txt]=slotState(id,L.pd,r);
+        return `<li class="ag-row flex items-center gap-3 px-3 py-2.5" style="--r:${row++}"><span class="grid size-8 shrink-0 place-items-center rounded-full bg-linear-to-br ${id?TGRAD[k]+' text-white':'from-gray-100 to-gray-200 text-gray-400 dark:from-white/10 dark:to-white/5'} text-[11px] font-semibold">${id?esc(initials(nameOf(id))):'?'}</span>
+          <div class="min-w-0 flex-1"><p class="truncate text-sm font-medium ${id?'text-gray-900 dark:text-white':'text-rose-600 italic dark:text-rose-400'}">${id?esc(nameOf(id)):'Nobody scheduled'}</p><p class="truncate text-xs text-gray-500 dark:text-gray-400">${esc(r)}</p></div>${badge(lv,txt)}</li>`}).join('')}</ul></div>`}).join('')}</div></div>`})():'<p class="mt-4 text-sm text-gray-500">No services this month.</p>';
+  const segBtn=([k,l])=>`<button data-pt="${k}" aria-pressed="${k===f}" class="relative z-10 flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-medium whitespace-nowrap transition-colors ${k===f?'text-gray-900 dark:text-white':'text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200'}">${k?TICON[k].replace('class="tic"','class="size-4"'):''}<span class="${k?'hidden sm:inline':''}">${esc(l)}</span></button>`;
+  const cal=`<section class="tw ${CARD} min-w-0 p-4 sm:p-6">
+    <div class="flex items-center justify-between gap-3"><h2 class="text-2xl font-semibold tracking-tight text-gray-900 dark:text-white">${dt(m+'-01').toLocaleDateString('en-US',{month:'long'})} <span class="text-rose-500">${y}</span></h2>
+      <div class="flex items-center rounded-full bg-gray-100 p-0.5 dark:bg-white/10">${m!==today.slice(0,7)?`<button data-pm="${today.slice(0,7)}" class="rounded-full px-3 py-1.5 text-sm font-medium text-gray-700 transition hover:bg-white hover:shadow-sm dark:text-gray-200 dark:hover:bg-white/10">Today</button>`:''}
+      <button data-pm="${step(-1)}" aria-label="Previous month" class="grid size-8 place-items-center rounded-full text-gray-600 transition hover:bg-white hover:shadow-sm active:scale-90 dark:text-gray-300 dark:hover:bg-white/10">${ico('<path d="M12 4.5 6.5 10l5.5 5.5"/>','size-4')}</button>
+      <button data-pm="${step(1)}" aria-label="Next month" class="grid size-8 place-items-center rounded-full text-gray-600 transition hover:bg-white hover:shadow-sm active:scale-90 dark:text-gray-300 dark:hover:bg-white/10">${ico('<path d="m8 4.5 5.5 5.5L8 15.5"/>','size-4')}</button></div></div>
+    <div data-glide="seg" role="group" aria-label="Team" class="relative mt-4 flex gap-1 rounded-xl bg-gray-100 p-1 dark:bg-white/5"><span class="glide-ind top-1 bottom-1 rounded-lg bg-white shadow-sm ring-1 ring-gray-900/5 dark:bg-gray-700 dark:ring-white/10"></span>${[['','All'],...TEAMS].map(segBtn).join('')}</div>
+    <div class="${calAnim?'cal-anim':''} mt-4 grid grid-cols-7 text-center">${['S','M','T','W','T','F','S'].map(w=>`<span class="pb-2 text-[11px] font-semibold tracking-wide text-gray-400">${w}</span>`).join('')}${cells.join('')}</div>
+    <div class="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-gray-500 dark:text-gray-400">
+      <span class="inline-flex items-center gap-1.5"><span class="flex gap-0.5">${['g','y','o','r'].map(k=>`<span class="size-2 rounded-full ${DOTC[k]}"></span>`).join('')}</span>Upcoming: covered, waiting, 1 missing, 2+ missing</span>
+      <span class="inline-flex items-center gap-1.5"><span class="flex gap-0.5">${['g','y','o','r','n'].map(k=>`<span class="size-2 rounded-full ${DOTC[k]}"></span>`).join('')}</span>Past: 90%+, 75%+, 50%+, under 50%, not marked</span></div>
+    ${agenda}</section>`;
+  return hero+teams+cal}
 function bindPastor(){
-  app.querySelectorAll('[data-pm]').forEach(b=>b.onclick=()=>{L.pm=b.dataset.pm;L.pd=null;leaderView()});
+  app.querySelectorAll('[data-pm]').forEach(b=>b.onclick=()=>{L.pm=b.dataset.pm;L.pd=null;keep(leaderView)});
   app.querySelectorAll('[data-pt]').forEach(b=>b.onclick=()=>{L.pt=b.dataset.pt;keep(leaderView)});
   app.querySelectorAll('[data-pd]').forEach(b=>b.onclick=()=>{L.pd=b.dataset.pd;keep(leaderView)})}
 // Every date this person was scheduled, newest first, with its attendance mark if one was given.
