@@ -1,6 +1,7 @@
+import { DAY_BIT } from '../../shared/roles.js';
 import { GROUP, pickFor, readFolder, updateJson } from './store.js';
 
-const BIT = { 5: 0, 6: 1, 0: 2, 1: 3 };
+const BIT = DAY_BIT;
 const said = (answers, id, date) => Object.entries(answers[id] || {}).some(([k, v]) => k.startsWith(date + '|') && v.a === 'no');
 
 // Picks who covers a slot: free that day, not serving, has not said no, fewest turns this month.

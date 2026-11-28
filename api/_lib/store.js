@@ -2,16 +2,9 @@ import { get, put, list, head } from '@vercel/blob';
 import { scryptSync, createHmac, timingSafeEqual } from 'node:crypto';
 import { PEOPLE, SCHEDULE } from './seed.js';
 
-export const ROLES = ['FOH', 'Lyrics', 'Livestream', 'Camera 1', 'Camera 2', 'Camera 3', 'Camera 4', 'Camera 5', 'Photos / Editing',
-  'Kids lead', 'Kids helper', 'Kids check-in',
-  'Worship leader', 'Vocals', 'Keys', 'Guitar', 'Bass', 'Drums',
-  'Usher', 'Greeter', 'Offering', 'Communion'];
-export const SHIRT_SIZES = ['XS', 'S', 'M', 'L', 'XL', '2XL', '3XL', '4XL'];
-export const MONDAY_ROLES = ['FOH', 'Lyrics', 'Livestream', 'Camera 1'];
-export const GROUP = { FOH: 'FOH', Lyrics: 'Lyrics', Livestream: 'Livestream', 'Camera 1': 'CamSteady', 'Camera 2': 'CamSteady', 'Camera 3': 'CamSteady', 'Camera 4': 'CamWireless', 'Camera 5': 'CamWireless', 'Photos / Editing': 'Photos',
-  'Kids lead': 'KidsLead', 'Kids helper': 'KidsHelper', 'Kids check-in': 'KidsCheckin',
-  'Worship leader': 'WorshipLead', Vocals: 'Vocals', Keys: 'Keys', Guitar: 'Guitar', Bass: 'Bass', Drums: 'Drums',
-  Usher: 'Usher', Greeter: 'Greeter', Offering: 'Offering', Communion: 'Communion' };
+import { ROLES, MONDAY_ROLES, GROUP, SHIRT_SIZES, DAY_BIT, SETUP_TIME } from '../../shared/roles.js';
+
+export { ROLES, MONDAY_ROLES, GROUP, SHIRT_SIZES };
 // Monday services only need part of the Media team. Every other service day uses every role.
 export const rolesFor = (date) => (new Date(date + 'T12:00:00Z').getUTCDay() === 1 ? MONDAY_ROLES : ROLES);
 
@@ -139,7 +132,7 @@ export const isServiceDate = (d) => /^\d{4}-\d\d-\d\d$/.test(d) && [5, 6, 0, 1].
 
 // Volunteers can't newly say no within 12 hours of setup. Times are local church time, keyed by weekday.
 const TIME_ZONE = 'America/New_York';
-const SETUP = { 5: '18:30', 6: '18:00', 0: '07:00', 1: '18:00' };
+const SETUP = SETUP_TIME;
 export function cutoffAt(date) {
   const guess = Date.parse(`${date}T${SETUP[new Date(date + 'T12:00:00Z').getUTCDay()]}:00Z`);
   const parts = new Intl.DateTimeFormat('en-US', { timeZone: TIME_ZONE, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' }).formatToParts(guess);
@@ -199,7 +192,7 @@ export function buildMonth(month, people, months, off = {}, on = {}) {
   const days = new Date(Date.UTC(y, m, 0)).getUTCDate();
   for (let d = 1; d <= days; d++) {
     const dow = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
-    const bit = { 5: 0, 6: 1, 0: 2, 1: 3 }[dow];
+    const bit = DAY_BIT[dow];
     if (bit === undefined) continue;
     const date = `${month}-${String(d).padStart(2, '0')}`;
     const slots = {};

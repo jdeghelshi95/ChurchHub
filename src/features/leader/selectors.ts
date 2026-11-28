@@ -1,0 +1,149 @@
+import { addDays, bitOf, today } from '@/lib/dates';
+import { ROLES, TEAMS, groupOf, key, teamOf, type TeamId } from '@/lib/roles';
+import type { Answer, LeaderData, Mark, Person, Service } from '@/lib/types';
+import type { Tone } from '@/components/ui/Badge';
+
+/**
+ * Questions the dashboard asks about the data: who can serve a date, how each slot stands,
+ * attendance streaks and each team's health. They are plain functions so they are easy to test.
+ */
+export function createSelectors(d: LeaderData) {
+  const person = (id: string): Person | undefined => d.people.find((p) => p.id === id);
+  const nameOf = (id: string) => person(id)?.name || '';
+  const allServices = () => Object.values(d.months).flatMap((m) => m.services);
+  const serviceOn = (date: string) => allServices().find((s) => s.date === date);
+
+  /** Their answer for a slot. A day marked off counts as "can't serve". */
+  const answerOf = (id: string, date: string, role: string): Answer | undefined => {
+    if (!id) return undefined;
+    const a = d.answers[id]?.[key(date, role)];
+    return d.off?.[id]?.[date] ? { a: 'no', note: a?.note || 'Marked this day as can’t serve' } : a;
+  };
+  const saidNo = (id: string, date: string) =>
+    !!d.off?.[id]?.[date] || Object.entries(d.answers[id] || {}).some(([k, v]) => k.startsWith(date + '|') && v.a === 'no');
+  const saidYes = (id: string, date: string) => Object.entries(d.answers[id] || {}).some(([k, v]) => k.startsWith(date + '|') && v.a === 'yes');
+  const offered = (id: string, date: string) => !!d.on?.[id]?.[date];
+  /** They picked this weekday for the group, or offered this date. */
+  const picked = (p: Person, group: string, date: string) => p.roles[group]?.[bitOf(date) ?? -1] === '1' || offered(p.id, date);
+  /** Scheduled on a day they didn't pick, and they haven't confirmed. */
+  const wrongDay = (id: string, date: string, role: string) => {
+    const p = id ? person(id) : undefined;
+    return !!p && !picked(p, groupOf(role), date) && !saidNo(id, date) && d.answers[id]?.[key(date, role)]?.a !== 'yes';
+  };
+
+  /** Everyone qualified for a slot, sorted into who fits best. */
+  const candidates = (month: string, s: Service, role: string) => {
+    const g = groupOf(role), cur = s.slots[role], on = Object.values(s.slots);
+    const counts: Record<string, number> = {};
+    for (const x of d.months[month]?.services || []) for (const id of Object.values(x.slots)) if (id) counts[id] = (counts[id] || 0) + 1;
+    const free: Person[] = [], other: Person[] = [], cant: Person[] = [], busy: Person[] = [];
+    for (const p of d.people) {
+      if (!p.roles[g]) continue;
+      (saidNo(p.id, s.date) ? cant : p.id !== cur && on.includes(p.id) ? busy : picked(p, g, s.date) ? free : other).push(p);
+    }
+    free.sort((a, b) => (counts[a.id] || 0) - (counts[b.id] || 0));
+    return { free, other, cant, busy, counts };
+  };
+
+  /** A slot's status for upcoming dates. */
+  const slotStatus = (s: Service, role: string): { tone: Tone; label: string } => {
+    const id = s.slots[role];
+    if (!id) return { tone: 'r', label: 'Open' };
+    const a = answerOf(id, s.date, role);
+    if (a?.a === 'no') return { tone: 'r', label: 'Can’t serve' };
+    if (wrongDay(id, s.date, role)) return { tone: 'o', label: 'Not their day' };
+    return a ? { tone: 'g', label: 'Serving' } : { tone: 'y', label: 'No reply' };
+  };
+
+  /** Everyone who marked a date: can't serve, or offered or confirmed it. */
+  const dayMarks = (date: string) => {
+    const cant: Person[] = [], ok: Person[] = [];
+    for (const p of d.people) {
+      if (saidNo(p.id, date)) cant.push(p);
+      else if (offered(p.id, date) || saidYes(p.id, date)) ok.push(p);
+    }
+    return { cant, ok };
+  };
+
+  /** How many misses in a row each person has, counting from their most recent marks. */
+  const streaks = () => {
+    const rec: Record<string, [string, Mark][]> = {};
+    for (const [k, v] of Object.entries(d.attendance || {})) (rec[v.id] ||= []).push([k.split('|')[0], v.s]);
+    const out: Record<string, number> = {};
+    for (const [id, l] of Object.entries(rec)) {
+      let n = 0;
+      l.sort((a, b) => a[0].localeCompare(b[0]));
+      for (const [, s] of l) { if (s === 'M') n++; else if (s === 'P' || s === 'T') n = 0; }
+      out[id] = n;
+    }
+    return out;
+  };
+
+  /** Every date a person was scheduled, newest first, with its attendance mark if one was given. */
+  const historyOf = (id: string) => {
+    const att = d.attendance || {};
+    const out: { date: string; role: string; s: Mark | '' }[] = [];
+    for (const [k, v] of Object.entries(att)) if (v.id === id) { const [date, role] = k.split('|'); out.push({ date, role, s: v.s }); }
+    for (const s of allServices()) for (const [r, pid] of Object.entries(s.slots)) if (pid === id && !att[key(s.date, r)]) out.push({ date: s.date, role: r, s: '' });
+    return out.sort((a, b) => b.date.localeCompare(a.date));
+  };
+
+  /** How one team stands on one service: coverage for upcoming dates, attendance for past ones. */
+  const teamDay = (s: Service, team: TeamId) => {
+    const roles = ROLES.filter((r) => r in s.slots && teamOf(r) === team);
+    const t = { n: roles.length, open: 0, cant: 0, wait: 0, ok: 0, P: 0, T: 0, M: 0, E: 0, un: 0, score: null as number | null, tone: 'n' as Tone };
+    if (!t.n) return t;
+    const past = s.date < today();
+    for (const r of roles) {
+      const id = s.slots[r];
+      if (past) {
+        const m = d.attendance?.[key(s.date, r)]?.s;
+        if (!id) t.M++; else if (m) t[m]++; else t.un++;
+        continue;
+      }
+      const a = answerOf(id, s.date, r);
+      if (!id) t.open++; else if (a?.a === 'no') t.cant++; else if (!a || wrongDay(id, s.date, r)) t.wait++; else t.ok++;
+    }
+    if (past) {
+      const n = t.P + t.T + t.M;
+      t.score = n ? (t.P + t.T) / n : null;
+      t.tone = t.score === null ? 'n' : t.score >= 0.9 ? 'g' : t.score >= 0.75 ? 'y' : t.score >= 0.5 ? 'o' : 'r';
+    } else {
+      const short = t.open + t.cant;
+      t.tone = short >= 2 ? 'r' : short === 1 ? 'o' : t.wait ? 'y' : 'g';
+    }
+    return t;
+  };
+
+  /** Each team's upcoming coverage and last-90-days attendance. */
+  const teamTotals = () => {
+    const since = addDays(today(), -90);
+    const RANK: Record<Tone, number> = { n: 0, b: 0, g: 1, y: 2, o: 3, r: 4 };
+    const out = Object.fromEntries(TEAMS.map((t) => [t.id, { slots: 0, ok: 0, wait: 0, short: 0, P: 0, T: 0, M: 0, next: '', tone: 'g' as Tone }])) as Record<TeamId, { slots: number; ok: number; wait: number; short: number; P: number; T: number; M: number; next: string; tone: Tone }>;
+    for (const s of allServices()) {
+      for (const { id } of TEAMS) {
+        const team = id as TeamId, t = teamDay(s, team);
+        if (!t.n) continue;
+        const o = out[team];
+        if (s.date < today()) {
+          if (s.date >= since) { o.P += t.P; o.T += t.T; o.M += t.M; }
+          continue;
+        }
+        o.slots += t.n; o.ok += t.ok; o.wait += t.wait; o.short += t.open + t.cant;
+        if (t.open + t.cant && (!o.next || s.date < o.next)) o.next = s.date;
+        if (RANK[t.tone] > RANK[o.tone]) o.tone = t.tone;
+      }
+    }
+    for (const o of Object.values(out)) if (!o.slots) o.tone = 'n';
+    return out;
+  };
+
+  return { person, nameOf, allServices, serviceOn, answerOf, saidNo, saidYes, offered, picked, wrongDay, candidates, slotStatus, dayMarks, streaks, historyOf, teamDay, teamTotals };
+}
+
+export type Selectors = ReturnType<typeof createSelectors>;
+
+/** Words and colours for attendance marks. */
+export const MARKS: Record<Mark | '', { label: string; tone: Tone }> = {
+  P: { label: 'Present', tone: 'g' }, T: { label: 'Tardy', tone: 'y' }, M: { label: 'Missed', tone: 'r' }, E: { label: 'Excused', tone: 'b' }, '': { label: 'Not marked', tone: 'n' },
+};

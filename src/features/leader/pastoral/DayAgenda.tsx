@@ -1,0 +1,59 @@
+import { Badge } from '@/components/ui/Badge';
+import { TeamGlyph } from '@/components/TeamGlyph';
+import { dt, today } from '@/lib/dates';
+import { ROLES, TEAMS, TEAM_GRADIENT, key, teamOf, type TeamId } from '@/lib/roles';
+import { cn } from '@/lib/cn';
+import type { Service } from '@/lib/types';
+import type { Selectors } from '../selectors';
+import { MARKS } from '../selectors';
+import { PAST, UPCOMING, initials } from './levels';
+
+/** Everyone on one service, grouped by team, with how each slot stands. */
+export function DayAgenda({ sel, service, filter, attendance }: { sel: Selectors; service: Service; filter: TeamId | ''; attendance: Record<string, { s: keyof typeof MARKS }> }) {
+  const past = service.date < today();
+  const d = dt(service.date);
+  let row = 0;
+  return (
+    <div key={service.date + filter} className="mt-5 border-t border-gray-100 pt-5 dark:border-white/10">
+      <div className="flex items-baseline justify-between gap-3">
+        <h3 className="text-xl font-semibold tracking-tight text-gray-900 dark:text-white">{d.toLocaleDateString('en-US', { weekday: 'long' })}</h3>
+        <p className="text-sm text-gray-500 dark:text-gray-400">{d.toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}{past ? ' · attendance' : ''}</p>
+      </div>
+      <div className="mt-3 grid gap-3">
+        {TEAMS.filter((t) => !filter || t.id === filter).map(({ id, name }) => {
+          const team = id as TeamId, t = sel.teamDay(service, team);
+          if (!t.n) return null;
+          return (
+            <div key={team} className="overflow-hidden rounded-xl ring-1 ring-gray-900/5 dark:ring-white/10">
+              <div className="flex items-center gap-2.5 bg-gray-50 px-3 py-2.5 dark:bg-white/5">
+                <TeamGlyph team={team} tone={t.tone} size="md" />
+                <span className="text-sm font-semibold text-gray-900 dark:text-white">{name}</span>
+                <span className="ml-auto"><Badge tone={t.tone} dot>{(past ? PAST : UPCOMING)[t.tone]}</Badge></span>
+              </div>
+              <ul className="rows-in divide-y divide-gray-100 dark:divide-white/5">
+                {ROLES.filter((r) => r in service.slots && teamOf(r) === team).map((r) => {
+                  const id = service.slots[r];
+                  const st = past
+                    ? id ? MARKS[attendance[key(service.date, r)]?.s || ''] : { tone: 'r' as const, label: 'Open' }
+                    : sel.slotStatus(service, r);
+                  return (
+                    <li key={r} className="flex items-center gap-3 px-3 py-2.5" style={{ '--r': row++ } as React.CSSProperties}>
+                      <span className={cn('grid size-8 shrink-0 place-items-center rounded-full bg-linear-to-br text-[11px] font-semibold', id ? TEAM_GRADIENT[team] + ' text-white' : 'from-gray-100 to-gray-200 text-gray-400 dark:from-white/10 dark:to-white/5')}>
+                        {id ? initials(sel.nameOf(id)) : '?'}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className={cn('truncate text-sm font-medium', id ? 'text-gray-900 dark:text-white' : 'text-rose-600 italic dark:text-rose-400')}>{id ? sel.nameOf(id) : 'Nobody scheduled'}</p>
+                        <p className="truncate text-xs text-gray-500 dark:text-gray-400">{r}</p>
+                      </div>
+                      <Badge tone={st.tone} dot>{st.label}</Badge>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

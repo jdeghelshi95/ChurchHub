@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { autoSwap, mySlots } from './_lib/swap.js';
+import { MONDAY_ROLES, GROUP } from '../shared/roles.js';
 import { load, read, write, updateJson, route, keyOf, answersPath, pinPath, offPath, onPath, isServiceDate, hashPin, weakPin, makeToken, tokenId, tokenValid, SHIRT_SIZES, cutoffAt, pastCutoff } from './_lib/store.js';
 
 const misses = new Map();
@@ -25,7 +26,7 @@ const closeAt = (mine = []) => {
   }
   return out;
 };
-const servesMonday = (me) => ['FOH', 'Lyrics', 'Livestream', 'CamSteady'].some((g) => me.roles[g]);
+const servesMonday = (me) => MONDAY_ROLES.some((r) => me.roles[GROUP[r]]);
 
 function schedule(me, people, months, answers, off, on, guides, shirt) {
   const names = Object.fromEntries(people.map((p) => [p.id, p.name]));

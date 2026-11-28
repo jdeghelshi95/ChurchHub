@@ -1,5 +1,6 @@
 import { createHash, timingSafeEqual, randomInt } from 'node:crypto';
 import { autoSwap } from './_lib/swap.js';
+import { DAY_BIT } from '../shared/roles.js';
 import { load, read, write, readFolder, updateJson, route, answersPath, pinPath, offPath, onPath, isServiceDate, buildMonth, tally, pickFor, GROUP, tokenId, tokenValid, ytId, SHIRT_SIZES } from './_lib/store.js';
 
 const sha = (s) => createHash('sha256').update(String(s)).digest();
@@ -57,7 +58,7 @@ export default route(async (req, res, body) => {
       const { counts, last } = tally(all);
       for (const s of m.services) {
         if (s.date < today) continue;
-        const bit = { 5: 0, 6: 1, 0: 2, 1: 3 }[new Date(s.date + 'T12:00:00Z').getUTCDay()];
+        const bit = DAY_BIT[new Date(s.date + 'T12:00:00Z').getUTCDay()];
         const taken = new Set(Object.values(s.slots).filter(Boolean));
         for (const [r, id] of Object.entries(s.slots)) {
           if (id) continue;
@@ -124,7 +125,7 @@ export default route(async (req, res, body) => {
     const wrongDay = {};
     for (const s of mo.services) {
       if (s.date < today) continue;
-      const bit = { 5: 0, 6: 1, 0: 2, 1: 3 }[new Date(s.date + 'T12:00:00Z').getUTCDay()];
+      const bit = DAY_BIT[new Date(s.date + 'T12:00:00Z').getUTCDay()];
       for (const [r, id] of Object.entries(s.slots)) {
         if (!id) continue;
         const a = ans[id]?.[s.date + '|' + r]?.a;
