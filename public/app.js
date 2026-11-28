@@ -1,10 +1,19 @@
 const app=document.getElementById('app');
 const APP_NAME='Church Hub';
-const ROLES=['FOH','Lyrics','Livestream','Camera 1','Camera 2','Camera 3','Camera 4','Camera 5','Photos / Editing'];
-const GROUP={FOH:'FOH',Lyrics:'Lyrics',Livestream:'Livestream','Camera 1':'CamSteady','Camera 2':'CamSteady','Camera 3':'CamSteady','Camera 4':'CamWireless','Camera 5':'CamWireless','Photos / Editing':'Photos'};
-const GROUPS={FOH:'FOH',Lyrics:'Lyrics',Livestream:'Livestream',CamSteady:'Cameras 1–3',CamWireless:'Cameras 4–5',Photos:'Photos / Editing'};
+const ROLES=['FOH','Lyrics','Livestream','Camera 1','Camera 2','Camera 3','Camera 4','Camera 5','Photos / Editing','Kids lead','Kids helper','Kids check-in','Worship leader','Vocals','Keys','Guitar','Bass','Drums','Usher','Greeter','Offering','Communion'];
+const MONDAY_ROLES=['FOH','Lyrics','Livestream','Camera 1'];
+const GROUP={FOH:'FOH',Lyrics:'Lyrics',Livestream:'Livestream','Camera 1':'CamSteady','Camera 2':'CamSteady','Camera 3':'CamSteady','Camera 4':'CamWireless','Camera 5':'CamWireless','Photos / Editing':'Photos','Kids lead':'KidsLead','Kids helper':'KidsHelper','Kids check-in':'KidsCheckin','Worship leader':'WorshipLead',Vocals:'Vocals',Keys:'Keys',Guitar:'Guitar',Bass:'Bass',Drums:'Drums',Usher:'Usher',Greeter:'Greeter',Offering:'Offering',Communion:'Communion'};
+const GROUPS={FOH:'FOH',Lyrics:'Lyrics',Livestream:'Livestream',CamSteady:'Cameras 1–3',CamWireless:'Cameras 4–5',Photos:'Photos / Editing',KidsLead:'Kids lead',KidsHelper:'Kids helper',KidsCheckin:'Kids check-in',WorshipLead:'Worship leader',Vocals:'Vocals',Keys:'Keys',Guitar:'Guitar',Bass:'Bass',Drums:'Drums',Usher:'Usher',Greeter:'Greeter',Offering:'Offering',Communion:'Communion'};
+// The ministry teams, each made of the role groups above.
+const TEAMS=[['media','Media'],['kids','Kids'],['worship','Worship'],['diaconado','Diaconado']];
+const TEAM_OF={FOH:'media',Lyrics:'media',Livestream:'media',CamSteady:'media',CamWireless:'media',Photos:'media',KidsLead:'kids',KidsHelper:'kids',KidsCheckin:'kids',WorshipLead:'worship',Vocals:'worship',Keys:'worship',Guitar:'worship',Bass:'worship',Drums:'worship',Usher:'diaconado',Greeter:'diaconado',Offering:'diaconado',Communion:'diaconado'};
+const SVG=p=>`<svg class="tic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+const TICON={media:SVG('<rect x="1.5" y="4.5" width="9" height="7" rx="1.5"/><path d="M10.5 7.2 14.5 5v6l-4-2.2"/>'),
+  kids:SVG('<circle cx="8" cy="8" r="6.2"/><path d="M5.6 9.6c.6.9 1.4 1.4 2.4 1.4s1.8-.5 2.4-1.4"/><path d="M6 6.2v.4M10 6.2v.4"/>'),
+  worship:SVG('<path d="M6 12.2V3.6l7-1.6v8.6"/><circle cx="4.3" cy="12.2" r="1.8"/><circle cx="11.3" cy="10.6" r="1.8"/>'),
+  diaconado:SVG('<path d="M8 13.6S2.2 10.2 2.2 6.2A2.9 2.9 0 0 1 8 4.9a2.9 2.9 0 0 1 5.8 1.3c0 4-5.8 7.4-5.8 7.4z"/>')};
 const SIZES=['XS','S','M','L','XL','2XL','3XL','4XL'];
-const RC={FOH:'c-foh',Lyrics:'c-lyr',Livestream:'c-liv',CamSteady:'c-cam',CamWireless:'c-wir',Photos:'c-pho'};
+const RC={FOH:'c-foh',Lyrics:'c-lyr',Livestream:'c-liv',CamSteady:'c-cam',CamWireless:'c-wir',Photos:'c-pho',KidsLead:'c-kid',KidsHelper:'c-kid',KidsCheckin:'c-kid',WorshipLead:'c-wor',Vocals:'c-wor',Keys:'c-wor',Guitar:'c-wor',Bass:'c-wor',Drums:'c-wor',Usher:'c-dia',Greeter:'c-dia',Offering:'c-dia',Communion:'c-dia'};
 const ARW='<svg class="arw" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 8h11M8.5 3.5 13 8l-4.5 4.5"/></svg>';
 const CHK='<svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5 6.5 12 13 4.5"/></svg>';
 const XIC='<svg class="ic" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>';
@@ -238,6 +247,7 @@ function leaderView(){
   <span class="pill ${mo.live?'yes':'wait'}">${mo.live?'Live':'Not posted'}</span></div>
   ${can()?`<div class="row"><button class="primary" id="post">${mo.live?'Take this month down':'Post this month'}</button>${mo.live?'<button id="share">Copy message for volunteers</button>':''}</div>
   <div class="row"><label class="small muted" for="newm">Add a new month</label><input id="newm" type="month" class="grow"><button id="create">Create and fill</button></div>
+  <div class="row"><button id="fillopen">Fill open slots</button><span class="small muted grow">Puts someone in every open upcoming slot in this month, using people who picked that day first.</span></div>
   <p class="small muted">Create and fill only schedules people on the days they picked. If nobody who picked that day is free, it uses someone else in that role and flags them as Not their day.</p>`:''}</section>
   <p class="small muted">Totals below count upcoming dates only.</p>
   <section class="panel stats"><div><b>${yes}</b><span class="small muted">Serving</span></div><div><b>${no}</b><span class="small muted">Can’t serve</span></div><div><b>${wait}</b><span class="small muted">No reply</span></div><div><b>${open}</b><span class="small muted">Open</span></div></section>
@@ -264,9 +274,10 @@ function leaderView(){
   document.getElementById('month').onchange=e=>{L.month=e.target.value;leaderView()};
   if(!can())return;
   document.getElementById('post').onclick=()=>leaderCall({action:'setLive',month:L.month,live:!mo.live},mo.live?'Taken down.':`${monthName(L.month)} is live.`);
-  const sh=document.getElementById('share');if(sh)sh.onclick=async()=>{const t=`The Media Team schedule for ${monthName(L.month)} is up. Open ${location.origin}, enter your member number, and tell us if you can serve each date.`;
+  const sh=document.getElementById('share');if(sh)sh.onclick=async()=>{const t=`The team schedule for ${monthName(L.month)} is up. Open ${location.origin}, enter your member number, and tell us if you can serve each date.`;
     try{await navigator.clipboard.writeText(t);toast('Copied.')}catch{toast(t)}};
   const af=document.getElementById('autofill');if(af)af.onclick=()=>{if(af.dataset.sure)return leaderCall({action:'autoFill',month:L.month},'Reassigned everyone it could.');af.dataset.sure='1';af.textContent='Tap again to confirm'};
+  document.getElementById('fillopen').onclick=()=>leaderCall({action:'fillOpen',month:L.month},'Filled every open slot it could. Anything still open has nobody free.');
   document.getElementById('create').onclick=()=>{const m=document.getElementById('newm').value;if(!m)return toast('Pick a month first.');L.month=m;leaderCall({action:'createMonth',month:m},`${monthName(m)} is filled in. Review it, then post it.`)};
   app.querySelectorAll('[data-slot]').forEach(el=>el.onchange=()=>leaderCall({action:'setSlot',month:L.month,date:el.dataset.d,role:el.dataset.r,personId:el.value},'Saved. Only that slot changed.'))}
 function swapList(){const l=(L.data.swaps||[]).filter(s=>s.date>=today).slice(0,12);if(!l.length)return '';
@@ -276,7 +287,7 @@ function offView(){
   const who=L.data.people.find(p=>p.id===L.who)||L.data.people[0];L.who=who.id;
   const mine=Object.keys(L.data.off?.[who.id]||{}).filter(d=>d>=today).sort();
   const names=['Fri','Sat','Sun','Mon'];
-  const grid=Object.entries(who.roles).map(([g,bits])=>`<div class="cue"><div class="top">${gtag(g)}<button class="link small" data-droprole="${g}">Remove role</button></div><div class="row">${names.map((n,i)=>g==='Photos'||g==='CamWireless'?(i<3?dayCheck(g,bits,i,n):''):dayCheck(g,bits,i,n)).join('')}</div></div>`).join('');
+  const grid=Object.entries(who.roles).map(([g,bits])=>`<div class="cue"><div class="top">${gtag(g)}<button class="link small" data-droprole="${g}">Remove role</button></div><div class="row">${names.map((n,i)=>MONDAY_ROLES.some(r=>GROUP[r]===g)?dayCheck(g,bits,i,n):(i<3?dayCheck(g,bits,i,n):'')).join('')}</div></div>`).join('');
   return `<section class="panel"><h2>Edit a volunteer</h2><p class="small muted">Pick someone to change their name, roles or days. Checked means they can serve that weekday. Swaps and new months only use someone on the days checked here, unless nobody else is free. A schedule you already made doesn\u2019t change, but anyone now on a day they didn\u2019t pick is flagged on the Schedule page.</p>
   <select id="who" aria-label="Volunteer">${L.data.people.map(p=>`<option value="${p.id}"${p.id===who.id?' selected':''}>${esc(p.name)}</option>`).join('')}</select>
   <div class="row"><input id="ename" class="grow" value="${esc(who.name)}" maxlength="60" aria-label="Name"><button id="savename">Save name</button></div>
@@ -378,58 +389,70 @@ function statsView(){
 function bindStats(){app.querySelectorAll('[data-sr]').forEach(b=>b.onclick=()=>{L.sr=+b.dataset.sr;leaderView()});
   app.querySelectorAll('[data-sv]').forEach(b=>b.onclick=()=>{L.sv=b.dataset.sv;keep(leaderView)});
   app.querySelectorAll('[data-prof]').forEach(b=>b.onclick=()=>{L.pid=b.dataset.prof;L.tab='profile';leaderView();scrollTo(0,0)})}
-/* ---------- Pastoral view: every team's coverage and attendance on one calendar ---------- */
-// Health of one service: red when a slot is open or someone can't serve, yellow while anyone hasn't replied
-// or is on a day they didn't pick, green when every slot is filled and confirmed. Past dates use attendance instead.
-const HEALTH={g:['yes','Covered'],y:['wait','Waiting on replies'],r:['no','Missing people'],p:['','Not marked yet']};
-function svcHealth(s,group){
-  const roles=ROLES.filter(r=>r in s.slots&&(!group||GROUP[r]===group));const t={open:0,cant:0,wait:0,ok:0,P:0,T:0,M:0,E:0,un:0,n:roles.length};
+/* ---------- Pastoral view: each ministry team's coverage and attendance on one calendar ---------- */
+// Upcoming: green when every role is filled and confirmed, yellow while waiting on replies, orange when one role is missing, red when two or more are.
+// Past: the show-up score, green at 90% or more, yellow from 75%, orange from 50%, red below. Gray means attendance isn't marked yet.
+const LEVEL={g:'Covered',y:'Waiting on replies',o:'1 person missing',r:'2 or more missing',n:'Not marked yet'};
+const PAST_LEVEL={g:'90% or more showed up',y:'75–89% showed up',o:'50–74% showed up',r:'Under 50% showed up',n:'Not marked yet'};
+const RANK={n:0,g:1,y:2,o:3,r:4};
+function teamDay(s,team){
+  const roles=ROLES.filter(r=>r in s.slots&&TEAM_OF[GROUP[r]]===team);const t={n:roles.length,open:0,cant:0,wait:0,ok:0,P:0,T:0,M:0,E:0,un:0,lv:''};
+  if(!t.n)return t;
   for(const r of roles){const id=s.slots[r];
-    if(s.date<today){const m=L.data.attendance?.[key(s.date,r)]?.s;if(!id)t.open++;else if(m)t[m]++;else t.un++;continue}
+    if(s.date<today){const m=L.data.attendance?.[key(s.date,r)]?.s;if(!id)t.M++;else if(m)t[m]++;else t.un++;continue}
     const a=answerOf(id,s.date,r);if(!id)t.open++;else if(a?.a==='no')t.cant++;else if(!a||wrongDay(id,s.date,r))t.wait++;else t.ok++}
-  if(!t.n)t.h='';
-  else if(s.date<today)t.h=t.M||t.open?'r':t.T?'y':t.un?'p':'g';
-  else t.h=t.open||t.cant?'r':t.wait?'y':'g';
+  if(s.date<today){const d=t.P+t.T+t.M;t.score=d?(t.P+t.T)/d:null;t.lv=t.score===null?'n':t.score>=.9?'g':t.score>=.75?'y':t.score>=.5?'o':'r'}
+  else{const short=t.open+t.cant;t.lv=short>=2?'r':short===1?'o':t.wait?'y':'g'}
   return t}
-const svcOn=d=>Object.values(L.data.months).flatMap(m=>m.services).find(s=>s.date===d);
-function healthNote(t,past){if(!t.h)return '';
-  if(past)return t.M||t.open?`${t.M+t.open} missed`:t.T?`${t.T} late`:t.un?`${t.un} to mark`:'All there';
-  return t.open+t.cant?`${t.open+t.cant} short`:t.wait?`${t.wait} waiting`:'Full'}
-function teamStats(){
+const teamSay=(t,past)=>past?(t.score===null?'not marked yet':`${Math.round(t.score*100)}% showed up`):t.open+t.cant?`${t.open+t.cant} missing`:t.wait?`${t.wait} waiting on a reply`:'all confirmed';
+const allServices=()=>Object.values(L.data.months).flatMap(m=>m.services);
+const svcOn=d=>allServices().find(s=>s.date===d);
+function teamTotals(){
   const since=addDays(today,-90);const out={};
-  for(const g of Object.keys(GROUPS))out[g]={slots:0,ok:0,wait:0,short:0,P:0,T:0,M:0,next:''};
-  for(const s of Object.values(L.data.months).flatMap(m=>m.services)){if(s.date<today)continue;
-    for(const g of Object.keys(GROUPS)){const t=svcHealth(s,g);if(!t.n)continue;const o=out[g];o.slots+=t.n;o.ok+=t.ok;o.wait+=t.wait;o.short+=t.open+t.cant;
-      if(t.open+t.cant&&(!o.next||s.date<o.next))o.next=s.date}}
-  for(const [k,v] of Object.entries(L.data.attendance||{})){const [d,r]=k.split('|');if(d<since||d>today||!GROUP[r])continue;const o=out[GROUP[r]];if(v.s in o)o[v.s]++}
+  for(const [k] of TEAMS)out[k]={slots:0,ok:0,wait:0,short:0,P:0,T:0,M:0,next:'',lv:'g'};
+  for(const s of allServices()){
+    for(const [k] of TEAMS){const t=teamDay(s,k);if(!t.n)continue;const o=out[k];
+      if(s.date<today){if(s.date>=since){o.P+=t.P;o.T+=t.T;o.M+=t.M}continue}
+      o.slots+=t.n;o.ok+=t.ok;o.wait+=t.wait;o.short+=t.open+t.cant;if(t.open+t.cant&&(!o.next||s.date<o.next))o.next=s.date;
+      if(RANK[t.lv]>RANK[o.lv])o.lv=t.lv}}
+  for(const o of Object.values(out))if(!o.slots)o.lv='n';
   return out}
+const dot=(lv,label)=>`<i class="dot l${lv}"${label?` title="${esc(label)}"`:''}></i>`;
 function pastorView(){
   const m=L.pm||today.slice(0,7);const [y,mo]=m.split('-').map(Number);const n=new Date(y,mo,0).getDate();const lead=new Date(y,mo-1,1).getDay();
-  const step=k=>{const x=new Date(y,mo-1+k,1);return `${x.getFullYear()}-${pad(x.getMonth()+1)}`};const g=L.pt||'';
-  const cells=[];for(let i=0;i<lead;i++)cells.push('<span></span>');let first='';const count={g:0,y:0,r:0,p:0};
-  for(let d=1;d<=n;d++){const ds=`${m}-${pad(d)}`;const s=svcOn(ds);const t=s&&svcHealth(s,g);
-    if(!t?.h){cells.push(`<span class="c">${d}</span>`);continue}
-    count[t.h]++;if(!first||(ds>=today&&first<today))first=ds;const [,label]=HEALTH[t.h];
-    cells.push(`<button class="c h${t.h}${ds===today?' now':''}" data-pd="${ds}" aria-pressed="${ds===L.pd}" aria-label="${dayName(ds)}: ${label}, ${healthNote(t,ds<today)}"><b>${d}</b><small>${healthNote(t,ds<today)}</small></button>`)}
+  const step=k=>{const x=new Date(y,mo-1+k,1);return `${x.getFullYear()}-${pad(x.getMonth()+1)}`};const f=L.pt||'';
+  const show=TEAMS.filter(([k])=>!f||k===f);
+  const cells=[];for(let i=0;i<lead;i++)cells.push('<span></span>');let first='';
+  for(let d=1;d<=n;d++){const ds=`${m}-${pad(d)}`;const s=svcOn(ds);const past=ds<today;
+    const ts=s?show.map(([k,l])=>[k,l,teamDay(s,k)]).filter(x=>x[2].n):[];
+    if(!ts.length){cells.push(`<span class="c">${d}</span>`);continue}
+    if(!first||(ds>=today&&first<today))first=ds;
+    const worst=ts.reduce((w,x)=>RANK[x[2].lv]>RANK[w]?x[2].lv:w,'n');
+    const say=ts.map(([,l,t])=>`${l} ${teamSay(t,past)}`).join(', ');
+    cells.push(`<button class="c l${worst}${ds===today?' now':''}${f?' one':''}" data-pd="${ds}" aria-pressed="${ds===L.pd}" aria-label="${dayName(ds)}: ${esc(say)}"><b>${d}</b><span class="tm">${ts.map(([k,,t])=>`<span class="ti">${TICON[k]}${dot(t.lv)}</span>`).join('')}</span></button>`)}
   if(!L.pd||L.pd.slice(0,7)!==m||!svcOn(L.pd))L.pd=first;
-  const ts=teamStats();let up=0,full=0,short=0;
-  for(const s of Object.values(L.data.months).flatMap(x=>x.services)){if(s.date<today)continue;const h=svcHealth(s,'').h;if(!h)continue;up++;if(h==='g')full++;if(h==='r')short++}
-  const att=Object.values(ts).reduce((a,o)=>[a[0]+o.P+o.T,a[1]+o.P+o.T+o.M],[0,0]);
-  const pick=L.pd&&svcOn(L.pd);
-  const detail=pick?(()=>{const past=L.pd<today;const rs=ROLES.filter(r=>r in pick.slots&&(!g||GROUP[r]===g));
-    return `<h3>${dayName(L.pd)}</h3>${rs.map(r=>{const id=pick.slots[r];const mk=MARK[L.data.attendance?.[key(L.pd,r)]?.s||''];
-      return `<div class="slot line ${RC[GROUP[r]]}">${tag(r)}<span>${id?esc(nameOf(id)):'<span class="err">Nobody scheduled</span>'}</span>${past?(id?`<span class="pill ${mk[0]}">${mk[1]}</span>`:'<span class="pill no">Open</span>'):statusPill(answerOf(id,L.pd,r),!id,wrongDay(id,L.pd,r))}</div>`}).join('')}`})():'<p class="small muted">No services this month.</p>';
-  const badge=o=>o.short?`<span class="pill no">${XIC}${o.short} short</span>`:o.wait?`<span class="pill wait">${o.wait} waiting</span>`:o.slots?`<span class="pill yes">${CHK}Covered</span>`:'<span class="pill">No dates</span>';
+  const tt=teamTotals();let up=0,full=0,short=0;
+  for(const s of allServices()){if(s.date<today)continue;const ls=TEAMS.map(([k])=>teamDay(s,k)).filter(t=>t.n).map(t=>t.lv);if(!ls.length)continue;up++;if(ls.every(l=>l==='g'))full++;if(ls.some(l=>l==='o'||l==='r'))short++}
+  const att=Object.values(tt).reduce((a,o)=>[a[0]+o.P+o.T,a[1]+o.P+o.T+o.M],[0,0]);
   const rate=o=>{const t=o.P+o.T+o.M;return t?Math.round((o.P+o.T)/t*100)+'%':'—'};
-  return `<section class="panel"><h2>Pastoral view</h2><p class="small muted">How every team is doing. Upcoming dates show who still needs to be scheduled or confirmed. Past dates show attendance. Tap a day to see each role.</p></section>
-  <section class="panel stats"><div><b>${up}</b><span class="small muted">Upcoming services</span></div><div><b>${full}</b><span class="small muted">Fully covered</span></div><div><b>${short}</b><span class="small muted">Missing people</span></div><div><b>${att[1]?Math.round(att[0]/att[1]*100)+'%':'—'}</b><span class="small muted">Show-up, 90 days</span></div></section>
-  <section class="panel"><h2>Teams</h2><div class="scroll"><table class="st"><thead><tr><th>Team</th><th>Status</th><th>Confirmed</th><th>Next gap</th><th>Show-up</th><th>Missed</th></tr></thead><tbody>
-  ${Object.entries(ts).map(([k,o])=>`<tr><td>${gtag(k)}</td><td>${badge(o)}</td><td>${o.ok} of ${o.slots}</td><td>${o.next?dt(o.next).toLocaleDateString('en-US',{month:'short',day:'numeric'}):'—'}</td><td>${rate(o)}</td><td>${o.M}</td></tr>`).join('')}</tbody></table></div>
+  const pick=L.pd&&svcOn(L.pd);
+  const detail=pick?(()=>{const past=L.pd<today;
+    return `<h3>${dayName(L.pd)}</h3>${show.map(([k,l])=>{const t=teamDay(pick,k);if(!t.n)return '';const rs=ROLES.filter(r=>r in pick.slots&&TEAM_OF[GROUP[r]]===k);
+      return `<div class="tday"><div class="thead"><span class="tbadge t-${k}">${TICON[k]}${esc(l)}</span>${dot(t.lv)}<span class="small muted">${(past?PAST_LEVEL:LEVEL)[t.lv]}${past&&t.un?` · ${t.un} not marked`:''}</span></div>
+      ${rs.map(r=>{const id=pick.slots[r];const mk=MARK[L.data.attendance?.[key(L.pd,r)]?.s||''];
+        return `<div class="slot line ${RC[GROUP[r]]}">${tag(r)}<span>${id?esc(nameOf(id)):'<span class="err">Nobody scheduled</span>'}</span>${past?(id?`<span class="pill ${mk[0]}">${mk[1]}</span>`:'<span class="pill no">Open</span>'):statusPill(answerOf(id,L.pd,r),!id,wrongDay(id,L.pd,r))}</div>`}).join('')}</div>`}).join('')}`})():'<p class="small muted">No services this month.</p>';
+  const status=o=>o.lv==='n'?'<span class="small muted">No upcoming dates</span>':`<span class="tstat">${dot(o.lv)}${o.short?`${o.short} missing`:o.wait?`${o.wait} waiting`:'All confirmed'}</span>`;
+  return `<section class="panel"><h2>Pastoral view</h2><p class="small muted">How each ministry team is doing. Every service day shows an icon for each team, with a coloured dot underneath. Upcoming days show whether every role is filled and confirmed. Past days show the attendance score. Tap a day to see each role.</p></section>
+  <section class="panel stats"><div><b>${up}</b><span class="small muted">Upcoming services</span></div><div><b>${full}</b><span class="small muted">Every team covered</span></div><div><b>${short}</b><span class="small muted">Missing people</span></div><div><b>${att[1]?Math.round(att[0]/att[1]*100)+'%':'—'}</b><span class="small muted">Show-up, 90 days</span></div></section>
+  <section class="panel"><h2>Teams</h2><div class="teams">${TEAMS.map(([k,l])=>{const o=tt[k];return `<div class="tcard"><span class="tbadge t-${k}">${TICON[k]}${esc(l)}</span>${status(o)}
+    <dl><div><dt>Confirmed</dt><dd>${o.ok} of ${o.slots}</dd></div><div><dt>Next gap</dt><dd>${o.next?dt(o.next).toLocaleDateString('en-US',{month:'short',day:'numeric'}):'—'}</dd></div><div><dt>Show-up</dt><dd>${rate(o)}</dd></div><div><dt>Missed</dt><dd>${o.M}</dd></div></dl></div>`}).join('')}</div>
   <p class="small muted">Confirmed and next gap count upcoming dates. Show-up and missed count the last 90 days of attendance marks.</p></section>
   <section class="panel"><div class="calnav"><button data-pm="${step(-1)}" aria-label="Previous month">←</button><h2>${monthName(m)}</h2><button data-pm="${step(1)}" aria-label="Next month">→</button></div>
-  <div class="tabs"><button data-pt="" aria-pressed="${!g}">All teams</button>${Object.keys(GROUPS).map(k=>`<button data-pt="${k}" aria-pressed="${k===g}">${esc(GROUPS[k])}</button>`).join('')}</div>
+  <div class="tabs"><button data-pt="" aria-pressed="${!f}">All teams</button>${TEAMS.map(([k,l])=>`<button data-pt="${k}" aria-pressed="${k===f}">${TICON[k]}${esc(l)}</button>`).join('')}</div>
   <div class="cal pcal">${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map(w=>`<span class="wd">${w}</span>`).join('')}${cells.join('')}</div>
-  <div class="key small">${Object.entries(HEALTH).map(([k,[,l]])=>`<span><i class="h${k}"></i>${l}${count[k]?` (${count[k]})`:''}</span>`).join('')}</div>
+  <div class="pkey small"><div><b>Teams</b>${TEAMS.map(([k,l])=>`<span class="ti">${TICON[k]}${esc(l)}</span>`).join('')}</div>
+  <div><b>Upcoming</b>${['g','y','o','r'].map(k=>`<span>${dot(k)}${LEVEL[k]}</span>`).join('')}</div>
+  <div><b>Past</b>${['g','y','o','r','n'].map(k=>`<span>${dot(k)}${PAST_LEVEL[k]}</span>`).join('')}</div></div>
   <div>${detail}</div></section>`}
 function bindPastor(){
   app.querySelectorAll('[data-pm]').forEach(b=>b.onclick=()=>{L.pm=b.dataset.pm;L.pd=null;leaderView()});
@@ -479,6 +502,7 @@ function availView(){
   ${Object.keys(extra).sort().map(d=>`<div class="cue"><div class="top"><div class="role">${dayName(d)}</div><span class="pill yes">${CHK}${extra[d].length} offered</span></div><div class="chips">${extra[d].map(p=>chip(p,'yes',CHK)).join('')}</div></div>`).join('')||'<p class="muted">Nobody has offered an extra day yet.</p>'}</section>`}
 function bindAvail(){document.getElementById('vmonth').onchange=e=>{L.month=e.target.value;leaderView()};const a=document.getElementById('adate');if(a)a.onchange=()=>{L.ad=a.value;leaderView()}}
 const REM={FOH:['#1d4ed8','#dbe7ff'],Lyrics:['#b91c1c','#fde2e2'],Livestream:['#a8420a','#ffe6d2'],CamSteady:['#15703d','#d6f2e0'],CamWireless:['#6227c9','#ece3ff'],Photos:['#ad1668','#ffdfef']};
+for(const g of Object.keys(GROUPS))if(!REM[g])REM[g]={kids:['#0e7490','#d5f3f8'],worship:['#4338ca','#e2e3ff'],diaconado:['#8a5208','#f7e9d0']}[TEAM_OF[g]];
 const remindDates=()=>Object.values(L.data.months).flatMap(m=>m.services).filter(s=>s.date>=today).sort((a,b)=>a.date.localeCompare(b.date)).slice(0,10);
 const remindFile=()=>new File([L.rb],`media-team-${L.rd}.png`,{type:'image/png'});
 function remindView(){const l=remindDates();if(!l.some(s=>s.date===L.rd))L.rd=l[0]?.date;

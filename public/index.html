@@ -109,13 +109,32 @@ td.num{font-variant-numeric:tabular-nums;letter-spacing:.06em}th{font-size:13px;
 .top3{display:grid;gap:6px}.top3 div{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:8px;align-items:center;background:var(--rb);border-radius:9px;padding:8px 10px}.top3 b{color:var(--rc);font:700 22px/1 var(--display)}
 .alert{position:sticky;top:8px;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;background:var(--wait-bg);color:var(--wait);border:2px solid var(--wait);border-radius:12px;padding:10px 12px;font-weight:600;box-shadow:0 4px 14px rgb(0 0 0/.15)}
 .alert svg{width:22px;height:22px;flex:none}.alert span{flex:1;min-width:150px}.alert button{background:var(--wait);color:var(--panel);border-color:var(--wait)}
-/* Pastoral calendar: one colour per service day for how well it is staffed. */
-.pcal button.c{min-height:62px;border:1px solid transparent;padding:4px 1px;gap:1px;align-content:center}.pcal .c b{font:700 20px/1 var(--display)}
-.pcal .c small{font-size:11px;font-weight:600;line-height:1.1}
-.pcal .hg,.key i.hg{background:var(--yes-bg);color:var(--yes)}.pcal .hy,.key i.hy{background:var(--wait-bg);color:var(--wait)}.pcal .hr,.key i.hr{background:var(--no-bg);color:var(--no)}.pcal .hp,.key i.hp{background:var(--line);color:var(--muted)}
-.key i.hg{background:var(--yes)}.key i.hy{background:var(--wait)}.key i.hr{background:var(--no)}.key i.hp{background:var(--muted)}
+/* Ministry teams: a colour and icon each. */
+:root{--kid:#0e7490;--kid-bg:#d5f3f8;--wor:#4338ca;--wor-bg:#e2e3ff;--dia:#8a5208;--dia-bg:#f7e9d0;--med:#0b6e7f;--med-bg:#d3eef2;
+--org:#a63d00;--org-bg:#ffe3cc;--dg:#1f9d55;--dy:#e3b008;--do:#f06b0a;--dr:#d92d20;--dn:#9aa5b1}
+@media (prefers-color-scheme:dark){:root{--kid:#7fdcef;--kid-bg:#103a44;--wor:#b9bcff;--wor-bg:#262a5c;--dia:#f0c27a;--dia-bg:#43300f;--med:#7fd6e3;--med-bg:#0f3a42;
+--org:#ffb27a;--org-bg:#4a2610;--dg:#4ad386;--dy:#f5cf3a;--do:#ff8f3d;--dr:#ff6b5e;--dn:#6b7885}}
+.c-kid{--rc:var(--kid);--rb:var(--kid-bg)}.c-wor{--rc:var(--wor);--rb:var(--wor-bg)}.c-dia{--rc:var(--dia);--rb:var(--dia-bg)}
+.t-media{--rc:var(--med);--rb:var(--med-bg)}.t-kids{--rc:var(--kid);--rb:var(--kid-bg)}.t-worship{--rc:var(--wor);--rb:var(--wor-bg)}.t-diaconado{--rc:var(--dia);--rb:var(--dia-bg)}
+.tic{width:16px;height:16px;flex:none;vertical-align:-3px}.tabs .tic{margin-right:5px}
+.tbadge{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:8px;background:var(--rb);color:var(--rc);font:700 18px/1.1 var(--display)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;flex:none;background:var(--dn)}
+.dot.lg{background:var(--dg)}.dot.ly{background:var(--dy)}.dot.lo{background:var(--do)}.dot.lr{background:var(--dr)}
+/* Pastoral calendar: each day tinted by its weakest team, with every team's icon over its own dot. */
+.pcal button.c{min-height:78px;border:1px solid transparent;padding:5px 2px;gap:4px;align-content:start;background:var(--bg);color:var(--ink)}
+.pcal .c b{font:700 19px/1 var(--display)}
+.pcal button.lg{background:var(--yes-bg);color:var(--yes)}.pcal button.ly{background:var(--wait-bg);color:var(--wait)}.pcal button.lo{background:var(--org-bg);color:var(--org)}.pcal button.lr{background:var(--no-bg);color:var(--no)}
+.pcal .tm{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px 2px;width:100%;justify-items:center}
+.pcal .ti{display:grid;justify-items:center;gap:2px;color:var(--ink)}.pcal .ti .tic{width:15px;height:15px}.pcal .ti .dot{width:9px;height:9px;box-shadow:0 0 0 1.5px var(--panel)}
+.pcal .one .tm{grid-template-columns:1fr}.pcal .one .ti .tic{width:20px;height:20px}.pcal .one .ti .dot{width:13px;height:13px}
 .pcal button.c[aria-pressed=true]{box-shadow:inset 0 0 0 2px currentColor}.pcal .now b::after{content:"";display:block;width:5px;height:5px;border-radius:50%;background:currentColor;margin:2px auto 0}
-@media (max-width:440px){.pcal .c small{font-size:10px}}
+@media (max-width:560px){.pcal .tm{grid-template-columns:repeat(2,minmax(0,1fr))}.pcal .ti .tic{width:13px;height:13px}.pcal .ti .dot{width:8px;height:8px}.pcal button.c{min-height:72px;padding:4px 1px}}
+.pkey{display:grid;gap:6px}.pkey>div{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center}.pkey b{min-width:70px}.pkey span{display:inline-flex;align-items:center;gap:5px}
+.teams{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:10px}
+.tcard{border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:10px;justify-items:start}
+.tstat{display:inline-flex;align-items:center;gap:7px;font-weight:600}
+.tcard dl{margin:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;width:100%}.tcard dt{font-size:12px;color:var(--muted)}.tcard dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums}
+.tday{display:grid;gap:2px;padding-block:10px;border-top:1px solid var(--line)}.tday:first-of-type{border-top:0}.thead{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px}
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:9px 14px;border-radius:5px;max-width:90vw}
 </style>
 </head>

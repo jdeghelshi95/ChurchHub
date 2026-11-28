@@ -1,6 +1,6 @@
 import { createHash, timingSafeEqual, randomInt } from 'node:crypto';
 import { autoSwap } from './_lib/swap.js';
-import { load, read, write, readFolder, updateJson, route, answersPath, pinPath, offPath, onPath, isServiceDate, buildMonth, GROUP, tokenId, tokenValid, ytId, SHIRT_SIZES } from './_lib/store.js';
+import { load, read, write, readFolder, updateJson, route, answersPath, pinPath, offPath, onPath, isServiceDate, buildMonth, tally, pickFor, GROUP, tokenId, tokenValid, ytId, SHIRT_SIZES } from './_lib/store.js';
 
 const sha = (s) => createHash('sha256').update(String(s)).digest();
 const allowed = (code) => !!process.env.LEADER_CODE && timingSafeEqual(sha(code), sha(process.env.LEADER_CODE));
@@ -46,6 +46,31 @@ export default route(async (req, res, body) => {
     if (mo) return res.status(409).json({ error: 'That month already exists.' });
     months[month] = buildMonth(month, people, months, await readFolder('off/'), await readFolder('on/'));
     await write('months.json', months);
+  } else if (action === 'fillOpen') {
+    if (!mo) return res.status(404).json({ error: 'Month not found.' });
+    const [ans, offNow, onNow] = await Promise.all([readFolder('answers/'), readFolder('off/'), readFolder('on/')]);
+    const today = new Date().toISOString().slice(0, 10);
+    const saidNo = (id, d) => Object.entries(ans[id] || {}).some(([k, v]) => k.startsWith(d + '|') && v.a === 'no');
+    await updateJson('months.json', (all) => {
+      const m = all[month];
+      if (!m) return;
+      const { counts, last } = tally(all);
+      for (const s of m.services) {
+        if (s.date < today) continue;
+        const bit = { 5: 0, 6: 1, 0: 2, 1: 3 }[new Date(s.date + 'T12:00:00Z').getUTCDay()];
+        const taken = new Set(Object.values(s.slots).filter(Boolean));
+        for (const [r, id] of Object.entries(s.slots)) {
+          if (id) continue;
+          const { pick } = pickFor(people, GROUP[r], bit, s.date, { taken, off: offNow, on: onNow, counts, last, skip: (p) => saidNo(p.id, s.date) });
+          if (!pick) continue;
+          s.slots[r] = pick.id;
+          taken.add(pick.id);
+          counts[pick.id] = (counts[pick.id] || 0) + 1;
+          last[pick.id] = s.date;
+        }
+      }
+    });
+    Object.assign(months, await read('months.json'));
   } else if (action === 'addPerson') {
     const name = String(body.name || '').trim().slice(0, 60);
     const roles = {};

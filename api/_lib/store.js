@@ -2,10 +2,29 @@ import { get, put, list, head } from '@vercel/blob';
 import { scryptSync, createHmac, timingSafeEqual } from 'node:crypto';
 import { PEOPLE, SCHEDULE } from './seed.js';
 
-export const ROLES = ['FOH', 'Lyrics', 'Livestream', 'Camera 1', 'Camera 2', 'Camera 3', 'Camera 4', 'Camera 5', 'Photos / Editing'];
+export const ROLES = ['FOH', 'Lyrics', 'Livestream', 'Camera 1', 'Camera 2', 'Camera 3', 'Camera 4', 'Camera 5', 'Photos / Editing',
+  'Kids lead', 'Kids helper', 'Kids check-in',
+  'Worship leader', 'Vocals', 'Keys', 'Guitar', 'Bass', 'Drums',
+  'Usher', 'Greeter', 'Offering', 'Communion'];
 export const SHIRT_SIZES = ['XS', 'S', 'M', 'L', 'XL', '2XL', '3XL', '4XL'];
 export const MONDAY_ROLES = ['FOH', 'Lyrics', 'Livestream', 'Camera 1'];
-export const GROUP = { FOH: 'FOH', Lyrics: 'Lyrics', Livestream: 'Livestream', 'Camera 1': 'CamSteady', 'Camera 2': 'CamSteady', 'Camera 3': 'CamSteady', 'Camera 4': 'CamWireless', 'Camera 5': 'CamWireless', 'Photos / Editing': 'Photos' };
+export const GROUP = { FOH: 'FOH', Lyrics: 'Lyrics', Livestream: 'Livestream', 'Camera 1': 'CamSteady', 'Camera 2': 'CamSteady', 'Camera 3': 'CamSteady', 'Camera 4': 'CamWireless', 'Camera 5': 'CamWireless', 'Photos / Editing': 'Photos',
+  'Kids lead': 'KidsLead', 'Kids helper': 'KidsHelper', 'Kids check-in': 'KidsCheckin',
+  'Worship leader': 'WorshipLead', Vocals: 'Vocals', Keys: 'Keys', Guitar: 'Guitar', Bass: 'Bass', Drums: 'Drums',
+  Usher: 'Usher', Greeter: 'Greeter', Offering: 'Offering', Communion: 'Communion' };
+// Monday services only need part of the Media team. Every other service day uses every role.
+export const rolesFor = (date) => (new Date(date + 'T12:00:00Z').getUTCDay() === 1 ? MONDAY_ROLES : ROLES);
+
+// Gives upcoming services a slot for any role added since their month was made. Returns how many it added.
+export function addMissingRoles(months) {
+  const today = new Date().toISOString().slice(0, 10);
+  let added = 0;
+  for (const m of Object.values(months || {})) for (const s of m.services || []) {
+    if (s.date < today) continue;
+    for (const r of rolesFor(s.date)) if (!(r in s.slots)) { s.slots[r] = ''; added++; }
+  }
+  return added;
+}
 
 export async function read(path) {
   try {
@@ -104,6 +123,7 @@ export async function load() {
   let [people, months] = await Promise.all([read('people.json'), read('months.json')]);
   if (!people) { people = seedPeople(); await write('people.json', people); }
   if (!months) { months = seedMonths(); await write('months.json', months); }
+  if (addMissingRoles(structuredClone(months))) months = await updateJson('months.json', addMissingRoles);
   return { people, months };
 }
 
@@ -160,8 +180,8 @@ export function pickFor(people, group, bit, date, { taken, off, on, counts, last
 }
 
 // Fills a new month, giving each slot to the available person with the fewest assignments so far.
-export function buildMonth(month, people, months, off = {}, on = {}) {
-  const [y, m] = month.split('-').map(Number);
+// How many times each person is scheduled, and their latest date, so turns are shared fairly.
+export function tally(months) {
   const counts = {};
   const last = {};
   for (const mo of Object.values(months)) for (const s of mo.services) for (const id of Object.values(s.slots)) {
@@ -169,6 +189,12 @@ export function buildMonth(month, people, months, off = {}, on = {}) {
     counts[id] = (counts[id] || 0) + 1;
     if (!last[id] || last[id] < s.date) last[id] = s.date;
   }
+  return { counts, last };
+}
+
+export function buildMonth(month, people, months, off = {}, on = {}) {
+  const [y, m] = month.split('-').map(Number);
+  const { counts, last } = tally(months);
   const services = [];
   const days = new Date(Date.UTC(y, m, 0)).getUTCDate();
   for (let d = 1; d <= days; d++) {
@@ -178,7 +204,7 @@ export function buildMonth(month, people, months, off = {}, on = {}) {
     const date = `${month}-${String(d).padStart(2, '0')}`;
     const slots = {};
     const taken = new Set();
-    for (const role of bit === 3 ? MONDAY_ROLES : ROLES) {
+    for (const role of rolesFor(date)) {
       const { pick } = pickFor(people, GROUP[role], bit, date, { taken, off, on, counts, last });
       slots[role] = pick ? pick.id : '';
       if (pick) { taken.add(pick.id); counts[pick.id] = (counts[pick.id] || 0) + 1; last[pick.id] = date; }
