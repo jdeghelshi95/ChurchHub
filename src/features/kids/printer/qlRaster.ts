@@ -29,6 +29,21 @@ export const MEDIA: Record<string, Media> = {
   d1202: { id: 'd1202', kind: 'diecut', tapeW: 62, tapeL: 100, across: 696, lines: 1109, rightMargin: 12, feedMargin: 0, rotate: true },
 };
 
+/**
+ * The roll set up for a label design. On a 62 mm roll the label can also stand upright (tall), with the text
+ * running across the tape instead of along it.
+ */
+export function mediaFor(sizeId: string | undefined, tall?: boolean): Media {
+  const m = MEDIA[sizeId || 'c62'] || MEDIA.c62;
+  if (!tall || m.tapeW !== 62 || !m.rotate) return m;
+  return { ...m, rotate: false };
+}
+
+/** The size of one label as it comes out of the printer, in mm: the tape's width, and how long the label is. */
+export function pageSize(m: Media) {
+  return { w: m.tapeW, h: m.kind === 'diecut' ? m.tapeL : m.lengthMm || 40 };
+}
+
 export const DOTS_PER_MM = 300 / 25.4;
 const LINE_DOTS = 720;
 const LINE_BYTES = LINE_DOTS / 8;

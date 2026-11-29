@@ -5,7 +5,9 @@ import { ConfirmButton } from '@/components/ui/ConfirmButton';
 import { Checkbox, Field, Input, Select } from '@/components/ui/Field';
 import { PrinterIcon } from '@/components/ui/icons';
 import { dayName } from '@/lib/dates';
-import { ChildLabel, LabelPages, printLabels, printNode } from '../../shared/print';
+import { LabelPreview, printLabels, printNode } from '../../shared/print';
+import type { LabelItem } from '../../shared/labelItems';
+import { Segmented } from '@/components/ui/Segmented';
 import { PrinterCard } from '../../printer/PrinterCard';
 import { useToast } from '@/components/ui/Toast';
 import { PrinterHelp } from '../../shared/PrinterHelp';
@@ -14,7 +16,7 @@ import { Qr, passText } from '../../shared/qr';
 import type { LabelDesign, Room } from '../../types';
 import { useKids } from '../KidsContext';
 
-const FLAGS: [keyof LabelDesign, string][] = [['age', 'Age'], ['room', 'Room'], ['allergy', 'Allergies'], ['medical', 'Medical needs'], ['parent', 'Parent’s name'], ['date', 'Date'], ['big', 'Larger label and text']];
+const FLAGS: [keyof LabelDesign, string][] = [['age', 'Age'], ['room', 'Room'], ['allergy', 'Allergies'], ['medical', 'Medical needs'], ['food', 'Food restrictions'], ['parent', 'Parent’s name'], ['date', 'Date'], ['big', 'Larger text']];
 
 /** Rooms and the ages they take, what prints on each label, and the door poster parents scan. */
 export function SetupPage() {
@@ -30,7 +32,12 @@ export function SetupPage() {
     if (await act({ action: 'setRooms', rooms: [...rooms, { id: '', ...nr }] }, 'Room added.')) setNr({ name: '', min: '', max: '', cap: '' });
   };
   const link = location.origin + '/parent';
-  const sample = { name: 'Mateo Rivera', age: 5, room: data.rooms[0]?.name || 'Room', allergies: 'Peanuts', medical: 'Inhaler', parent: 'Ana Rivera', day: dayName(data.date), code: '4821', qr: passText(data.date, '4821') };
+  const day = dayName(data.date);
+  const qr = passText(data.date, '4821');
+  const room = data.rooms[0]?.name || 'Room';
+  const sample: LabelItem = { kind: 'child', code: '4821', qr, d: { name: 'Mateo Rivera', age: 5, room, allergies: 'Peanuts and tree nuts', medical: 'Inhaler in diaper bag', food: 'Vegetarian, no gluten', parent: 'Ana Rivera', day } };
+  const pass: LabelItem = { kind: 'pass', code: '4821', qr, parent: 'Ana Rivera', day, kids: [{ name: 'Mateo Rivera', room }, { name: 'Lucia Rivera', room: data.rooms[1]?.name || room }] };
+  const on62 = (label.size || DEFAULT_LABEL_SIZE) === 'c62' || label.size === 'd1202';
 
   return (
     <>
@@ -68,17 +75,25 @@ export function SetupPage() {
             </Select>
           </Field>
           <Field label="Top line" htmlFor="labhead"><Input id="labhead" maxLength={40} placeholder="For example: your church or ministry name" value={label.header} onChange={(e) => setLabel({ ...label, header: e.target.value })} /></Field>
+          {on62 && (
+            <div className="grid gap-1.5">
+              <span className="text-sm font-medium">Which way the label reads</span>
+              <Segmented label="Which way the label reads" value={label.tall ? 'tall' : 'wide'} onChange={(v) => setLabel({ ...label, tall: v === 'tall' })}
+                options={[{ value: 'wide', label: 'Wide (100 × 62 mm)' }, { value: 'tall', label: 'Upright (62 × 100 mm)' }]} />
+              <p className="text-xs text-gray-500">Wide lays the text along the tape, so the label reads sideways as it comes out of the printer.</p>
+            </div>
+          )}
           <div className="grid grid-cols-2 gap-x-4 sm:grid-cols-3">
             {FLAGS.map(([k, l]) => <Checkbox key={k} label={l} checked={!!label[k]} onChange={(e) => setLabel({ ...label, [k]: e.target.checked })} />)}
           </div>
           <Field label="Bottom line" htmlFor="labfoot"><Input id="labfoot" maxLength={60} placeholder="For example: Return this label at pickup" value={label.footer} onChange={(e) => setLabel({ ...label, footer: e.target.value })} /></Field>
           <div>
-            <p className="mb-2 text-xs font-medium text-gray-500">Preview, at real size</p>
-            <div className="overflow-x-auto rounded-xl bg-gray-100 p-4 dark:bg-white/5"><LabelPages sizeId={label.size} preview><ChildLabel o={label} d={sample} /></LabelPages></div>
+            <p className="mb-2 text-xs font-medium text-gray-500">Preview, at real size: a child’s label and the family’s pickup pass</p>
+            <div className="flex flex-wrap items-start gap-4 overflow-x-auto rounded-xl bg-gray-100 p-4 dark:bg-white/5"><LabelPreview item={sample} design={label} /><LabelPreview item={pass} design={label} /></div>
           </div>
           <div className="flex flex-wrap gap-2">
             <Button variant="primary" type="submit">Save label design</Button>
-            <Button onClick={() => printLabels([{ kind: 'child', code: sample.code, qr: sample.qr, d: sample }], label).catch((e) => toast(`The test label didn’t print: ${e.message}`))}><PrinterIcon className="size-4.5" />Print a test label</Button>
+            <Button onClick={() => printLabels([sample, pass], label).catch((e) => toast(`The test labels didn’t print: ${e.message}`))}><PrinterIcon className="size-4.5" />Print a test label and pickup pass</Button>
           </div>
         </form>
       </Card>

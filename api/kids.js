@@ -56,7 +56,7 @@ function cleanKid(input, date) {
   };
 }
 const publicFamily = ({ salt, hash, fails, lockUntil, ...f }) => ({ adults: [], ...f, hasPin: !!hash });
-const DEFAULT_LABEL = { header: '', footer: '', age: true, room: true, allergy: true, medical: false, parent: false, date: true, big: false, size: DEFAULT_LABEL_SIZE };
+const DEFAULT_LABEL = { header: '', footer: '', age: true, room: true, allergy: true, medical: true, food: true, parent: false, date: true, big: false, tall: false, size: DEFAULT_LABEL_SIZE };
 const settings = async () => { const s = (await read('kids/settings.json')) || {}; return { rooms: s.rooms?.length ? s.rooms : DEFAULT_ROOMS, label: { ...DEFAULT_LABEL, ...(s.label || {}) } }; };
 
 // Changes to one family's profile. Parents use these on their own family, and Kids Team staff on any family.
@@ -362,7 +362,7 @@ export default route(async (req, res, body) => {
     const day = await read(dayPath(date));
     const entries = Object.values(day?.entries || {}).filter((e) => e.fid === fam.id && !e.outAt).map((e) => {
       const k = fam.kids.find((x) => x.id === e.kidId) || {};
-      return { ...e, info: { age: k.birth ? ageOn(k.birth, date) : null, allergies: k.allergies || '', medical: k.medical || '' } };
+      return { ...e, info: { age: k.birth ? ageOn(k.birth, date) : null, allergies: k.allergies || '', medical: k.medical || '', food: k.food || '' } };
     });
     return res.json({ code, date, rooms, label, family: { id: fam.id, parent: fam.parent, code }, entries, checkedIn: ids });
   }
@@ -552,7 +552,7 @@ export default route(async (req, res, body) => {
   } else if (action === 'setLabel') {
     const l = body.label || {};
     const label = { header: text(l.header, 40), footer: text(l.footer, 60) };
-    for (const k of ['age', 'room', 'allergy', 'medical', 'parent', 'date', 'big']) label[k] = !!l[k];
+    for (const k of ['age', 'room', 'allergy', 'medical', 'food', 'parent', 'date', 'big', 'tall']) label[k] = !!l[k];
     // The DK roll in the printer, so each label prints at exactly that size.
     label.size = LABEL_SIZES.some((s) => s.id === l.size) ? l.size : DEFAULT_LABEL_SIZE;
     await updateJson('kids/settings.json', (st) => { st.label = label; });

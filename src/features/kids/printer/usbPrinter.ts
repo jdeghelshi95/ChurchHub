@@ -62,6 +62,7 @@ async function open(d: USBDevice) {
   const inn = printer.alternate.endpoints.find((e) => e.direction === 'in');
   if (!out) throw new Error('The printer didn’t offer a way to send labels.');
   ends = { out: out.endpointNumber, in: inn?.endpointNumber ?? null };
+  pending = null;
 }
 
 /** Windows hands a USB printer to its own driver, which keeps the browser out. */
@@ -69,11 +70,21 @@ const WINDOWS_HELP = 'Windows is keeping the printer for Brother’s driver, so 
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/**
+ * The read waiting for the printer's next answer. A USB read stays open until the printer says something,
+ * even after we stop waiting for it, so the next wait must reuse it; a second read would miss that answer.
+ * Missing the "printed" answer is what stopped the pickup pass printing after a child's label.
+ */
+let pending: Promise<PrinterStatus | null> | null = null;
+
 /** Reads one status answer, or null if none arrives in time. */
 async function readOnce(d: USBDevice, ms: number): Promise<PrinterStatus | null> {
   if (!ends?.in) return null;
-  const read = d.transferIn(ends.in, 32).then((r) => (r.data && r.data.byteLength >= 32 ? readStatus(new Uint8Array(r.data.buffer, r.data.byteOffset, 32)) : null));
-  return Promise.race([read, wait(ms).then(() => null)]);
+  pending ||= d.transferIn(ends.in, 32)
+    .then((r) => (r.data && r.data.byteLength >= 32 ? readStatus(new Uint8Array(r.data.buffer, r.data.byteOffset, 32)) : null))
+    .catch(() => null)
+    .finally(() => { pending = null; });
+  return Promise.race([pending, wait(ms).then(() => null)]);
 }
 
 async function send(d: USBDevice, bytes: Uint8Array) {

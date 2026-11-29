@@ -23,7 +23,7 @@ const rollName = (id: string | null) => {
  * and prints a test label. Once connected, labels print straight to it with no print window and no driver.
  */
 /** The label design used when a station has none loaded yet, like the kiosk before anyone checks in. */
-export const BASIC_DESIGN: LabelDesign = { header: '', footer: '', age: true, room: true, allergy: true, medical: false, parent: false, date: true, big: false };
+export const BASIC_DESIGN: LabelDesign = { header: '', footer: '', age: true, room: true, allergy: true, medical: true, food: true, parent: false, date: true, big: false };
 
 /** Why this device can't print straight to the printer, and what to do instead. */
 function noUsbAdvice() {
@@ -43,9 +43,10 @@ export function PrinterCard({ design = BASIC_DESIGN, onUseRoll, compact }: { des
     try {
       const day = dayName(today());
       await printLabels([
-        { kind: 'child', code: '4821', qr: passText(today(), '4821'), d: { name: 'Mateo Rivera', age: 5, room: 'Preschool', allergies: 'Peanuts', medical: 'Inhaler', parent: 'Ana Rivera', day } },
+        { kind: 'child', code: '4821', qr: passText(today(), '4821'), d: { name: 'Mateo Rivera', age: 5, room: 'Preschool', allergies: 'Peanuts', medical: 'Inhaler', food: 'Vegetarian', parent: 'Ana Rivera', day } },
+        { kind: 'pass', code: '4821', qr: passText(today(), '4821'), parent: 'Ana Rivera', day, kids: [{ name: 'Mateo Rivera', room: 'Preschool' }] },
       ], design);
-      toast(p.direct && p.device ? 'Test label sent to the printer.' : 'Test label opened in the print window.');
+      toast(p.direct && p.device ? 'Test label and pickup pass sent to the printer.' : 'Test label and pickup pass opened in the print window.');
     } catch (e) {
       toast(`The test label didn’t print: ${(e as Error).message}`);
     } finally {
@@ -85,7 +86,7 @@ export function PrinterCard({ design = BASIC_DESIGN, onUseRoll, compact }: { des
           )}
           <Checkbox label="Print labels straight to this printer (no print window)" checked={p.direct} onChange={(e) => setDirect(e.target.checked)} />
           <div className="flex flex-wrap gap-2">
-            <Button variant="primary" onClick={test} disabled={testing || p.working}><PrinterIcon className="size-4.5" />{testing ? 'Printing…' : 'Print a test label'}</Button>
+            <Button variant="primary" onClick={test} disabled={testing || p.working}><PrinterIcon className="size-4.5" />{testing ? 'Printing…' : 'Print a test label and pass'}</Button>
             <Button onClick={() => checkPrinter()} disabled={p.working}>Check printer</Button>
             <Button variant="ghost" onClick={() => forgetPrinter()}>Disconnect</Button>
           </div>

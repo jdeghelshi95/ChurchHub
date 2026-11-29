@@ -24,7 +24,13 @@ export const careLabel = (c: Care) => (c.kind === 'diaper' ? 'Needs a diaper cha
 
 export type Message = { from: 'parent' | 'staff'; name: string; text: string; at: string };
 /** size is the Brother DK roll's id from shared/labels.js. */
-export type LabelDesign = { header: string; footer: string; age: boolean; room: boolean; allergy: boolean; medical: boolean; parent: boolean; date: boolean; big: boolean; size?: string };
+export type LabelDesign = {
+  header: string; footer: string; age: boolean; room: boolean; allergy: boolean; medical: boolean; food?: boolean; parent: boolean; date: boolean; big: boolean;
+  /** The DK roll, by its id in shared/labels.js. */
+  size?: string;
+  /** On a 62 mm roll: the label stands upright, text across the tape, instead of lying along it. */
+  tall?: boolean;
+};
 export type StaffRole = 'lead' | 'teacher' | 'assistant' | 'checkin';
 
 export type ParentData = {
