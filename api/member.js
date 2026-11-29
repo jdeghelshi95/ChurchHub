@@ -3,6 +3,7 @@ import { autoSwap, mySlots } from './_lib/swap.js';
 import { myOtherDates } from './_lib/busy.js';
 import { MONDAY_ROLES, GROUP } from '../shared/roles.js';
 import { load, read, write, updateJson, route, keyOf, answersPath, pinPath, offPath, onPath, isServiceDate, hashPin, weakPassword, PASSWORD_RULE, makeToken, tokenId, tokenValid, SHIRT_SIZES, cutoffAt, pastCutoff } from './_lib/store.js';
+import { codesOn, startCheck, startNeedingPhone, sendToNew, resend, checkCode } from './_lib/textCode.js';
 
 const misses = new Map();
 const LIMIT = 10;
@@ -42,6 +43,9 @@ function schedule(me, people, months, answers, off, on, guides, shirt, other = [
   return { me: { name: me.name }, username: me.username || '', months: live, answers, off, on, days, canMon: servesMonday(me), access: me.access || null, theme: me.theme || '', other, kids: me.kids?.role || (me.access === 'admin' ? 'admin' : null), band: me.band?.role || (me.access === 'admin' ? 'admin' : null), myGroups: Object.keys(me.roles), guides: Object.fromEntries(Object.keys(me.roles).map((g) => [g, guides?.[g] || []])), ...shirt, closeAt: closeAt(mySlots(months, me.id).map((s) => s.date)) };
 }
 
+/** Texts a sign-in code to the volunteer's mobile number, or asks for a number if none is on file. */
+const askForCode = (me) => (me.phone ? startCheck(me.id, me.phone) : startNeedingPhone(me.id));
+
 export default route(async (req, res, body) => {
   const { action } = body;
   const { people, months } = await load();
@@ -70,6 +74,7 @@ export default route(async (req, res, body) => {
       if (weakPassword(pin)) return res.status(400).json({ error: PASSWORD_RULE });
       const salt = randomBytes(16).toString('hex');
       await write(path, { salt, hash: hashPin(pin, salt), fails: 0, lockUntil: 0 });
+      if (codesOn()) return res.json(await askForCode(me));
       const answers = (await read(answersPath(me.id))) || {};
       return res.json({ token: makeToken(me.id, salt), ...schedule(me, people, months, answers, await readOff(me.id), await readOn(me.id), await read('guides.json'), await shirtInfo(me), await myOtherDates(me.id)) });
     }
@@ -84,6 +89,22 @@ export default route(async (req, res, body) => {
       return res.status(locked ? 429 : 401).json({ error: locked ? 'Too many wrong passwords. Wait 15 minutes, or ask your leader to reset it.' : 'That password is not right. Try again.' });
     }
     if (rec.fails) await write(path, { ...rec, fails: 0, lockUntil: 0 });
+    // The password was right. With text codes on, the sign-in finishes once the texted code is typed in.
+    if (codesOn()) return res.json(await askForCode(me));
+    const answers = (await read(answersPath(me.id))) || {};
+    return res.json({ token: makeToken(me.id, rec.salt), ...schedule(me, people, months, answers, await readOff(me.id), await readOn(me.id), await read('guides.json'), await shirtInfo(me), await myOtherDates(me.id)) });
+  }
+
+  // ----- The second step of signing in: the code sent by text -----
+  if (action === 'sendCode') return res.json(await sendToNew(body.ticket, body.phone));
+  if (action === 'resendCode') return res.json(await resend(body.ticket));
+  if (action === 'checkCode') {
+    const p = await checkCode(body.ticket, body.code);
+    const me = people.find((x) => x.id === p.subject);
+    const rec = me && (await read(pinPath(me.id)));
+    if (!me || !rec?.salt) return res.status(410).json({ error: 'That sign-in has expired. Start again.' });
+    // A number given at sign-in is saved once its code has worked, so it's known to be theirs.
+    if (p.newPhone && p.phone) await updateJson('people.json', (list) => { const x = list.find((q) => q.id === me.id); if (x) x.phone = p.phone; });
     const answers = (await read(answersPath(me.id))) || {};
     return res.json({ token: makeToken(me.id, rec.salt), ...schedule(me, people, months, answers, await readOff(me.id), await readOn(me.id), await read('guides.json'), await shirtInfo(me), await myOtherDates(me.id)) });
   }

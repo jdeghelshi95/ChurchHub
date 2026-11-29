@@ -13,6 +13,8 @@ export type Person = {
   number?: string;
   username?: string;
   access?: Access;
+  /** Mobile number for sign-in codes, 10 digits. Only admins see it. */
+  phone?: string;
 };
 
 export type Service = { date: string; slots: Record<string, string> };
@@ -50,6 +52,8 @@ export type LeaderData = {
   /** After setting up an admin login: the new sign-in and username. */
   adminToken?: string;
   adminUsername?: string;
+  /** Whether sign-in needs a code sent by text (on once the text-message settings are added). */
+  textCodes?: boolean;
 };
 
 export type MemberSlot = { name: string; me: boolean };

@@ -8,6 +8,9 @@ import { Input } from '@/components/ui/Field';
 import { AdultsPanel, KidBadges, KidForm } from '../../shared/FamilyForms';
 import { fmtPhone, roomName } from '../../types';
 import { useKids } from '../KidsContext';
+import { post } from '@/lib/api';
+import { staffHeaders } from '@/lib/session';
+import { useToast } from '@/components/ui/Toast';
 
 /** Every registered family, and one family's profile when an id is in the address. */
 export function FamiliesPage() {
@@ -74,6 +77,7 @@ function FamilyProfile({ id }: { id: string }) {
         <div className="flex flex-wrap items-center gap-2">
           {f.kids.length > 0 && <Button variant="primary" onClick={() => go(`/kids/desk?fam=${f.id}`)}>Check in this family</Button>}
           <Badge tone={f.hasPin ? 'g' : 'y'} dot>{f.hasPin ? 'Parent has signed in' : 'Parent hasn’t set a PIN yet'}</Badge>
+          {isLead && <ParentCode fid={f.id} />}
         </div>
         <form className="mt-4 flex gap-2" onSubmit={(e) => { e.preventDefault(); famAct({ action: 'saveFamily', parent: name }, 'Saved.'); }}>
           <Input aria-label="Main parent" maxLength={60} required value={name} onChange={(e) => setName(e.target.value)} />
@@ -103,4 +107,21 @@ function FamilyProfile({ id }: { id: string }) {
       )}
     </>
   );
+}
+
+/** For a parent whose sign-in text didn't arrive: a one-time code a leader reads out to them. */
+function ParentCode({ fid }: { fid: string }) {
+  const toast = useToast();
+  const [given, setGiven] = useState<{ code: string; minutes: number } | null>(null);
+  const give = async () => {
+    try { setGiven(await post<{ code: string; minutes: number }>('/api/kids', { action: 'parentCode', fid }, staffHeaders())); } catch (e) { toast((e as Error).message); }
+  };
+  if (given) {
+    return (
+      <span role="status" className="inline-flex items-center gap-2 rounded-xl bg-emerald-50 px-3 py-1.5 text-sm text-emerald-900 ring-1 ring-emerald-600/20 dark:bg-emerald-400/10 dark:text-emerald-200">
+        Sign-in code, {given.minutes} minutes: <b className="font-mono text-lg tracking-[.25em] tabular-nums">{given.code}</b>
+      </span>
+    );
+  }
+  return <Button size="sm" variant="ghost" onClick={give}>Give a sign-in code</Button>;
 }

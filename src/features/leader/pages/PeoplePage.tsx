@@ -10,7 +10,12 @@ import { useLeaderData } from '../LeaderContext';
 
 /** Everyone's sign-in details and access, and adding new volunteers. */
 export function PeoplePage() {
-  const { data, act } = useLeaderData();
+  const { data, act, ask } = useLeaderData();
+  const [given, setGiven] = useState<{ name: string; code: string; minutes: number } | null>(null);
+  const giveCode = async (id: string, who: string) => {
+    const r = await ask<{ code: string; minutes: number }>({ action: 'signInCode', personId: id });
+    if (r) setGiven({ name: who, ...r });
+  };
   const toast = useToast();
   const [q, setQ] = useState('');
   const [name, setName] = useState('');
@@ -29,6 +34,18 @@ export function PeoplePage() {
   return (
     <>
       <PageHeader title="People & member numbers" description={`${data.people.length} volunteers. Member numbers are how volunteers sign in until they choose a username.`} />
+      <Card title="Sign-in codes by text" aside={<span className={data.textCodes ? 'text-sm font-medium text-emerald-600' : 'text-sm font-medium text-amber-600'}>{data.textCodes ? 'On' : 'Off'}</span>}
+        description={data.textCodes
+          ? 'Everyone gets a 6-digit code by text each time they sign in. Volunteers without a mobile number below are asked for one the next time they sign in. If someone’s text doesn’t arrive, tap Sign-in code on their row and read them the code.'
+          : 'Not set up yet, so people sign in with their password alone. It turns on by itself once the church’s Twilio number is added in Vercel (TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN and TWILIO_FROM).'}>
+        {given && (
+          <div role="status" className="flex flex-wrap items-center gap-3 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900 ring-1 ring-emerald-600/20 dark:bg-emerald-400/10 dark:text-emerald-200">
+            <span className="min-w-0 flex-1">Sign-in code for <b>{given.name}</b>, good for {given.minutes} minutes and one use:</span>
+            <span className="font-mono text-2xl font-bold tracking-[.3em] tabular-nums">{given.code}</span>
+            <Button size="sm" variant="ghost" onClick={() => setGiven(null)}>Done</Button>
+          </div>
+        )}
+      </Card>
       <Card>
         <div className="flex gap-2">
           <Input placeholder="Search names" aria-label="Search names" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -36,13 +53,17 @@ export function PeoplePage() {
         </div>
         <div className="-mx-4 mt-4 overflow-x-auto sm:-mx-6">
           <table className="w-full text-sm">
-            <thead><tr className="text-left text-xs text-gray-500">{['Name', 'Username', 'Number', 'Password', 'Access', 'Roles', ''].map((h, i) => <th key={i} className="px-3 py-2 first:pl-4 last:pr-4 sm:first:pl-6 sm:last:pr-6">{h}</th>)}</tr></thead>
+            <thead><tr className="text-left text-xs text-gray-500">{['Name', 'Username', 'Number', 'Mobile', 'Password', 'Access', 'Roles', ''].map((h, i) => <th key={i} className="px-3 py-2 first:pl-4 last:pr-4 sm:first:pl-6 sm:last:pr-6">{h}</th>)}</tr></thead>
             <tbody className="divide-y divide-gray-100 dark:divide-white/5">
               {rows.map((p) => (
                 <tr key={p.id} className="align-middle">
                   <td className="px-3 py-2.5 pl-4 font-medium whitespace-nowrap sm:pl-6">{p.name}</td>
                   <td className="px-3 py-2.5 whitespace-nowrap">{p.username ? <>{p.username} <Button variant="link" className="ml-1" onClick={() => act({ action: 'setPerson', personId: p.id, clearUsername: true }, 'Username cleared.')}>Clear</Button></> : <span className="text-gray-400">Not set</span>}</td>
                   <td className="px-3 py-2.5 font-mono tracking-wider tabular-nums">{p.number}</td>
+                  <td className="px-3 py-2.5 whitespace-nowrap">
+                    <PhoneCell phone={p.phone} name={p.name} onSave={(phone) => act({ action: 'setPerson', personId: p.id, phone }, phone ? 'Mobile number saved.' : 'Mobile number removed.')} />
+                    {data.textCodes && <Button variant="link" className="ml-2" onClick={() => giveCode(p.id, p.name)}>Sign-in code</Button>}
+                  </td>
                   <td className="px-3 py-2.5 whitespace-nowrap">{data.pinSet[p.id] ? <ConfirmButton variant="link" onConfirm={() => act({ action: 'resetPin', personId: p.id }, 'Password reset. They create a new one at next sign-in by leaving the password blank.')}>Reset</ConfirmButton> : <span className="text-gray-400">Not set</span>}</td>
                   <td className="px-3 py-2.5">
                     <Select aria-label={`Access for ${p.name}`} className="min-h-9 w-36 py-1.5" value={p.access || ''} onChange={(e) => act({ action: 'setPerson', personId: p.id, access: e.target.value }, 'Access updated.')}>
@@ -67,5 +88,26 @@ export function PeoplePage() {
         </form>
       </Card>
     </>
+  );
+}
+
+const fmt = (d?: string) => (d && d.length === 10 ? `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}` : '');
+
+/** A volunteer's mobile number, edited in place. */
+function PhoneCell({ phone, name, onSave }: { phone?: string; name: string; onSave: (phone: string) => Promise<boolean> }) {
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState(fmt(phone));
+  if (!editing) {
+    return (
+      <>{phone ? <span className="tabular-nums">{fmt(phone)}</span> : <span className="text-gray-400">Not set</span>}
+        <Button variant="link" className="ml-1" onClick={() => { setValue(fmt(phone)); setEditing(true); }}>{phone ? 'Edit' : 'Add'}</Button></>
+    );
+  }
+  return (
+    <form className="inline-flex items-center gap-1" onSubmit={async (e) => { e.preventDefault(); if (await onSave(value)) setEditing(false); }}>
+      <Input aria-label={`Mobile number for ${name}`} type="tel" inputMode="tel" autoFocus className="min-h-9 w-36 py-1.5" placeholder="(555) 555-5555" value={value} onChange={(e) => setValue(e.target.value)} />
+      <Button size="sm" type="submit">Save</Button>
+      <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>Cancel</Button>
+    </form>
   );
 }

@@ -7,6 +7,8 @@ import { useMember } from '@/features/member/MemberContext';
 import { memberApi } from '@/features/member/memberApi';
 import { useLeader } from '@/features/leader/LeaderContext';
 import { AuthLayout } from './AuthLayout';
+import { CodeStep, needsCode, type Verify } from './CodeStep';
+import type { MemberData } from '@/lib/types';
 
 /**
  * Dashboard sign-in. Admins and supervisors use their own username and password; the shared leader
@@ -19,6 +21,8 @@ export function LeaderSignIn() {
   const [f, setF] = useState({ username: '', password: '', code: '' });
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [verify, setVerify] = useState<Verify | null>(null);
+  const open = async (me: MemberData & { token: string }) => { signedIn(me); await openWithAccount(me.token); };
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -31,9 +35,9 @@ export function LeaderSignIn() {
         const name = f.username.trim();
         const r = await memberApi.start(name);
         if (!r.hasPin) throw new Error('You haven’t created a password yet. On the main sign-in page, enter your username or member number, leave the password blank, and create one.');
-        const me = await memberApi.signIn(name, f.password);
-        signedIn(me);
-        await openWithAccount(me.token);
+        const out = await memberApi.signIn(name, f.password);
+        if (needsCode(out)) setVerify(out.verify);
+        else await open(out);
       }
     } catch (er) {
       setError((er as Error).message);
@@ -41,6 +45,8 @@ export function LeaderSignIn() {
       setBusy(false);
     }
   };
+
+  if (verify) return <CodeStep verify={verify} api={memberApi.code} onDone={open} onCancel={() => { setVerify(null); setF({ ...f, password: '' }); }} who="another admin" />;
 
   return (
     <AuthLayout

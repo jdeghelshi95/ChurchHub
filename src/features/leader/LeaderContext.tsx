@@ -19,6 +19,8 @@ type LeaderState = {
   act: (body: { action: string } & Record<string, unknown>, done?: string) => Promise<boolean>;
   /** Same as act, but without redrawing until the last of several quick saves finishes (used by the Roles grid). */
   actQuiet: (body: { action: string } & Record<string, unknown>) => Promise<void>;
+  /** Sends an action that answers with something other than the dashboard's data, like a sign-in code. Shows errors as a toast. */
+  ask: <T>(body: { action: string } & Record<string, unknown>) => Promise<T | null>;
   signIn: (code: string) => Promise<void>;
   /** Opens the dashboard with a personal account's sign-in instead of the shared code. */
   openWithAccount: (token: string) => Promise<void>;
@@ -85,6 +87,10 @@ export function LeaderProvider({ children }: { children: ReactNode }) {
     }
   }, [headers, receive, fail, toast]);
 
+  const ask = useCallback(async <T,>(body: { action: string } & Record<string, unknown>) => {
+    try { return await post<T>('/api/leader', body, headers()); } catch (e) { fail(e); return null; }
+  }, [headers, fail]);
+
   const signIn = useCallback(async (c: string) => {
     try {
       receive(await post<LeaderData>('/api/leader', { action: 'load' }, headers(c)));
@@ -140,7 +146,7 @@ export function LeaderProvider({ children }: { children: ReactNode }) {
 
   const sel = useMemo(() => (data ? createSelectors(data) : null), [data]);
   const value: LeaderState = {
-    data, sel, isAdmin: data?.level === 'admin', month, setMonth, act, actQuiet, signIn, openWithAccount, setupAdmin, signOut,
+    data, sel, isAdmin: data?.level === 'admin', month, setMonth, act, actQuiet, ask, signIn, openWithAccount, setupAdmin, signOut,
     needsSignIn: !hasAuth, message,
   };
   return <LeaderContext.Provider value={value}>{children}</LeaderContext.Provider>;

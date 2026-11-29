@@ -5,6 +5,8 @@ import { ErrorText, Field, Input } from '@/components/ui/Field';
 import { useMember } from '@/features/member/MemberContext';
 import { memberApi } from '@/features/member/memberApi';
 import { AuthLayout } from './AuthLayout';
+import { CodeStep, needsCode, type Verify } from './CodeStep';
+import type { MemberData } from '@/lib/types';
 
 /**
  * The landing page. Volunteers and admins sign in with a username (or member number) and their password,
@@ -17,6 +19,9 @@ export function MemberSignIn() {
   const [pin, setPin] = useState('');
   const [error, setError] = useState(message);
   const [busy, setBusy] = useState(false);
+  const [verify, setVerify] = useState<Verify | null>(null);
+  /** Signs in, or moves on to the texted code when the sign-in needs one. */
+  const finish = (r: Awaited<ReturnType<typeof memberApi.signIn>>) => (needsCode(r) ? setVerify(r.verify) : signedIn(r as MemberData & { token: string }));
 
   const run = async (e: FormEvent, fn: () => Promise<void>) => {
     e.preventDefault();
@@ -25,13 +30,15 @@ export function MemberSignIn() {
     try { await fn(); } catch (er) { setError((er as Error).message); } finally { setBusy(false); }
   };
 
+  if (verify) return <CodeStep verify={verify} api={memberApi.code} onDone={signedIn} onCancel={() => { setVerify(null); setCreating(false); setPin(''); }} who="your team leader" />;
+
   if (creating) {
     return (
       <AuthLayout title="Create your password" subtitle="Use a 4 to 6 digit PIN, or a password of at least 8 characters with a letter and a number. Admins should use a password." footer={<Button variant="link" onClick={() => { setCreating(false); setError(''); }}>Use a different username</Button>}>
         <form className="grid gap-5" onSubmit={(e) => run(e, async () => {
           const f = new FormData(e.currentTarget);
           if (f.get('p1') !== f.get('p2')) throw new Error('Those passwords don’t match. Try again.');
-          signedIn(await memberApi.createPin(number, String(f.get('p1'))));
+          finish(await memberApi.createPin(number, String(f.get('p1'))));
         })}>
           <Field label="New password" htmlFor="p1"><PinInput id="p1" name="p1" autoComplete="new-password" autoFocus /></Field>
           <Field label="Enter it again" htmlFor="p2"><PinInput id="p2" name="p2" autoComplete="new-password" /></Field>
@@ -54,7 +61,7 @@ export function MemberSignIn() {
         const r = await memberApi.start(n);
         if (!r.hasPin) return setCreating(true);
         if (!pin) throw new Error('Enter your password to sign in.');
-        signedIn(await memberApi.signIn(n, pin));
+        finish(await memberApi.signIn(n, pin));
       })}>
         <Field label="Username" htmlFor="num">
           <Input id="num" value={number} onChange={(e) => setNumber(e.target.value)} autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={20} required autoFocus />

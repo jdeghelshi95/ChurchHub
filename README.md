@@ -30,6 +30,8 @@ npm run build
 
 Vercel runs `npm run build` and serves `dist/` (see `vercel.json`). Old links like `/#leader`, `/#parent`, `/#kids` and `/#band` redirect to the new pages, so printed door posters still work.
 
-The leader code and session secret are Vercel environment variables and never belong in this repository. `api/_lib/seed.js` holds made-up sample volunteers for testing. Never commit real names, member numbers or children's details here.
+The leader code and session secret are Vercel environment variables and never belong in this repository.
+
+Sign-in codes by text turn on once these Vercel environment variables are set: `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, and either `TWILIO_FROM` (the church's texting number, like `+15551234567`) or `TWILIO_MESSAGING_SERVICE_SID`. After that, admins, volunteers and parents get a 6-digit code by text each time they sign in, and leaders can give out a one-time code when a text doesn't arrive. Until they're set, sign-in works with the password alone. For local testing only, `SMS_TEST=1` shows the code on screen instead of texting it (it's ignored on the live site). `api/_lib/seed.js` holds made-up sample volunteers for testing. Never commit real names, member numbers or children's details here.
 
 Pushing to `main` publishes the test site.

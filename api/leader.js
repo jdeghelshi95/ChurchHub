@@ -3,6 +3,7 @@ import { autoSwap } from './_lib/swap.js';
 import { otherBusy, asOff } from './_lib/busy.js';
 import { DAY_BIT } from '../shared/roles.js';
 import { load, read, write, readFolder, updateJson, route, answersPath, pinPath, offPath, onPath, isServiceDate, buildMonth, tally, pickFor, GROUP, tokenId, tokenValid, ytId, SHIRT_SIZES, hashPin, weakPassword, PASSWORD_RULE, makeToken } from './_lib/store.js';
+import { codesOn, leaderCodeFor, tenDigits } from './_lib/textCode.js';
 
 const sha = (s) => createHash('sha256').update(String(s)).digest();
 const allowed = (code) => !!process.env.LEADER_CODE && timingSafeEqual(sha(code), sha(process.env.LEADER_CODE));
@@ -127,7 +128,17 @@ export default route(async (req, res, body) => {
       if (body.access) person.access = body.access; else delete person.access;
     }
     if (body.clearUsername) delete person.username;
+    if ('phone' in body) {
+      const phone = tenDigits(body.phone);
+      if (body.phone && !phone) return res.status(400).json({ error: 'Enter a 10-digit mobile number.' });
+      if (phone) person.phone = phone; else delete person.phone;
+    }
     await write('people.json', people);
+  } else if (action === 'signInCode') {
+    // Someone's text didn't arrive: an admin gives them a one-time code to type in instead.
+    const person = people.find((p) => p.id === personId);
+    if (!person) return res.status(404).json({ error: 'Volunteer not found.' });
+    return res.json(await leaderCodeFor(person.id, level === 'admin' ? 'an admin' : ''));
   } else if (action === 'setWeekdays') {
     const person = people.find((p) => p.id === personId);
     if (!person || !Object.values(GROUP).includes(body.group) || !/^[01]{4}$/.test(body.bits || '')) return res.status(400).json({ error: 'That availability could not be saved.' });
@@ -217,11 +228,11 @@ export default route(async (req, res, body) => {
 
   const [answers, off, on, pins, attendance, swaps, guides, settings, shirts, busy, kidsSchedule, bandSets] = await Promise.all([readFolder('answers/'), readFolder('off/'), readFolder('on/'), readFolder('pins/'), read('attendance.json'), read('swaps.json'), read('guides.json'), read('settings.json'), read('shirts.json'), otherBusy('production'), read('kids/schedule.json'), read('band/sets.json')]);
   const pinSet = Object.fromEntries(people.map((p) => [p.id, !!pins[p.id]?.hash]));
-  const shown = level === 'admin' ? people : people.map(({ number, username, ...p }) => p);
+  const shown = level === 'admin' ? people : people.map(({ number, username, phone, ...p }) => p);
   // Kids and Band schedules feed the pastoral view, so it can show every ministry together.
   const ministries = {
     kids: (kidsSchedule?.services || []).map((s) => ({ date: s.date, title: s.title || '', slots: s.slots.map((x) => ({ label: x.label, personId: x.personId })) })),
     band: (bandSets?.items || []).map((s) => ({ date: s.date, title: s.title || '', players: s.players, songs: s.songs.length })),
   };
-  res.json({ ...extra, level, busy, ministries, kidsRole: people.find((p) => p.id === tokenId(req.headers['x-member-token']))?.kids?.role || null, people: shown, months, answers, off, on, pinSet, attendance: attendance || {}, swaps: swaps?.items || [], guides: guides || {}, shirtsOff: !!settings?.shirtsOff, shirts: level === 'admin' ? shirts || {} : {} });
+  res.json({ ...extra, textCodes: codesOn(), level, busy, ministries, kidsRole: people.find((p) => p.id === tokenId(req.headers['x-member-token']))?.kids?.role || null, people: shown, months, answers, off, on, pinSet, attendance: attendance || {}, swaps: swaps?.items || [], guides: guides || {}, shirtsOff: !!settings?.shirtsOff, shirts: level === 'admin' ? shirts || {} : {} });
 });

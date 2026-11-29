@@ -2,6 +2,7 @@ import { randomBytes, randomInt, createHash, timingSafeEqual } from 'node:crypto
 import { load, read, write, updateJson, readFolder, route, hashPin, weakPin, makeToken, tokenId, tokenValid, pinPath, ytId } from './_lib/store.js';
 import { otherBusy } from './_lib/busy.js';
 import { LABEL_SIZES, DEFAULT_LABEL_SIZE } from '../shared/labels.js';
+import { codesOn, startCheck, resend, checkCode, leaderCodeFor } from './_lib/textCode.js';
 
 // Kids Ministry: families register and check in their children, staff run the rooms.
 // Children's details live only in the site's private storage, never in the code.
@@ -222,6 +223,9 @@ async function liveView(details = false) {
   };
 }
 
+/** Signs a parent in, or with text codes on, texts a code to the family's number and waits for it. */
+const parentSignIn = async (fam) => (codesOn() ? startCheck('fam-' + fam.id, fam.phone) : { token: makeToken('fam-' + fam.id, fam.salt), ...(await parentView(fam)) });
+
 export default route(async (req, res, body) => {
   const { action } = body;
   const date = today();
@@ -241,7 +245,7 @@ export default route(async (req, res, body) => {
     const salt = randomBytes(16).toString('hex');
     const fam = { id, parent, phone, adults: [], kids: [], createdAt: new Date().toISOString(), salt, hash: hashPin(pin, salt) };
     await write(famPath(id), fam);
-    return res.json({ token: makeToken('fam-' + id, salt), ...(await parentView(fam)) });
+    return res.json(await parentSignIn(fam));
   }
   if (action === 'plogin') {
     const phone = phoneOf(body.phone);
@@ -256,7 +260,7 @@ export default route(async (req, res, body) => {
       fam.salt = randomBytes(16).toString('hex');
       fam.hash = hashPin(pin, fam.salt);
       await write(famPath(id), fam);
-      return res.json({ token: makeToken('fam-' + id, fam.salt), ...(await parentView(fam)) });
+      return res.json(await parentSignIn(fam));
     }
     if (!fam?.hash) { await new Promise((r) => setTimeout(r, 400)); return bad(res, 401, 'We couldn\u2019t find that number. Check it, or register your family.'); }
     if (fam.lockUntil > now) return bad(res, 429, 'Too many wrong PINs. Wait 15 minutes and try again.');
@@ -267,7 +271,15 @@ export default route(async (req, res, body) => {
       return bad(res, 401, 'That PIN is not right. Try again.');
     }
     if (fam.fails) await write(famPath(id), { ...fam, fails: 0, lockUntil: 0 });
-    return res.json({ token: makeToken('fam-' + id, fam.salt), ...(await parentView(fam)) });
+    return res.json(await parentSignIn(fam));
+  }
+  // The second step of a parent's sign-in: the code texted to the family's number.
+  if (action === 'presendCode') return res.json(await resend(body.ticket));
+  if (action === 'pcheckCode') {
+    const p = await checkCode(body.ticket, body.code);
+    const fam = p.subject.startsWith('fam-') ? await read(famPath(p.subject.slice(4))) : null;
+    if (!fam?.salt) return bad(res, 410, 'That sign-in has expired. Start again.');
+    return res.json({ token: makeToken('fam-' + fam.id, fam.salt), ...(await parentView(fam)) });
   }
 
   const parentToken = req.headers['x-parent-token'];
@@ -370,6 +382,14 @@ export default route(async (req, res, body) => {
   const manager = staff.level === 'admin' || staff.level === 'lead';
   const managerOnly = ['setRooms', 'setStaff', 'addStaff', 'setLabel', 'famDelete', 'schedMonth', 'schedService', 'schedRemove', 'schedSlot', 'schedFill'];
   if (managerOnly.includes(action) && !manager) return bad(res, 403, 'Only a Kids Ministry leader can change this.');
+
+  // A parent's text didn't arrive: a leader gives them a one-time code to type in instead.
+  if (action === 'parentCode') {
+    if (!manager) return bad(res, 403, 'Only a Kids Ministry leader can give out sign-in codes.');
+    const fam = /^[0-9a-f]{12}$/.test(body.fid || '') ? await read(famPath(body.fid)) : null;
+    if (!fam?.id) return bad(res, 404, 'Family not found.');
+    return res.json(await leaderCodeFor('fam-' + fam.id, staff.name));
+  }
 
   if (FAMILY_ACTIONS.includes(action)) {
     const fam = /^[0-9a-f]{12}$/.test(body.fid || '') ? await read(famPath(body.fid)) : null;

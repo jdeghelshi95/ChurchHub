@@ -33,7 +33,7 @@ export async function read(path) {
 const opts = { access: 'private', allowOverwrite: true, addRandomSuffix: false, contentType: 'application/json' };
 
 // Open pages watch this one small file, so they refresh only when something changed.
-const bump = (path) => (path.startsWith('pins/') ? null : put('version.json', String(Date.now()), opts).catch(() => null));
+const bump = (path) => (path.startsWith('pins/') || path.startsWith('verify/') ? null : put('version.json', String(Date.now()), opts).catch(() => null));
 
 export async function write(path, data) {
   const r = await put(path, JSON.stringify(data), opts);
@@ -218,6 +218,8 @@ export function route(handler) {
     try {
       await handler(req, res, req.body || {});
     } catch (e) {
+      // Errors made for the person (like a wrong sign-in code) carry their own status and message.
+      if (e?.status && e.status < 600) return res.status(e.status).json({ error: e.message });
       console.error(e);
       res.status(500).json({ error: 'The site had a problem saving or loading. Try again in a minute.' });
     }

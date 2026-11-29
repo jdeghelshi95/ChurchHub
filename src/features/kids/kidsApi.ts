@@ -1,11 +1,17 @@
 import { post } from '@/lib/api';
 import { parentToken, staffHeaders } from '@/lib/session';
+import type { MaybeVerify, Verify } from '@/features/auth/CodeStep';
 import type { KioskFamily, KioskResult, LiveData, ParentData, RoomDetail, StaffData } from './types';
 
 /** Parent requests: sign-in and registration need no token; everything else sends the family's token. */
 export const parentApi = {
-  register: (parent: string, phone: string, pin: string) => post<ParentData & { token: string }>('/api/kids', { action: 'register', parent, phone, pin }),
-  signIn: (phone: string, pin: string, claim = false) => post<ParentData & { token: string }>('/api/kids', { action: 'plogin', phone, pin, claim }),
+  register: (parent: string, phone: string, pin: string) => post<MaybeVerify<ParentData & { token: string }>>('/api/kids', { action: 'register', parent, phone, pin }),
+  signIn: (phone: string, pin: string, claim = false) => post<MaybeVerify<ParentData & { token: string }>>('/api/kids', { action: 'plogin', phone, pin, claim }),
+  /** The texted-code step of signing in. */
+  code: {
+    check: (ticket: string, code: string) => post<ParentData & { token: string }>('/api/kids', { action: 'pcheckCode', ticket, code }),
+    resend: (ticket: string) => post<{ verify: Verify }>('/api/kids', { action: 'presendCode', ticket }),
+  },
   act: (body: { action: string } & Record<string, unknown>) => post<ParentData>('/api/kids', body, { 'x-parent-token': parentToken.get() || '' }),
 };
 

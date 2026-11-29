@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { Button } from '@/components/ui/Button';
 import { ErrorText, Field, Input } from '@/components/ui/Field';
 import { ApiError } from '@/lib/api';
+import { CodeStep, needsCode, type Verify } from '@/features/auth/CodeStep';
 import { AuthLayout } from '@/features/auth/AuthLayout';
 import { parentApi } from '../kidsApi';
 import type { ParentData } from '../types';
@@ -18,6 +19,7 @@ export function ParentSignIn({ message, onSignedIn }: { message: string; onSigne
   const [f, setF] = useState({ parent: '', phone: '', pin: '' });
   const [error, setError] = useState(message);
   const [busy, setBusy] = useState(false);
+  const [verify, setVerify] = useState<Verify | null>(null);
   const reg = mode === 'register', claim = mode === 'claim';
 
   const submit = async (e: FormEvent) => {
@@ -25,7 +27,9 @@ export function ParentSignIn({ message, onSignedIn }: { message: string; onSigne
     setBusy(true);
     setError('');
     try {
-      onSignedIn(reg ? await parentApi.register(f.parent, f.phone, f.pin) : await parentApi.signIn(f.phone, f.pin, claim));
+      const r = reg ? await parentApi.register(f.parent, f.phone, f.pin) : await parentApi.signIn(f.phone, f.pin, claim);
+      if (needsCode(r)) setVerify(r.verify);
+      else onSignedIn(r);
     } catch (er) {
       if (er instanceof ApiError && er.status === 409 && !reg) setMode('claim');
       setError((er as Error).message);
@@ -33,6 +37,8 @@ export function ParentSignIn({ message, onSignedIn }: { message: string; onSigne
       setBusy(false);
     }
   };
+
+  if (verify) return <CodeStep verify={verify} api={parentApi.code} onDone={onSignedIn} onCancel={() => { setVerify(null); setMode('login'); setF({ ...f, pin: '' }); }} who="the Kids Ministry check-in desk" />;
 
   return (
     <AuthLayout logo subtitle="Kids Ministry check-in for parents."
