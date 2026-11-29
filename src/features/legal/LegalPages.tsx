@@ -1,10 +1,10 @@
 import { useEffect, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { ChurchIcon } from '@/components/ui/icons';
-import { churchName, site } from '@/lib/site';
+import { site } from '@/lib/site';
 
-/** How to reach the church about these pages. */
-const contactLine = () => (site.contact ? <>by contacting {churchName()} at <b>{site.contact}</b></> : <>by speaking with a ministry leader or contacting the church office</>);
+/** How to reach Church Hub, or your church, about these pages. */
+const contactLine = () => (site.contact ? <>by contacting Church Hub at <b>{site.contact}</b>, or a ministry leader at your church</> : <>by speaking with a ministry leader at your church, who can pass your question to Church Hub</>);
 
 /** A readable page for the Terms and the Privacy Policy. */
 function LegalLayout({ title, children }: { title: string; children: ReactNode }) {
@@ -47,7 +47,7 @@ function SmsTerms() {
       <p><b>What we send:</b> a one-time 6-digit code by text message each time you sign in to Church Hub, to confirm it’s really you. We don’t send marketing or promotional texts.</p>
       <p><b>How you agree:</b> by giving your mobile number when you register or sign in, and agreeing on that screen, you consent to receive these texts at that number.</p>
       <p><b>How often:</b> one message each time you start a sign-in, plus any new code you ask for. How many you get depends on how often you sign in.</p>
-      <p><b>Cost:</b> message and data rates may apply, according to your mobile plan. {churchName(true)} doesn’t charge for these texts.</p>
+      <p><b>Cost:</b> message and data rates may apply, according to your mobile plan. Neither Church Hub nor your church charges for these texts.</p>
       <p><b>Stopping texts:</b> reply <b>STOP</b> to any message to stop receiving them. You’ll get one message confirming you’ve opted out. Reply <b>START</b> to receive them again. While you’re opted out, a ministry leader can give you a one-time code to sign in.</p>
       <p><b>Help:</b> reply <b>HELP</b> to any message, or get help {contactLine()}.</p>
       <p>Mobile carriers aren’t responsible for delayed or undelivered messages. Delivery depends on your carrier and signal.</p>
@@ -56,14 +56,13 @@ function SmsTerms() {
 }
 
 export function TermsPage() {
-  const name = churchName();
   return (
     <LegalLayout title="Terms and Conditions">
-      <p>These terms apply to Church Hub, the website {name} uses to schedule its volunteer teams and to check children in and out of Kids Ministry. By creating an account, signing in or using Church Hub, you agree to these terms and to our <Link to="/privacy" className="font-medium text-accent-600 hover:underline">Privacy Policy</Link>. If you don’t agree, please don’t use Church Hub.</p>
+      <p>These terms apply to Church Hub (“Church Hub”, “we”, “us”), a website churches use to schedule their volunteer teams and to check children in and out of Kids Ministry. “Your church” means the church whose Church Hub you’re using. By creating an account, signing in or using Church Hub, you agree to these terms and to our <Link to="/privacy" className="font-medium text-accent-600 hover:underline">Privacy Policy</Link>. If you don’t agree, please don’t use Church Hub.</p>
 
       <Section title="1. Who can use Church Hub">
         <List items={[
-          <>Volunteers, ministry leaders and staff that {name} has added to a team.</>,
+          <>Volunteers, ministry leaders and staff your church has added to a team.</>,
           <>Parents and guardians registering their own children for Kids Ministry. You must be at least 18, and the legal parent or guardian of each child you register, or have the guardian’s permission.</>,
           <>Volunteers under 18 may use Church Hub with a parent or guardian’s permission.</>,
         ]} />
@@ -74,7 +73,7 @@ export function TermsPage() {
           'Keep your password or PIN private, and don’t share your sign-in codes with anyone. Church staff will never ask you for a code you received by text.',
           'You’re responsible for what happens under your account. Tell a ministry leader right away if you think someone else has used it.',
           'Give accurate information, especially your children’s allergies, medical needs and the adults allowed to pick them up, and keep it up to date.',
-          `${churchName(true)} may change your access, reset your password or close your account, for example when you step away from a team.`,
+          `Your church’s leaders may change your access, reset your password or close your account, for example when you step away from a team.`,
         ]} />
       </Section>
 
@@ -96,7 +95,7 @@ export function TermsPage() {
           'sign in as someone else, or use another person’s pickup code;',
           'try to reach information you aren’t meant to see, or get around sign-in or security checks;',
           'disrupt the site, flood it with requests, or try to break it;',
-          'post anything unlawful, hurtful or unrelated to the church’s ministries.',
+          'post anything unlawful, hurtful or unrelated to your church’s ministries.',
         ]} />
       </Section>
 
@@ -105,7 +104,7 @@ export function TermsPage() {
       </Section>
 
       <Section title="7. Limitation of liability">
-        <p>To the extent the law allows, {name} and its volunteers aren’t liable for indirect or incidental losses that come from using, or being unable to use, Church Hub. Nothing in these terms limits responsibilities that can’t be limited by law.</p>
+        <p>To the extent the law allows, Church Hub, your church and its volunteers aren’t liable for indirect or incidental losses that come from using, or being unable to use, Church Hub. Nothing in these terms limits responsibilities that can’t be limited by law.</p>
       </Section>
 
       <Section title="8. Changes to these terms">
@@ -120,10 +119,9 @@ export function TermsPage() {
 }
 
 export function PrivacyPage() {
-  const name = churchName();
   return (
     <LegalLayout title="Privacy Policy">
-      <p>This policy explains what information Church Hub keeps, why, and the choices you have. Church Hub is run by {name} for its volunteer teams and Kids Ministry.</p>
+      <p>This policy explains what information Church Hub keeps, why, and the choices you have. Church Hub provides this website to your church, which uses it to run its volunteer teams and Kids Ministry. Your church’s leaders decide what information is entered and who on their teams can see it; Church Hub stores and protects it for them.</p>
 
       <Section title="1. What we collect">
         <List items={[

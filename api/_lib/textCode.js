@@ -49,9 +49,8 @@ async function sendText(phone, body) {
   }
 }
 
-// The church's name starts each text (set VITE_CHURCH_NAME in Vercel), as carriers expect the sender to be named.
-const church = () => (process.env.VITE_CHURCH_NAME || process.env.CHURCH_NAME || '').trim();
-const message = (code) => `${church() ? church() + ': ' : ''}${code} is your Church Hub sign-in code. It expires in ${CODE_MINUTES} minutes. Don’t share it with anyone.`;
+// Each text starts with the sender's name, as carriers expect: Church Hub.
+const message = (code) => `Church Hub: ${code} is your sign-in code. It expires in ${CODE_MINUTES} minutes. Don’t share it with anyone.`;
 
 /**
  * Starts a sign-in that waits for a code: texts one to the phone and returns what the screen needs.
