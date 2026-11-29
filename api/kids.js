@@ -184,7 +184,7 @@ async function staffView(staff, people) {
 const shortName = (name) => { const [first, ...rest] = String(name).trim().split(/\s+/); return rest.length ? `${first} ${rest[rest.length - 1][0]}.` : first; };
 
 // Counts for the live board: who is in each room right now, against its capacity and the teachers on the schedule.
-async function liveView() {
+async function liveView(details = false) {
   const date = today();
   const [{ rooms }, day, sched, people] = await Promise.all([settings(), read(dayPath(date)), read('kids/schedule.json'), read('people.json')]);
   const families = await readFolder('kids/families/');
@@ -197,7 +197,9 @@ async function liveView() {
   return {
     date,
     updated: new Date().toISOString(),
-    totals: { here: here.length, in: list.length, out: list.length - here.length, families: new Set(here.map((e) => e.fid)).size, waiting: here.filter((e) => !e.printedAt).length },
+    // Whether this viewer may open a room to see each child's needs. Supervisors see counts only.
+    details,
+    totals: { here: here.length, in: list.length, out: list.length - here.length, families: new Set(here.map((e) => e.fid)).size, waiting: here.filter((e) => !e.printedAt).length, care: here.filter((e) => e.care && !e.care.done).length },
     rooms: rooms.map((r) => {
       const inRoom = here.filter((e) => e.roomId === r.id);
       const staffed = slots.filter((s) => s.roomId === r.id && s.personId);
@@ -207,6 +209,8 @@ async function liveView() {
         allergies: inRoom.filter((e) => kids[e.kidId]?.allergies).length,
         medical: inRoom.filter((e) => kids[e.kidId]?.medical).length,
         diapers: inRoom.filter((e) => kids[e.kidId]?.diapers && kids[e.kidId].diapers !== 'no').length,
+        dietary: inRoom.filter((e) => kids[e.kidId]?.food || kids[e.kidId]?.bottle).length,
+        care: inRoom.filter((e) => e.care && !e.care.done).length,
         teachers: staffed.map((s) => names[s.personId] || 'Volunteer'),
       };
     }),
@@ -309,7 +313,26 @@ export default route(async (req, res, body) => {
   if (!staff) { await new Promise((r) => setTimeout(r, 400)); return bad(res, 401, 'Kids Ministry is for Kids Team volunteers. Ask your leader for access.'); }
   // Supervisors who don't serve in Kids Ministry can only watch the live board.
   if (staff.level === 'supervisor' && action !== 'live') return bad(res, 403, 'Supervisors can see the live board. Ask a Kids Ministry leader for more access.');
-  if (action === 'live') return res.json(await liveView());
+  if (action === 'live') return res.json(await liveView(staff.level !== 'supervisor'));
+
+  // One room's children and their needs, for the live board.
+  if (action === 'liveRoom') {
+    const [{ rooms }, day, families] = await Promise.all([settings(), read(dayPath(date)), readFolder('kids/families/')]);
+    const room = rooms.find((r) => r.id === body.roomId);
+    if (!room) return bad(res, 404, 'That room is no longer set up.');
+    const fams = Object.values(families);
+    const kids = Object.values(day?.entries || {}).filter((e) => !e.outAt && e.roomId === room.id).map((e) => {
+      const f = fams.find((x) => x.id === e.fid) || {};
+      const k = (f.kids || []).find((x) => x.id === e.kidId) || {};
+      return {
+        kidId: e.kidId, name: e.name, age: k.birth ? ageOn(k.birth, date) : null, inAt: e.inAt, code: e.code,
+        allergies: k.allergies || '', medical: k.medical || '', food: k.food || '', bottle: k.bottle || '', diapers: k.diapers || 'no', notes: k.notes || '',
+        parent: f.parent || '', phone: f.phone || '', pickup: (f.adults || []).map((a) => a.name).join(', '),
+        care: e.care && !e.care.done ? e.care : null,
+      };
+    }).sort((a, b) => a.name.localeCompare(b.name));
+    return res.json({ room, kids, updated: new Date().toISOString() });
+  }
 
   // ----- Self check-in kiosk -----
   // The kiosk runs on a staff sign-in, but a parent is using it, so these send only what the screen needs.
@@ -399,6 +422,32 @@ export default route(async (req, res, body) => {
     const { rooms } = await settings();
     if (!rooms.some((r) => r.id === body.roomId)) return bad(res, 400, 'Pick a room.');
     await updateJson(dayPath(date), (day) => { const e = day.entries?.[body.kidId]; if (e) e.roomId = body.roomId; });
+  } else if (action === 'careRequest' || action === 'careNotify' || action === 'careDone') {
+    // A teacher flags a child who needs their parent, like a diaper change. Staff then tell the parent, and clear it once handled.
+    let entry = null;
+    await updateJson(dayPath(date), (day) => {
+      const e = day.entries?.[body.kidId];
+      if (!e || e.outAt) return;
+      if (action === 'careRequest') {
+        const kind = body.kind === 'parent' ? 'parent' : 'diaper';
+        e.care = { kind, note: text(body.note, 120), at: new Date().toISOString(), by: staff.name };
+      } else if (action === 'careNotify' && e.care) {
+        e.care.notified = new Date().toISOString();
+        e.care.notifiedBy = staff.name;
+      } else if (action === 'careDone' && e.care) {
+        e.careLog = [...(e.careLog || []), { ...e.care, done: new Date().toISOString(), doneBy: staff.name }].slice(-20);
+        delete e.care;
+      }
+      entry = { ...e };
+    });
+    if (!entry) return bad(res, 404, 'That child isn’t checked in.');
+    if (action === 'careNotify' && entry.care) {
+      const { rooms } = await settings();
+      const room = rooms.find((r) => r.id === entry.roomId)?.name || 'the classroom';
+      const first = entry.name.split(' ')[0];
+      const why = entry.care.kind === 'diaper' ? `${first} needs a diaper change` : `${first} needs you${entry.care.note ? `: ${entry.care.note}` : ''}`;
+      await addMessage(entry.fid, 'staff', staff.name, `Please come to ${room}. ${why}.`);
+    }
   } else if (action === 'remind') {
     await updateJson(dayPath(date), (day) => {
       const fids = new Set(Object.values(day.entries || {}).filter((e) => !e.outAt && (body.fid ? e.fid === body.fid : !body.roomId || e.roomId === body.roomId)).map((e) => e.fid));

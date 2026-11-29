@@ -47,6 +47,9 @@ export type LeaderData = {
   };
   /** The signed-in volunteer's Kids Ministry role, if any. */
   kidsRole: string | null;
+  /** After setting up an admin login: the new sign-in and username. */
+  adminToken?: string;
+  adminUsername?: string;
 };
 
 export type MemberSlot = { name: string; me: boolean };

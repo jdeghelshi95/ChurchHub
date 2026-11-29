@@ -5,13 +5,14 @@ import type { TeamId } from '@/lib/roles';
 import { Loading } from '@/features/member/MemberPage';
 import { memberApi } from '@/features/member/memberApi';
 import { LeaderSignIn } from '@/features/auth/LeaderSignIn';
+import { AdminSetup } from './components/AdminSetup';
 import { useLeader, useLeaderData } from './LeaderContext';
 import { visibleNav } from './nav';
 
 /** Signs the leader in if needed, then shows the dashboard frame and the current page. */
 export function LeaderLayout({ ministry = 'production' }: { ministry?: TeamId }) {
-  const { data, needsSignIn, message, signIn } = useLeader();
-  if (needsSignIn || (!data && message)) return <LeaderSignIn message={message} onSubmit={signIn} />;
+  const { data, needsSignIn, message } = useLeader();
+  if (needsSignIn || (!data && message)) return <LeaderSignIn />;
   if (!data) return <Loading />;
   return <Dashboard ministry={ministry} />;
 }
@@ -40,6 +41,7 @@ function Dashboard({ ministry }: { ministry: TeamId }) {
       onSignOut={() => { signOut(); go('/'); }}
       saveTheme={token ? (t) => memberApi.setTheme(token, t) : undefined}
     >
+      <AdminSetup />
       <Outlet />
     </AppShell>
   );

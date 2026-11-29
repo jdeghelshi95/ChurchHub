@@ -1,8 +1,8 @@
-import { createHash, timingSafeEqual, randomInt } from 'node:crypto';
+import { createHash, timingSafeEqual, randomInt, randomBytes } from 'node:crypto';
 import { autoSwap } from './_lib/swap.js';
 import { otherBusy, asOff } from './_lib/busy.js';
 import { DAY_BIT } from '../shared/roles.js';
-import { load, read, write, readFolder, updateJson, route, answersPath, pinPath, offPath, onPath, isServiceDate, buildMonth, tally, pickFor, GROUP, tokenId, tokenValid, ytId, SHIRT_SIZES } from './_lib/store.js';
+import { load, read, write, readFolder, updateJson, route, answersPath, pinPath, offPath, onPath, isServiceDate, buildMonth, tally, pickFor, GROUP, tokenId, tokenValid, ytId, SHIRT_SIZES, hashPin, weakPassword, PASSWORD_RULE, makeToken } from './_lib/store.js';
 
 const sha = (s) => createHash('sha256').update(String(s)).digest();
 const allowed = (code) => !!process.env.LEADER_CODE && timingSafeEqual(sha(code), sha(process.env.LEADER_CODE));
@@ -20,12 +20,14 @@ export default route(async (req, res, body) => {
   }
   if (!level) {
     await new Promise((r) => setTimeout(r, 500));
-    return res.status(401).json({ error: 'That leader code is not right.' });
+    return res.status(401).json({ error: req.headers['x-leader-code'] ? 'That leader code is not right.' : 'This account doesn’t have dashboard access. Ask an admin to set your access on People & numbers.' });
   }
   if (level !== 'admin' && !['load', 'setAttendance'].includes(body.action)) {
     return res.status(403).json({ error: 'Only an admin can make changes.' });
   }
   const { action, month, date, role, personId, live } = body;
+  // Extra fields some actions add to the response.
+  const extra = {};
   const mo = months[month];
 
   if (action === 'setSlot') {
@@ -76,6 +78,31 @@ export default route(async (req, res, body) => {
       }
     });
     Object.assign(months, await read('months.json'));
+  } else if (action === 'setupAdmin') {
+    // Turns the shared leader code into a personal admin login: pick yourself (or add your name), choose a username and password.
+    if (!allowed(req.headers['x-leader-code'])) return res.status(403).json({ error: 'Sign in with the leader code to set up an admin login.' });
+    const username = String(body.username || '').trim().toLowerCase();
+    const password = String(body.password || '');
+    if (!/^(?=.*[a-z])[a-z0-9._-]{3,20}$/.test(username)) return res.status(400).json({ error: 'Use 3 to 20 letters or numbers for the username, with at least one letter.' });
+    if (weakPassword(password) || /^\d+$/.test(password)) return res.status(400).json({ error: 'Admins need a password of at least 8 characters with a letter and a number.' });
+    let person = people.find((p) => p.id === body.personId);
+    if (!person) {
+      const name = String(body.name || '').trim().slice(0, 60);
+      if (!name) return res.status(400).json({ error: 'Pick your name, or type it if you’re not on the list.' });
+      if (people.some((p) => p.name.toLowerCase() === name.toLowerCase())) return res.status(409).json({ error: 'That name is already on the list. Pick it instead.' });
+      let number;
+      do number = String(randomInt(100000, 1000000)); while (people.some((p) => p.number === number));
+      person = { id: 'p' + (Math.max(...people.map((p) => Number(p.id.slice(1)))) + 1), name, number, roles: {} };
+      people.push(person);
+    }
+    if (people.some((p) => p.id !== person.id && p.username === username)) return res.status(409).json({ error: 'That username is taken. Try another.' });
+    person.access = 'admin';
+    person.username = username;
+    await write('people.json', people);
+    const salt = randomBytes(16).toString('hex');
+    await write(pinPath(person.id), { salt, hash: hashPin(password, salt), fails: 0, lockUntil: 0 });
+    extra.adminToken = makeToken(person.id, salt);
+    extra.adminUsername = username;
   } else if (action === 'addPerson') {
     const name = String(body.name || '').trim().slice(0, 60);
     const roles = {};
@@ -196,5 +223,5 @@ export default route(async (req, res, body) => {
     kids: (kidsSchedule?.services || []).map((s) => ({ date: s.date, title: s.title || '', slots: s.slots.map((x) => ({ label: x.label, personId: x.personId })) })),
     band: (bandSets?.items || []).map((s) => ({ date: s.date, title: s.title || '', players: s.players, songs: s.songs.length })),
   };
-  res.json({ level, busy, ministries, kidsRole: people.find((p) => p.id === tokenId(req.headers['x-member-token']))?.kids?.role || null, people: shown, months, answers, off, on, pinSet, attendance: attendance || {}, swaps: swaps?.items || [], guides: guides || {}, shirtsOff: !!settings?.shirtsOff, shirts: level === 'admin' ? shirts || {} : {} });
+  res.json({ ...extra, level, busy, ministries, kidsRole: people.find((p) => p.id === tokenId(req.headers['x-member-token']))?.kids?.role || null, people: shown, months, answers, off, on, pinSet, attendance: attendance || {}, swaps: swaps?.items || [], guides: guides || {}, shirtsOff: !!settings?.shirtsOff, shirts: level === 'admin' ? shirts || {} : {} });
 });

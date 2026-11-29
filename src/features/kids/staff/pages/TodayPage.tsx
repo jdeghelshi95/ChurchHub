@@ -8,6 +8,7 @@ import { KidBadges } from '../../shared/FamilyForms';
 import { timeOf } from '../../types';
 import { useKids } from '../KidsContext';
 import { PickupPanel } from '../components/PickupPanel';
+import { CareControls } from '../../shared/CareControls';
 
 /** Who is in each room right now, and pickup: only release a child when the parent's code matches. */
 export function TodayPage() {
@@ -39,6 +40,7 @@ export function TodayPage() {
                   {e.info && <KidBadges kid={e.info} full />}
                   {e.info?.notes && <p className="text-sm">Note: {e.info.notes}</p>}
                   {e.info?.pickup && <p className="text-xs text-gray-500">May also pick up: {e.info.pickup}</p>}
+                  <CareControls kidId={e.kidId} care={e.care} diapers={!!e.info?.diapers && e.info.diapers !== 'no'} after={() => act({ action: 'sload' })} />
                   <div className="flex flex-wrap gap-2">
                     <Button size="sm" onClick={() => act({ action: 'remind', fid: e.fid }, 'Reminder sent to the parent’s page.')}>Remind parent</Button>
                     <Button size="sm" onClick={() => go(`/kids/messages/${e.fid}`)}>Message parent</Button>

@@ -65,6 +65,11 @@ export function ParentPage() {
 
   return (
     <div className="mx-auto grid max-w-2xl gap-5 px-4 pt-4 pb-16">
+      {here.filter((e) => e.care?.notified).map((e) => (
+        <div key={e.kidId} role="alert" className="sticky top-2 z-20 rounded-2xl bg-rose-500 px-4 py-3 text-sm font-semibold text-white shadow-lg">
+          Please come to {rooms.find((r) => r.id === e.roomId)?.name || 'the classroom'}: {e.name.split(' ')[0]} {e.care!.kind === 'diaper' ? 'needs a diaper change' : `needs you${e.care!.note ? ` (${e.care!.note})` : ''}`}.
+        </div>
+      ))}
       {reminder && here.length > 0 && (
         <div role="alert" className="sticky top-2 z-20 rounded-2xl bg-amber-400 px-4 py-3 text-sm font-semibold text-amber-950 shadow-lg">
           Service has ended. Please come pick up {here.map((e) => e.name).join(' and ')}.

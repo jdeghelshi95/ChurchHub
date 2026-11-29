@@ -2,29 +2,66 @@ import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { Button } from '@/components/ui/Button';
 import { ErrorText, Field, Input } from '@/components/ui/Field';
+import { Segmented } from '@/components/ui/Segmented';
+import { useMember } from '@/features/member/MemberContext';
+import { memberApi } from '@/features/member/memberApi';
+import { useLeader } from '@/features/leader/LeaderContext';
 import { AuthLayout } from './AuthLayout';
 
-/** Sign-in with the shared leader code. */
-export function LeaderSignIn({ message, onSubmit }: { message: string; onSubmit: (code: string) => Promise<void> }) {
-  const [code, setCode] = useState('');
+/**
+ * Dashboard sign-in. Admins and supervisors use their own username and password; the shared leader
+ * code is still there as a second tab, for setting up the first admin login.
+ */
+export function LeaderSignIn() {
+  const { message, signIn, openWithAccount } = useLeader();
+  const { signedIn } = useMember();
+  const [mode, setMode] = useState<'account' | 'code'>('account');
+  const [f, setF] = useState({ username: '', password: '', code: '' });
+  const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
-    await onSubmit(code);
-    setBusy(false);
+    setError('');
+    try {
+      if (mode === 'code') {
+        await signIn(f.code);
+      } else {
+        const name = f.username.trim();
+        const r = await memberApi.start(name);
+        if (!r.hasPin) throw new Error('You haven’t created a password yet. On the main sign-in page, enter your username or member number, leave the password blank, and create one.');
+        const me = await memberApi.signIn(name, f.password);
+        signedIn(me);
+        await openWithAccount(me.token);
+      }
+    } catch (er) {
+      setError((er as Error).message);
+    } finally {
+      setBusy(false);
+    }
   };
+
   return (
     <AuthLayout
       title="Leader sign-in"
-      subtitle="Enter the shared leader code. Admins with their own account can sign in with their username and password on the main page instead."
+      subtitle="The team dashboard for admins and supervisors."
       footer={<Link to="/" className="text-sm font-medium text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200">Back to volunteer sign-in</Link>}
     >
-      <form className="grid gap-5" onSubmit={submit}>
-        <Field label="Leader code" htmlFor="code">
-          <Input id="code" type="password" autoComplete="off" required autoFocus value={code} onChange={(e) => setCode(e.target.value)} />
-        </Field>
-        <ErrorText>{message}</ErrorText>
+      <Segmented className="mb-5" label="Sign in with" value={mode} onChange={(m) => { setMode(m); setError(''); }}
+        options={[{ value: 'account', label: 'Username' }, { value: 'code', label: 'Leader code' }]} />
+      <form className="grid gap-4" onSubmit={submit}>
+        {mode === 'account' ? (
+          <>
+            <Field label="Username" htmlFor="lu"><Input id="lu" autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={20} required autoFocus value={f.username} onChange={(e) => setF({ ...f, username: e.target.value })} /></Field>
+            <Field label="Password" htmlFor="lp"><Input id="lp" type="password" autoComplete="current-password" maxLength={64} required value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /></Field>
+          </>
+        ) : (
+          <Field label="Leader code" htmlFor="code" hint="The shared code. After you sign in, you’ll be asked to set up your own admin username and password.">
+            <Input id="code" type="password" autoComplete="off" required autoFocus value={f.code} onChange={(e) => setF({ ...f, code: e.target.value })} />
+          </Field>
+        )}
+        <ErrorText>{error || message}</ErrorText>
         <Button variant="primary" type="submit" disabled={busy}>Sign in</Button>
       </form>
     </AuthLayout>

@@ -13,9 +13,15 @@ export type Room = { id: string; name: string; min: number; max: number; cap?: n
 export type Entry = {
   fid: string; kidId: string; name: string; roomId: string; code: string; inAt: string; by: string;
   outAt?: string; outBy?: string; printedAt?: string;
+  /** Set when a teacher asks for the parent, like a diaper change. */
+  care?: Care;
   /** For staff: the child's details, age and parent. */
   info?: (Kid & { age: number; parent: string; phone: string; pickup: string }) | null;
 };
+/** A request for a child's parent: a diaper change, or anything else with a note. notified is when the parent was told. */
+export type Care = { kind: 'diaper' | 'parent'; note: string; at: string; by: string; notified?: string; notifiedBy?: string };
+export const careLabel = (c: Care) => (c.kind === 'diaper' ? 'Needs a diaper change' : `Needs parent${c.note ? `: ${c.note}` : ''}`);
+
 export type Message = { from: 'parent' | 'staff'; name: string; text: string; at: string };
 export type LabelDesign = { header: string; footer: string; age: boolean; room: boolean; allergy: boolean; medical: boolean; parent: boolean; date: boolean; big: boolean };
 export type StaffRole = 'lead' | 'teacher' | 'assistant' | 'checkin';
@@ -66,10 +72,19 @@ export type StaffData = {
 export type LiveData = {
   date: string;
   updated: string;
-  totals: { here: number; in: number; out: number; families: number; waiting: number };
-  rooms: { id: string; name: string; min: number; max: number; cap: number; here: number; allergies: number; medical: number; diapers: number; teachers: string[] }[];
+  /** Whether this viewer may open a room to see each child. */
+  details: boolean;
+  totals: { here: number; in: number; out: number; families: number; waiting: number; care: number };
+  rooms: { id: string; name: string; min: number; max: number; cap: number; here: number; allergies: number; medical: number; diapers: number; dietary: number; care: number; teachers: string[] }[];
   recent: { name: string; roomId: string; at: string; by: string; out: boolean }[];
   arrivals: [string, number][];
+};
+
+/** One room on the live board, opened: each child and what teachers need to know. */
+export type RoomDetail = {
+  room: Room;
+  updated: string;
+  kids: { kidId: string; name: string; age: number | null; inAt: string; code: string; allergies: string; medical: string; food: string; bottle: string; diapers: Diapers; notes: string; parent: string; phone: string; pickup: string; care: Care | null }[];
 };
 
 /** What the self check-in kiosk sees after a phone number lookup. */

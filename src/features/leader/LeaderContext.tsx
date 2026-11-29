@@ -20,6 +20,10 @@ type LeaderState = {
   /** Same as act, but without redrawing until the last of several quick saves finishes (used by the Roles grid). */
   actQuiet: (body: { action: string } & Record<string, unknown>) => Promise<void>;
   signIn: (code: string) => Promise<void>;
+  /** Opens the dashboard with a personal account's sign-in instead of the shared code. */
+  openWithAccount: (token: string) => Promise<void>;
+  /** Turns the shared leader code into a personal admin login and returns its sign-in. */
+  setupAdmin: (fields: Record<string, string>) => Promise<{ token: string; username: string } | null>;
   signOut: () => void;
   needsSignIn: boolean;
   message: string;
@@ -92,6 +96,32 @@ export function LeaderProvider({ children }: { children: ReactNode }) {
     }
   }, [headers, receive]);
 
+  const openWithAccount = useCallback(async (token: string) => {
+    leaderCode.clear();
+    setCode(null);
+    try {
+      receive(await post<LeaderData>('/api/leader', { action: 'load' }, { 'x-member-token': token }));
+      setMessage('');
+    } catch (e) {
+      setData(null);
+      setMessage((e as Error).message);
+    }
+  }, [receive]);
+
+  const setupAdmin = useCallback(async (fields: Record<string, string>) => {
+    try {
+      const d = await post<LeaderData>('/api/leader', { action: 'setupAdmin', ...fields }, headers());
+      if (!d.adminToken) return null;
+      leaderCode.clear();
+      setCode(null);
+      receive(d);
+      return { token: d.adminToken, username: d.adminUsername || '' };
+    } catch (e) {
+      toast((e as Error).message);
+      return null;
+    }
+  }, [headers, receive, toast]);
+
   const signOut = useCallback(() => {
     leaderCode.clear();
     memberToken.clear();
@@ -108,7 +138,7 @@ export function LeaderProvider({ children }: { children: ReactNode }) {
 
   const sel = useMemo(() => (data ? createSelectors(data) : null), [data]);
   const value: LeaderState = {
-    data, sel, isAdmin: data?.level === 'admin', month, setMonth, act, actQuiet, signIn, signOut,
+    data, sel, isAdmin: data?.level === 'admin', month, setMonth, act, actQuiet, signIn, openWithAccount, setupAdmin, signOut,
     needsSignIn: !hasAuth, message,
   };
   return <LeaderContext.Provider value={value}>{children}</LeaderContext.Provider>;

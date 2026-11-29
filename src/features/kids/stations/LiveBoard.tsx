@@ -5,6 +5,7 @@ import { useCountUp } from '@/hooks/useCountUp';
 import { cn } from '@/lib/cn';
 import { liveApi } from '../kidsApi';
 import { timeOf, type LiveData } from '../types';
+import { RoomDetail } from './RoomDetail';
 
 /** Keeps the live counts fresh: every 5 seconds while the page is in view. */
 export function useLive(ms = 5000) {
@@ -31,6 +32,7 @@ const BAR: Record<Tone, string> = { g: 'bg-emerald-500', y: 'bg-amber-400', r: '
  */
 export function LiveBoard({ data, compact, big }: { data: LiveData; compact?: boolean; big?: boolean }) {
   const { totals, rooms, recent } = data;
+  const [open, setOpen] = useState<string | null>(null);
   if (compact) {
     return (
       <div className="grid gap-2">
@@ -55,7 +57,7 @@ export function LiveBoard({ data, compact, big }: { data: LiveData; compact?: bo
         <Big label="Checked in today" value={totals.in} big={big} />
         <Big label="Picked up" value={totals.out} big={big} />
         <Big label="Families here" value={totals.families} big={big} />
-        <Big label="Labels to print" value={totals.waiting} big={big} />
+        <Big label={totals.care ? 'Need a parent' : 'Labels to print'} value={totals.care || totals.waiting} big={big} warn={totals.care > 0} />
       </div>
       <div className={cn('grid gap-4', big ? 'grid-cols-2 xl:grid-cols-4' : 'sm:grid-cols-2 lg:grid-cols-3')}>
         {rooms.map((r) => {
@@ -63,7 +65,8 @@ export function LiveBoard({ data, compact, big }: { data: LiveData; compact?: bo
           // Children per scheduled adult, rounded up, shown as 1 adult : N kids.
           const ratio = r.teachers.length && r.here ? Math.ceil(r.here / r.teachers.length) : null;
           return (
-            <div key={r.id} className={cn(cardClass, 'grid gap-3 p-4', big && 'p-6')}>
+            <button key={r.id} type="button" disabled={!data.details} onClick={() => setOpen(r.id)} aria-label={`${r.name}: ${r.here} here. Open to see each child.`}
+              className={cn(cardClass, 'grid gap-3 p-4 text-left transition enabled:hover:-translate-y-0.5 enabled:hover:shadow-lg disabled:cursor-default', big && 'p-6', r.care > 0 && 'ring-2 ring-amber-400')}>
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <h3 className={cn('truncate font-semibold', big ? 'text-2xl' : 'text-base')}>{r.name}</h3>
@@ -76,12 +79,15 @@ export function LiveBoard({ data, compact, big }: { data: LiveData; compact?: bo
               <div className="flex flex-wrap gap-1.5">
                 {r.allergies > 0 && <Badge tone="r">{r.allergies} allerg{r.allergies === 1 ? 'y' : 'ies'}</Badge>}
                 {r.medical > 0 && <Badge tone="r">{r.medical} medical</Badge>}
+                {r.dietary > 0 && <Badge tone="o">{r.dietary} dietary</Badge>}
                 {r.diapers > 0 && <Badge tone="y">{r.diapers} in diapers</Badge>}
+                {r.care > 0 && <Badge tone="y" dot>{r.care} need{r.care === 1 ? 's' : ''} a parent</Badge>}
               </div>
               <p className="text-xs text-gray-500">
                 {r.teachers.length ? <>{r.teachers.length} on the schedule{ratio ? ` · 1 adult : ${ratio} kid${ratio === 1 ? '' : 's'}` : ''}<br />{r.teachers.join(', ')}</> : 'Nobody on the schedule for today'}
               </p>
-            </div>
+              {data.details && <span className="text-xs font-semibold text-accent-600 dark:text-accent-400">Tap to see each child →</span>}
+            </button>
           );
         })}
       </div>
@@ -113,16 +119,17 @@ export function LiveBoard({ data, compact, big }: { data: LiveData; compact?: bo
         </div>
       </div>
       <p className="text-right text-xs text-gray-400">Updated {timeOf(data.updated)} · refreshes every few seconds</p>
+      {open && <RoomDetail roomId={open} onClose={() => setOpen(null)} />}
     </div>
   );
 }
 
-function Big({ label, value, big, accent }: { label: string; value: number; big?: boolean; accent?: boolean }) {
+function Big({ label, value, big, accent, warn }: { label: string; value: number; big?: boolean; accent?: boolean; warn?: boolean }) {
   const shown = useCountUp(value, 500);
   return (
     <div className="px-4 py-4 sm:px-5">
       <dt className="text-xs font-medium text-gray-500">{label}</dt>
-      <dd className={cn('mt-1 font-semibold tracking-tight tabular-nums', big ? 'text-5xl' : 'text-3xl', accent && 'text-accent-600 dark:text-accent-400')}>{shown}</dd>
+      <dd className={cn('mt-1 font-semibold tracking-tight tabular-nums', big ? 'text-5xl' : 'text-3xl', accent && 'text-accent-600 dark:text-accent-400', warn && 'text-amber-500')}>{shown}</dd>
     </div>
   );
 }

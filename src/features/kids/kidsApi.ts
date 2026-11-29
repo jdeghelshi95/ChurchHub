@@ -1,6 +1,6 @@
 import { post } from '@/lib/api';
 import { parentToken, staffHeaders } from '@/lib/session';
-import type { KioskFamily, KioskResult, LiveData, ParentData, StaffData } from './types';
+import type { KioskFamily, KioskResult, LiveData, ParentData, RoomDetail, StaffData } from './types';
 
 /** Parent requests: sign-in and registration need no token; everything else sends the family's token. */
 export const parentApi = {
@@ -11,6 +11,8 @@ export const parentApi = {
 
 /** The live board's counts. Supervisors can read these too. */
 export const liveApi = () => post<LiveData>('/api/kids', { action: 'live' }, staffHeaders());
+/** One room's children and their needs. Kids Team and admins only. */
+export const liveRoomApi = (roomId: string) => post<RoomDetail>('/api/kids', { action: 'liveRoom', roomId }, staffHeaders());
 
 /** The self check-in kiosk: look a family up by phone, then check the chosen children in. */
 export const kioskApi = {
