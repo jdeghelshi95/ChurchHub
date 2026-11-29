@@ -6,13 +6,14 @@ import { CheckIcon, PrinterIcon } from '@/components/ui/icons';
 import { cn } from '@/lib/cn';
 import { useKids } from '../KidsContext';
 import { PrinterHelp } from '../../shared/PrinterHelp';
+import { PrinterCard } from '../../printer/PrinterCard';
 
 /**
  * Leave this page open on the computer connected to the label printer. When a family checks in,
  * on their phone or at the desk, their labels and pickup pass print here on their own.
  */
 export function StationPage() {
-  const { data, station, setStation, queue, printWaiting, reprint, setFast } = useKids();
+  const { data, act, station, setStation, queue, printWaiting, reprint, setFast } = useKids();
   const q = queue();
   const waiting = q.filter((x) => x.waiting.length), done = q.filter((x) => x.printed.length);
   const names = (list: typeof q[number]['waiting']) => list.map((e) => e.name).join(', ');
@@ -24,6 +25,7 @@ export function StationPage() {
   return (
     <>
       <PageHeader title="Print station" description="Keep this tab in front; it pauses while the page is hidden." />
+      <PrinterCard design={data.label} onUseRoll={(size) => act({ action: 'setLabel', label: { ...data.label, size } }, 'Label design now matches the roll in the printer.')} />
       <Card className={cn(station && 'ring-2 ring-emerald-500')} title="Automatic printing" aside={station ? <Badge tone="g" icon={<CheckIcon className="size-3" />}>On</Badge> : <Badge tone="y" dot>Off</Badge>}>
         <p className="text-sm text-gray-600 dark:text-gray-300">When a family checks in, their labels and pickup pass print here by themselves.</p>
         <Button variant={station ? 'secondary' : 'primary'} className="mt-4" onClick={() => setStation(!station)}><PrinterIcon className="size-4.5" />{station ? 'Stop the print station' : 'Start the print station'}</Button>

@@ -6,7 +6,9 @@ import { CheckIcon } from '@/components/ui/icons';
 import { cn } from '@/lib/cn';
 import { hasStaffAuth } from '@/lib/session';
 import { kioskApi } from '../kidsApi';
-import { LabelSheet, printNode } from '../shared/print';
+import { printLabels } from '../shared/print';
+import { sheetItems } from '../shared/labelItems';
+import { reconnectPrinter } from '../printer/usbPrinter';
 import { Qr } from '../shared/qr';
 import type { KioskFamily, KioskResult } from '../types';
 import { Keypad } from './Keypad';
@@ -31,6 +33,7 @@ export function KioskStation() {
   const idle = useRef<ReturnType<typeof setTimeout>>(undefined);
   const printsHere = stationSettings.kioskPrintsHere();
 
+  useEffect(() => { if (printsHere) reconnectPrinter(); }, [printsHere]);
   const reset = useCallback(() => { setPhone(''); setFamily(null); setPicked([]); setDone(null); setError(''); }, []);
 
   // Go back to the start when nobody touches the screen for a while.
@@ -81,7 +84,7 @@ export function KioskStation() {
       if (printsHere) {
         // The pickup pass prints with the family's first labels of the day.
         const firstTime = r.entries.every((e) => r.checkedIn.includes(e.kidId));
-        printNode(<LabelSheet family={r.family} entries={r.entries} rooms={r.rooms} label={r.label} date={r.date} only={r.checkedIn} withPass={firstTime} />, r.label.size);
+        printLabels(sheetItems(r.family, r.entries, r.rooms, r.date, r.checkedIn, firstTime), r.label).catch(() => {});
       }
     } catch (e) {
       setError((e as Error).message);

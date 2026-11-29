@@ -5,7 +5,9 @@ import { ConfirmButton } from '@/components/ui/ConfirmButton';
 import { Checkbox, Field, Input, Select } from '@/components/ui/Field';
 import { PrinterIcon } from '@/components/ui/icons';
 import { dayName } from '@/lib/dates';
-import { ChildLabel, LabelPages, printNode } from '../../shared/print';
+import { ChildLabel, LabelPages, printLabels, printNode } from '../../shared/print';
+import { PrinterCard } from '../../printer/PrinterCard';
+import { useToast } from '@/components/ui/Toast';
 import { PrinterHelp } from '../../shared/PrinterHelp';
 import { LABEL_SIZES, DEFAULT_LABEL_SIZE } from '../../../../../shared/labels.js';
 import { Qr, passText } from '../../shared/qr';
@@ -16,6 +18,7 @@ const FLAGS: [keyof LabelDesign, string][] = [['age', 'Age'], ['room', 'Room'], 
 
 /** Rooms and the ages they take, what prints on each label, and the door poster parents scan. */
 export function SetupPage() {
+  const toast = useToast();
   const { data, act } = useKids();
   const [rooms, setRooms] = useState<Room[]>(data.rooms);
   const [nr, setNr] = useState({ name: '', min: '', max: '', cap: '' });
@@ -75,11 +78,12 @@ export function SetupPage() {
           </div>
           <div className="flex flex-wrap gap-2">
             <Button variant="primary" type="submit">Save label design</Button>
-            <Button onClick={() => printNode(<ChildLabel o={label} d={sample} />, label.size)}><PrinterIcon className="size-4.5" />Print a test label</Button>
+            <Button onClick={() => printLabels([{ kind: 'child', code: sample.code, qr: sample.qr, d: sample }], label).catch((e) => toast(`The test label didn’t print: ${e.message}`))}><PrinterIcon className="size-4.5" />Print a test label</Button>
           </div>
         </form>
       </Card>
 
+      <PrinterCard design={label} onUseRoll={(size) => { const next = { ...label, size }; setLabel(next); act({ action: 'setLabel', label: next }, 'Label design now matches the roll in the printer.'); }} />
       <PrinterHelp />
 
       <Card title="Door poster" description="Print this for the door. Parents scan it with their phone camera to register and check in their kids.">

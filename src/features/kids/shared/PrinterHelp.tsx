@@ -5,6 +5,7 @@ import { cn } from '@/lib/cn';
 /** Setup steps for a Brother QL label printer (QL-600 and similar), where most printing problems start. */
 export function PrinterHelp({ open }: { open?: boolean }) {
   const steps: [string, React.ReactNode][] = [
+    ['On a Mac that can’t find the printer', <>Skip the driver. In Chrome or Edge, open <b>Kids › Check-in › Print station</b> and tap <b>Connect the label printer</b>. Church Hub then talks to the QL-600 over USB itself, reads which roll is loaded, and prints labels with no print window.</>],
     ['Turn off Editor Lite', <>If the green <b>Editor Lite</b> light on the printer is on, press and hold the Editor Lite button until the light goes off. While it’s on, the computer sees the printer as a USB drive, not a printer, and nothing prints.</>],
     ['Use a computer, plugged in by USB', <>The QL-600 connects by USB only. Run the print station on a Windows or Mac computer plugged into it. Phones and iPads can’t print to it, so leave the kiosk set to send labels to the print station.</>],
     ['Install Brother’s driver', <>Download the <b>QL-600 printer driver</b> from Brother’s support site for your computer, and install it. Don’t use a generic or AirPrint driver.</>],
@@ -18,7 +19,7 @@ export function PrinterHelp({ open }: { open?: boolean }) {
         <span className="grid size-10 place-items-center rounded-xl bg-amber-100 text-amber-700 dark:bg-amber-400/15 dark:text-amber-300"><PrinterIcon className="size-5" /></span>
         <span className="min-w-0 flex-1">
           <span className="block font-semibold">Brother QL-600 not printing?</span>
-          <span className="text-sm text-gray-500">Six checks that fix almost every label printer problem.</span>
+          <span className="text-sm text-gray-500">Checks that fix almost every label printer problem.</span>
         </span>
         <ChevronDownIcon className="size-5 text-gray-400 transition group-open:rotate-180" />
       </summary>

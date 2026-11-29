@@ -1,10 +1,13 @@
 import type { ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
-import { dayName } from '@/lib/dates';
-import { labelSize as findSize } from '../../../../shared/labels.js';
-import { roomName, type Entry, type LabelDesign, type Room } from '../types';
-import { Qr, passText } from './qr';
+import { DEFAULT_LABEL_SIZE, labelSize as findSize } from '../../../../shared/labels.js';
+import type { LabelDesign } from '../types';
+import { drawLabel } from '../printer/labelCanvas';
+import { MEDIA } from '../printer/qlRaster';
+import { printDirect, printerState } from '../printer/usbPrinter';
+import type { LabelItem } from './labelItems';
+import { Qr } from './qr';
 
 const labelSize = (id?: string | null) => findSize(id) as { id: string; roll: string; name: string; w: number; h: number };
 
@@ -58,34 +61,40 @@ export function ChildLabel({ o, d }: { o: LabelDesign; d: LabelData }) {
   );
 }
 
-/**
- * Labels for one family: one per child (or only the ones listed), plus the pickup pass
- * that lists every child the family has checked in today.
- */
-export function LabelSheet({ family, entries, rooms, label, date, only, withPass = true }: {
-  family: { id: string; parent: string; code: string }; entries: Entry[]; rooms: Room[]; label: LabelDesign; date: string; only?: string[]; withPass?: boolean;
-}) {
-  const all = entries.filter((e) => e.fid === family.id && !e.outAt);
-  const mine = only ? all.filter((e) => only.includes(e.kidId)) : all;
-  const day = dayName(date);
-  const qr = passText(date, family.code);
+/** Labels drawn as a printable page, for the print window. */
+export function LabelItems({ items, design }: { items: LabelItem[]; design: LabelDesign }) {
   return (
     <>
-      {mine.map((e) => (
-        <ChildLabel key={e.kidId} o={label} d={{ name: e.name, age: e.info?.age, room: roomName(rooms, e.roomId), allergies: e.info?.allergies, medical: e.info?.medical, parent: family.parent, day, code: family.code, qr }} />
-      ))}
-      {withPass && (
-        <div className={`label${label.big ? ' big' : ''}`}>
-          {label.header && <div className="lhead">{label.header}</div>}
+      {items.map((it, i) => it.kind === 'child' ? (
+        <ChildLabel key={i} o={design} d={{ ...it.d, age: it.d.age ?? undefined, code: it.code, qr: it.qr }} />
+      ) : (
+        <div key={i} className={`label${design.big ? ' big' : ''}`}>
+          {design.header && <div className="lhead">{design.header}</div>}
           <div>
             <div className="lname" style={{ fontSize: '16pt' }}>PICKUP PASS</div>
-            <div><b>{family.parent}</b></div>
-            {all.map((e) => <div key={e.kidId}>{e.name} · {roomName(rooms, e.roomId)}</div>)}
-            <div className="lsmall">{day} · Show this to pick up</div>
+            <div><b>{it.parent}</b></div>
+            {it.kids.map((k, j) => <div key={j}>{k.name} · {k.room}</div>)}
+            <div className="lsmall">{it.day} · Show this to pick up</div>
           </div>
-          <div className="lcode"><Qr text={qr} /><b>{family.code}</b></div>
+          <div className="lcode"><Qr text={it.qr} /><b>{it.code}</b></div>
         </div>
-      )}
+      ))}
     </>
   );
+}
+
+/**
+ * Prints labels. With a Brother printer connected over USB and direct printing on, they go straight to it
+ * on the roll it reports (no print window); otherwise they open in the browser's print window at the
+ * label size chosen on Rooms and labels. Throws if the printer reports a problem.
+ */
+export async function printLabels(items: LabelItem[], design: LabelDesign) {
+  if (!items.length) return;
+  const p = printerState();
+  if (p.direct && p.device) {
+    const media = MEDIA[p.status?.mediaId || design.size || DEFAULT_LABEL_SIZE] || MEDIA[DEFAULT_LABEL_SIZE];
+    await printDirect(items.map((it) => drawLabel(it, design, media).bitmap), media);
+    return;
+  }
+  await printNode(<LabelItems items={items} design={design} />, design.size);
 }

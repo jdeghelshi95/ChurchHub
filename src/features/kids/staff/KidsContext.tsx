@@ -3,7 +3,9 @@ import { useToast } from '@/components/ui/Toast';
 import { hasStaffAuth } from '@/lib/session';
 import { storage } from '@/lib/storage';
 import { staffApi } from '../kidsApi';
-import { LabelSheet, printNode } from '../shared/print';
+import { printLabels } from '../shared/print';
+import { sheetItems } from '../shared/labelItems';
+import { reconnectPrinter } from '../printer/usbPrinter';
 import type { StaffData, StaffFamily } from '../types';
 
 type Body = { action: string } & Record<string, unknown>;
@@ -64,6 +66,8 @@ export function KidsProvider({ children }: { children: ReactNode }) {
   }, [toast]);
 
   useEffect(() => { if (hasStaffAuth()) act({ action: 'sload' }).then((ok) => ok && setError('')); }, [act]);
+  // A label printer this computer used before reconnects by itself, so a reloaded print station keeps printing.
+  useEffect(() => { reconnectPrinter(); }, []);
 
   // New check-ins, reminders and messages arrive on their own: every 12 seconds, or every 4 at the print station.
   useEffect(() => {
@@ -105,9 +109,15 @@ export function KidsProvider({ children }: { children: ReactNode }) {
     const jobs = queue().filter((x) => x.waiting.length && (!fid || x.f.id === fid));
     if (!jobs.length) return;
     printing.current = true;
-    await printNode(jobs.map((x) => (
-      <LabelSheet key={x.f.id} family={x.f} entries={data.entries} rooms={data.rooms} label={data.label} date={data.date} only={x.waiting.map((e) => e.kidId)} withPass={x.withPass} />
-    )), data.label.size);
+    try {
+      await printLabels(jobs.flatMap((x) => sheetItems(x.f, data.entries, data.rooms, data.date, x.waiting.map((e) => e.kidId), x.withPass)), data.label);
+    } catch (e) {
+      // Not marked printed, so nothing is lost; the labels stay in the waiting list.
+      printing.current = false;
+      setStation(false);
+      toast(`Labels didn’t print: ${(e as Error).message}`);
+      return;
+    }
     const ok = await act({ action: 'markPrinted', kidIds: jobs.flatMap((x) => x.waiting.map((e) => e.kidId)) });
     if (!ok) { setStation(false); toast('The print station stopped. Check the connection and start it again.'); }
     printing.current = false;
@@ -116,8 +126,8 @@ export function KidsProvider({ children }: { children: ReactNode }) {
   const reprint = useCallback((fid: string) => {
     if (!data) return;
     const f = data.families.find((x) => x.id === fid);
-    if (f) printNode(<LabelSheet family={f} entries={data.entries} rooms={data.rooms} label={data.label} date={data.date} />, data.label.size);
-  }, [data]);
+    if (f) printLabels(sheetItems(f, data.entries, data.rooms, data.date), data.label).catch((e) => toast(`Labels didn’t print: ${e.message}`));
+  }, [data, toast]);
 
   const lead = !!data && (data.me.level === 'admin' || data.me.level === 'lead');
   return (
