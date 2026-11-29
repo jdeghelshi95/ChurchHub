@@ -57,6 +57,32 @@ function SmsTerms() {
   );
 }
 
+/** The exact texts people receive, so they know what to expect before they agree. The code shown is an example. */
+const SAMPLES: [string, string, string?][] = [
+  ['Sign-in code', 'Church Hub: 482193 is your sign-in code. It expires in 10 minutes. Don’t share it with anyone.'],
+  ['When you reply HELP', 'Church Hub: Texts are one-time sign-in codes, sent only when you sign in. For help, ask a ministry leader at your church. Msg & data rates may apply. Reply STOP to opt out.', 'HELP'],
+  ['When you reply STOP', 'Church Hub: You won’t receive any more texts from us. To sign in, ask a ministry leader for a one-time code. Reply START to resubscribe.', 'STOP'],
+  ['When you reply START', 'Church Hub: You’ll now receive sign-in codes by text. Msg & data rates may apply. Reply HELP for help, STOP to opt out.', 'START'],
+];
+
+function SampleMessages() {
+  return (
+    <div className="grid gap-3">
+      <p><b>Example messages.</b> These are the only texts Church Hub sends. The code changes each time.</p>
+      <dl className="grid gap-3">
+        {SAMPLES.map(([label, text, reply]) => (
+          <div key={label} className="rounded-xl bg-gray-100 p-4 dark:bg-white/5">
+            <dt className="text-xs font-semibold tracking-wide text-gray-500 uppercase">{label}</dt>
+            {reply && <dd className="mt-1.5 text-sm text-gray-500">You send: <b className="text-gray-800 dark:text-gray-200">{reply}</b></dd>}
+            <dd className="mt-1.5 text-gray-900 dark:text-gray-100">{reply ? 'We reply: ' : ''}“{text}”</dd>
+          </div>
+        ))}
+      </dl>
+      <p>See them as they appear on a phone on the <Link to="/sms" className="font-medium text-accent-600 hover:underline">Text messages</Link> page.</p>
+    </div>
+  );
+}
+
 export function TermsPage() {
   return (
     <LegalLayout title="Terms and Conditions">
@@ -81,6 +107,7 @@ export function TermsPage() {
 
       <Section title="3. Text-message sign-in codes">
         <SmsTerms />
+        <SampleMessages />
       </Section>
 
       <Section title="4. Kids Ministry check-in">
