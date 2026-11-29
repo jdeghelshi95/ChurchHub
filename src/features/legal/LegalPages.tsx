@@ -7,7 +7,7 @@ import { site } from '@/lib/site';
 const contactLine = () => (site.contact ? <>by contacting Church Hub at <b>{site.contact}</b>, or a ministry leader at your church</> : <>by speaking with a ministry leader at your church, who can pass your question to Church Hub</>);
 
 /** A readable page for the Terms and the Privacy Policy. */
-function LegalLayout({ title, children }: { title: string; children: ReactNode }) {
+export function LegalLayout({ title, children }: { title: string; children: ReactNode }) {
   // Opened from a footer link, start at the top rather than where the last page was scrolled.
   useEffect(() => { window.scrollTo(0, 0); }, [title]);
   return (
@@ -23,12 +23,14 @@ function LegalLayout({ title, children }: { title: string; children: ReactNode }
         <Link to="/terms" className="font-medium text-accent-600 hover:underline">Terms and Conditions</Link>
         {' · '}
         <Link to="/privacy" className="font-medium text-accent-600 hover:underline">Privacy Policy</Link>
+        {' · '}
+        <Link to="/sms" className="font-medium text-accent-600 hover:underline">Text messages</Link>
       </p>
     </div>
   );
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+export function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="grid gap-3">
       <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{title}</h2>
@@ -43,7 +45,7 @@ const List = ({ items }: { items: ReactNode[] }) => <ul className="grid list-dis
 function SmsTerms() {
   return (
     <>
-      <p><b>Program name:</b> Church Hub sign-in codes.</p>
+      <p><b>Program name:</b> Church Hub sign-in codes. <Link to="/sms" className="font-medium text-accent-600 hover:underline">See how the texts work, with examples</Link>.</p>
       <p><b>What we send:</b> a one-time 6-digit code by text message each time you sign in to Church Hub, to confirm it’s really you. We don’t send marketing or promotional texts.</p>
       <p><b>How you agree:</b> by giving your mobile number when you register or sign in, and agreeing on that screen, you consent to receive these texts at that number.</p>
       <p><b>How often:</b> one message each time you start a sign-in, plus any new code you ask for. How many you get depends on how often you sign in.</p>

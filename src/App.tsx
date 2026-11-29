@@ -38,6 +38,7 @@ import { KioskStation } from '@/features/kids/stations/KioskStation';
 import { DeskStation, PickupStation, PrintStation } from '@/features/kids/stations/StaffedStations';
 import { BoardStation, LivePage } from '@/features/kids/stations/BoardStation';
 import { PrivacyPage, TermsPage } from '@/features/legal/LegalPages';
+import { SmsPage } from '@/features/legal/SmsPage';
 import { SiteFooter } from '@/components/SiteFooter';
 
 // Links shared before the move to React used #leader, #parent, #kids and #band. Send them to the new pages.
@@ -100,6 +101,7 @@ export function App() {
             </Route>
             <Route path="/terms" element={<TermsPage />} />
             <Route path="/privacy" element={<PrivacyPage />} />
+            <Route path="/sms" element={<SmsPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
           <SiteFooter />
