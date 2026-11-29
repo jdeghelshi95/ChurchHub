@@ -7,8 +7,8 @@ import { memberApi } from '@/features/member/memberApi';
 import { AuthLayout } from './AuthLayout';
 
 /**
- * The landing page. Volunteers sign in with a username (or member number) and their PIN as the password.
- * Someone without a PIN yet leaves the password blank and creates one.
+ * The landing page. Volunteers and admins sign in with a username (or member number) and their password,
+ * which is a PIN or a longer password. Someone without one yet leaves the password blank and creates it.
  */
 export function MemberSignIn() {
   const { signedIn, message } = useMember();
@@ -27,16 +27,16 @@ export function MemberSignIn() {
 
   if (creating) {
     return (
-      <AuthLayout title="Create your PIN" subtitle="Choose 4 to 6 digits. This is your password from now on." footer={<Button variant="link" onClick={() => { setCreating(false); setError(''); }}>Use a different username</Button>}>
+      <AuthLayout title="Create your password" subtitle="Use a 4 to 6 digit PIN, or a password of at least 8 characters with a letter and a number. Admins should use a password." footer={<Button variant="link" onClick={() => { setCreating(false); setError(''); }}>Use a different username</Button>}>
         <form className="grid gap-5" onSubmit={(e) => run(e, async () => {
           const f = new FormData(e.currentTarget);
-          if (f.get('p1') !== f.get('p2')) throw new Error('Those PINs don’t match. Try again.');
+          if (f.get('p1') !== f.get('p2')) throw new Error('Those passwords don’t match. Try again.');
           signedIn(await memberApi.createPin(number, String(f.get('p1'))));
         })}>
-          <Field label="New PIN" htmlFor="p1"><PinInput id="p1" name="p1" autoComplete="new-password" autoFocus /></Field>
+          <Field label="New password" htmlFor="p1"><PinInput id="p1" name="p1" autoComplete="new-password" autoFocus /></Field>
           <Field label="Enter it again" htmlFor="p2"><PinInput id="p2" name="p2" autoComplete="new-password" /></Field>
           <ErrorText>{error}</ErrorText>
-          <Button variant="primary" type="submit" disabled={busy}>Create PIN</Button>
+          <Button variant="primary" type="submit" disabled={busy}>Save password</Button>
         </form>
       </AuthLayout>
     );
@@ -59,8 +59,8 @@ export function MemberSignIn() {
         <Field label="Username" htmlFor="num">
           <Input id="num" value={number} onChange={(e) => setNumber(e.target.value)} autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={20} required autoFocus />
         </Field>
-        <Field label="Password" htmlFor="pin" hint="Your password is your 4 to 6 digit PIN. First time here? Enter your username or member number, leave the password blank, and you’ll create one.">
-          <Input id="pin" type="password" inputMode="numeric" maxLength={6} autoComplete="current-password" value={pin} onChange={(e) => setPin(e.target.value)} />
+        <Field label="Password" htmlFor="pin" hint="Your PIN or password. First time here? Enter your username or member number, leave the password blank, and you’ll create one.">
+          <Input id="pin" type="password" maxLength={64} autoComplete="current-password" value={pin} onChange={(e) => setPin(e.target.value)} />
         </Field>
         <ErrorText>{error}</ErrorText>
         <Button variant="primary" type="submit" disabled={busy}>Sign in</Button>
@@ -70,5 +70,5 @@ export function MemberSignIn() {
 }
 
 function PinInput(props: React.InputHTMLAttributes<HTMLInputElement>) {
-  return <Input type="password" inputMode="numeric" maxLength={6} required className="text-center text-2xl tracking-[.4em] tabular-nums" {...props} />;
+  return <Input type="password" maxLength={64} required className="text-lg" {...props} />;
 }

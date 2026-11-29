@@ -145,6 +145,9 @@ export const pastCutoff = (date) => Date.now() >= cutoffAt(date);
 
 export const hashPin = (pin, salt) => scryptSync(String(pin), salt, 32).toString('hex');
 export const weakPin = (pin) => !/^\d{4,6}$/.test(pin) || /^(\d)\1+$/.test(pin) || '0123456789'.includes(pin) || '9876543210'.includes(pin);
+// Volunteers and admins may use a PIN, or a password of 8 to 64 characters with at least one letter and one number.
+export const weakPassword = (s) => (/^\d{4,6}$/.test(s) ? weakPin(s) : !(s.length >= 8 && s.length <= 64 && /[a-z]/i.test(s) && /\d/.test(s)));
+export const PASSWORD_RULE = 'Use a 4 to 6 digit PIN (not an easy one like 1234), or a password of at least 8 characters with a letter and a number.';
 
 const TOKEN_DAYS = 60;
 const sign = (id, salt, exp) => createHmac('sha256', process.env.SESSION_SECRET).update(`${id}.${salt}.${exp}`).digest('base64url');

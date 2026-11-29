@@ -91,3 +91,39 @@ export function MyGuides() {
     </>
   );
 }
+
+/** Changes the volunteer's password (or PIN). It asks for the current one first. */
+export function PasswordCard() {
+  const { token, replaceToken } = useMember();
+  const toast = useToast();
+  const [f, setF] = useState({ current: '', next: '', again: '' });
+  const [busy, setBusy] = useState(false);
+  if (!token) return null;
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (f.next !== f.again) return toast('The new passwords don’t match.');
+    setBusy(true);
+    try {
+      const r = await memberApi.changePassword(token, f.current, f.next);
+      replaceToken(r.token);
+      setF({ current: '', next: '', again: '' });
+      toast('Password changed. Other devices will ask you to sign in again.');
+    } catch (er) {
+      toast((er as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Card title="Change password" description="Use a 4 to 6 digit PIN, or a password of at least 8 characters with a letter and a number. Admins should use a password.">
+      <form className="grid gap-3" onSubmit={save}>
+        <Input type="password" aria-label="Current password" placeholder="Current password or PIN" autoComplete="current-password" maxLength={64} required value={f.current} onChange={(e) => setF({ ...f, current: e.target.value })} />
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Input type="password" aria-label="New password" placeholder="New password" autoComplete="new-password" maxLength={64} required value={f.next} onChange={(e) => setF({ ...f, next: e.target.value })} />
+          <Input type="password" aria-label="New password again" placeholder="New password again" autoComplete="new-password" maxLength={64} required value={f.again} onChange={(e) => setF({ ...f, again: e.target.value })} />
+        </div>
+        <Button variant="primary" type="submit" disabled={busy} className="justify-self-start">Change password</Button>
+      </form>
+    </Card>
+  );
+}

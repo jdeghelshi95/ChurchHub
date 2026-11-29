@@ -17,7 +17,7 @@ export function LeaderSignIn({ message, onSubmit }: { message: string; onSubmit:
   return (
     <AuthLayout
       title="Leader sign-in"
-      subtitle="Post a month and see who can serve."
+      subtitle="Enter the shared leader code. Admins with their own account can sign in with their username and password on the main page instead."
       footer={<Link to="/" className="text-sm font-medium text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200">Back to volunteer sign-in</Link>}
     >
       <form className="grid gap-5" onSubmit={submit}>

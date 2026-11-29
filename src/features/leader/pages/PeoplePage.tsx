@@ -36,14 +36,14 @@ export function PeoplePage() {
         </div>
         <div className="-mx-4 mt-4 overflow-x-auto sm:-mx-6">
           <table className="w-full text-sm">
-            <thead><tr className="text-left text-xs text-gray-500">{['Name', 'Username', 'Number', 'PIN', 'Access', 'Roles', ''].map((h, i) => <th key={i} className="px-3 py-2 first:pl-4 last:pr-4 sm:first:pl-6 sm:last:pr-6">{h}</th>)}</tr></thead>
+            <thead><tr className="text-left text-xs text-gray-500">{['Name', 'Username', 'Number', 'Password', 'Access', 'Roles', ''].map((h, i) => <th key={i} className="px-3 py-2 first:pl-4 last:pr-4 sm:first:pl-6 sm:last:pr-6">{h}</th>)}</tr></thead>
             <tbody className="divide-y divide-gray-100 dark:divide-white/5">
               {rows.map((p) => (
                 <tr key={p.id} className="align-middle">
                   <td className="px-3 py-2.5 pl-4 font-medium whitespace-nowrap sm:pl-6">{p.name}</td>
                   <td className="px-3 py-2.5 whitespace-nowrap">{p.username ? <>{p.username} <Button variant="link" className="ml-1" onClick={() => act({ action: 'setPerson', personId: p.id, clearUsername: true }, 'Username cleared.')}>Clear</Button></> : <span className="text-gray-400">Not set</span>}</td>
                   <td className="px-3 py-2.5 font-mono tracking-wider tabular-nums">{p.number}</td>
-                  <td className="px-3 py-2.5 whitespace-nowrap">{data.pinSet[p.id] ? <ConfirmButton variant="link" onConfirm={() => act({ action: 'resetPin', personId: p.id }, 'PIN reset. They can create a new one at next sign-in.')}>Reset</ConfirmButton> : <span className="text-gray-400">Not set</span>}</td>
+                  <td className="px-3 py-2.5 whitespace-nowrap">{data.pinSet[p.id] ? <ConfirmButton variant="link" onConfirm={() => act({ action: 'resetPin', personId: p.id }, 'Password reset. They create a new one at next sign-in by leaving the password blank.')}>Reset</ConfirmButton> : <span className="text-gray-400">Not set</span>}</td>
                   <td className="px-3 py-2.5">
                     <Select aria-label={`Access for ${p.name}`} className="min-h-9 w-36 py-1.5" value={p.access || ''} onChange={(e) => act({ action: 'setPerson', personId: p.id, access: e.target.value }, 'Access updated.')}>
                       <option value="">Volunteer</option><option value="supervisor">Supervisor</option><option value="admin">Admin</option>

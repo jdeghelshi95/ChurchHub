@@ -17,6 +17,8 @@ type MemberState = {
   reload: () => Promise<void>;
   /** Changes part of the loaded data after a save, without asking the server again. */
   patch: (change: Partial<MemberData>) => void;
+  /** Keeps this device signed in after a password change, which issues a new sign-in. */
+  replaceToken: (t: string) => void;
 };
 
 const MemberContext = createContext<MemberState | null>(null);
@@ -65,7 +67,9 @@ export function MemberProvider({ children }: { children: ReactNode }) {
   }, []);
   const patch = useCallback((change: Partial<MemberData>) => setData((d) => (d ? { ...d, ...change } : d)), []);
 
-  return <MemberContext.Provider value={{ token, data, message, loading, signedIn, signOut, reload, patch }}>{children}</MemberContext.Provider>;
+  const replaceToken = useCallback((t: string) => { memberToken.set(t); setToken(t); }, []);
+
+  return <MemberContext.Provider value={{ token, data, message, loading, signedIn, signOut, reload, patch, replaceToken }}>{children}</MemberContext.Provider>;
 }
 
 export function useMember() {

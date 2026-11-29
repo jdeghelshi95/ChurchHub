@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { autoSwap, mySlots } from './_lib/swap.js';
 import { myOtherDates } from './_lib/busy.js';
 import { MONDAY_ROLES, GROUP } from '../shared/roles.js';
-import { load, read, write, updateJson, route, keyOf, answersPath, pinPath, offPath, onPath, isServiceDate, hashPin, weakPin, makeToken, tokenId, tokenValid, SHIRT_SIZES, cutoffAt, pastCutoff } from './_lib/store.js';
+import { load, read, write, updateJson, route, keyOf, answersPath, pinPath, offPath, onPath, isServiceDate, hashPin, weakPassword, PASSWORD_RULE, makeToken, tokenId, tokenValid, SHIRT_SIZES, cutoffAt, pastCutoff } from './_lib/store.js';
 
 const misses = new Map();
 const LIMIT = 10;
@@ -67,7 +67,7 @@ export default route(async (req, res, body) => {
     const pin = String(body.pin || '');
     if (action === 'setPin') {
       if (rec.hash) return res.status(409).json({ error: 'A PIN is already set. Ask your leader to reset it.' });
-      if (weakPin(pin)) return res.status(400).json({ error: 'Use 4 to 6 digits, and avoid easy ones like 1111 or 1234.' });
+      if (weakPassword(pin)) return res.status(400).json({ error: PASSWORD_RULE });
       const salt = randomBytes(16).toString('hex');
       await write(path, { salt, hash: hashPin(pin, salt), fails: 0, lockUntil: 0 });
       const answers = (await read(answersPath(me.id))) || {};
@@ -75,13 +75,13 @@ export default route(async (req, res, body) => {
     }
 
     if (!rec.hash) return res.status(409).json({ error: 'Create a PIN first.' });
-    if (rec.lockUntil > now) return res.status(429).json({ error: 'Too many wrong PINs. Wait 15 minutes, or ask your leader to reset it.' });
+    if (rec.lockUntil > now) return res.status(429).json({ error: 'Too many wrong passwords. Wait 15 minutes, or ask your leader to reset it.' });
     if (hashPin(pin, rec.salt) !== rec.hash) {
       const fails = (rec.fails || 0) + 1;
       const locked = fails >= MAX_PIN_TRIES;
       await write(path, { ...rec, fails: locked ? 0 : fails, lockUntil: locked ? now + LOCK_MS : 0 });
       await new Promise((r) => setTimeout(r, 400));
-      return res.status(locked ? 429 : 401).json({ error: locked ? 'Too many wrong PINs. Wait 15 minutes, or ask your leader to reset it.' : 'That PIN is not right. Try again.' });
+      return res.status(locked ? 429 : 401).json({ error: locked ? 'Too many wrong passwords. Wait 15 minutes, or ask your leader to reset it.' : 'That password is not right. Try again.' });
     }
     if (rec.fails) await write(path, { ...rec, fails: 0, lockUntil: 0 });
     const answers = (await read(answersPath(me.id))) || {};
@@ -109,6 +109,20 @@ export default route(async (req, res, body) => {
     });
     if (taken) return res.status(409).json({ error: 'That username is taken. Try another.' });
     return res.json({ username });
+  }
+
+  if (action === 'changePassword') {
+    // Needs the current password, so someone using an unlocked phone can't change it.
+    if (hashPin(String(body.current || ''), rec.salt) !== rec.hash) {
+      await new Promise((r) => setTimeout(r, 400));
+      return res.status(403).json({ error: 'Your current password isn’t right.' });
+    }
+    const next = String(body.next || '');
+    if (weakPassword(next)) return res.status(400).json({ error: PASSWORD_RULE });
+    // A new salt signs out this account's other devices.
+    const salt = randomBytes(16).toString('hex');
+    await write(pinPath(me.id), { salt, hash: hashPin(next, salt), fails: 0, lockUntil: 0 });
+    return res.json({ token: makeToken(me.id, salt) });
   }
 
   if (action === 'setTheme') {

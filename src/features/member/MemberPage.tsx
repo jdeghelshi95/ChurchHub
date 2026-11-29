@@ -15,7 +15,7 @@ import { memberApi } from './memberApi';
 import { AvailabilityCalendar } from './components/AvailabilityCalendar';
 import { Lineup } from './components/Lineup';
 import { MyDateCard } from './components/MyDateCard';
-import { MyGuides, ShirtPicker, UsernameCard } from './components/ProfileCards';
+import { MyGuides, PasswordCard, ShirtPicker, UsernameCard } from './components/ProfileCards';
 
 /** The volunteer's home: their dates, the lineup, days they can serve, and guides. */
 export function MemberPage() {
@@ -89,6 +89,7 @@ export function MemberPage() {
             <AvailabilityCalendar />
             {data.shirt && <ShirtPicker />}
             <UsernameCard id="username" />
+            <PasswordCard />
           </>
         )}
       </div>
