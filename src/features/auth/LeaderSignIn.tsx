@@ -7,6 +7,7 @@ import { useMember } from '@/features/member/MemberContext';
 import { memberApi } from '@/features/member/memberApi';
 import { useLeader } from '@/features/leader/LeaderContext';
 import { AuthLayout } from './AuthLayout';
+import { SignInConsent } from '@/features/legal/SmsConsent';
 import { CodeStep, needsCode, type Verify } from './CodeStep';
 import type { MemberData } from '@/lib/types';
 
@@ -69,6 +70,7 @@ export function LeaderSignIn() {
         )}
         <ErrorText>{error || message}</ErrorText>
         <Button variant="primary" type="submit" disabled={busy}>Sign in</Button>
+        {mode === 'account' && <SignInConsent />}
       </form>
     </AuthLayout>
   );

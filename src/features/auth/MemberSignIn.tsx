@@ -5,6 +5,7 @@ import { ErrorText, Field, Input } from '@/components/ui/Field';
 import { useMember } from '@/features/member/MemberContext';
 import { memberApi } from '@/features/member/memberApi';
 import { AuthLayout } from './AuthLayout';
+import { SignInConsent } from '@/features/legal/SmsConsent';
 import { CodeStep, needsCode, type Verify } from './CodeStep';
 import type { MemberData } from '@/lib/types';
 
@@ -44,6 +45,7 @@ export function MemberSignIn() {
           <Field label="Enter it again" htmlFor="p2"><PinInput id="p2" name="p2" autoComplete="new-password" /></Field>
           <ErrorText>{error}</ErrorText>
           <Button variant="primary" type="submit" disabled={busy}>Save password</Button>
+          <SignInConsent />
         </form>
       </AuthLayout>
     );
@@ -71,6 +73,7 @@ export function MemberSignIn() {
         </Field>
         <ErrorText>{error}</ErrorText>
         <Button variant="primary" type="submit" disabled={busy}>Sign in</Button>
+        <SignInConsent />
       </form>
     </AuthLayout>
   );

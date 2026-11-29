@@ -43,11 +43,15 @@ async function sendText(phone, body) {
   if (!r.ok) {
     const e = await r.json().catch(() => ({}));
     console.error('Text message failed', r.status, e.code, e.message);
+    // 21610: this number replied STOP, so carriers won't deliver to it until they reply START.
+    if (e.code === 21610) throw Object.assign(new Error('This number has replied STOP to our texts. Text START to the number our codes come from, or ask a leader for a sign-in code.'), { status: 409 });
     throw Object.assign(new Error('We couldn’t send the text. Check the number, or ask a leader for a sign-in code.'), { status: 502 });
   }
 }
 
-const message = (code) => `${code} is your Church Hub sign-in code. It expires in ${CODE_MINUTES} minutes. Don’t share it with anyone.`;
+// The church's name starts each text (set VITE_CHURCH_NAME in Vercel), as carriers expect the sender to be named.
+const church = () => (process.env.VITE_CHURCH_NAME || process.env.CHURCH_NAME || '').trim();
+const message = (code) => `${church() ? church() + ': ' : ''}${code} is your Church Hub sign-in code. It expires in ${CODE_MINUTES} minutes. Don’t share it with anyone.`;
 
 /**
  * Starts a sign-in that waits for a code: texts one to the phone and returns what the screen needs.

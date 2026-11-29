@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/Button';
 import { ErrorText, Field, Input } from '@/components/ui/Field';
 import { AuthLayout } from './AuthLayout';
+import { SmsOptIn } from '@/features/legal/SmsConsent';
 
 /** A sign-in waiting for the code sent by text. needPhone means no mobile number is on file yet. */
 export type Verify = { ticket: string; hint?: string; needPhone?: boolean; testCode?: string };
@@ -28,6 +29,7 @@ export function CodeStep<T>({ verify: start, api, onDone, onCancel, who = 'a lea
   const [phone, setPhone] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [agreed, setAgreed] = useState(false);
   const [wait, setWait] = useState(v.needPhone ? 0 : RESEND_AFTER);
   useEffect(() => {
     if (wait <= 0) return;
@@ -45,11 +47,12 @@ export function CodeStep<T>({ verify: start, api, onDone, onCancel, who = 'a lea
 
   if (v.needPhone) {
     return (
-      <AuthLayout title="Add your mobile number" subtitle="We’ll text you a code each time you sign in. Your number is only used for sign-in codes and is seen only by admins." footer={back}>
+      <AuthLayout title="Add your mobile number" subtitle="We’ll text you a one-time code each time you sign in. Your number is used only for sign-in codes and ministry contact, and only admins can see it." footer={back}>
         <form className="grid gap-4" onSubmit={(e) => run(e, async () => { setV((await api.sendTo!(v.ticket, phone)).verify); setWait(RESEND_AFTER); })}>
           <Field label="Mobile number" htmlFor="cphone"><Input id="cphone" type="tel" inputMode="tel" autoComplete="tel-national" placeholder="(555) 555-5555" required autoFocus value={phone} onChange={(e) => setPhone(e.target.value)} /></Field>
+          <SmsOptIn checked={agreed} onChange={setAgreed} />
           <ErrorText>{error}</ErrorText>
-          <Button variant="primary" type="submit" disabled={busy}>Text me a code</Button>
+          <Button variant="primary" type="submit" disabled={busy || !agreed}>Text me a code</Button>
         </form>
       </AuthLayout>
     );

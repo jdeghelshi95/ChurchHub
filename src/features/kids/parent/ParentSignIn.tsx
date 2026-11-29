@@ -5,6 +5,7 @@ import { ErrorText, Field, Input } from '@/components/ui/Field';
 import { ApiError } from '@/lib/api';
 import { CodeStep, needsCode, type Verify } from '@/features/auth/CodeStep';
 import { AuthLayout } from '@/features/auth/AuthLayout';
+import { SignInConsent, SmsOptIn } from '@/features/legal/SmsConsent';
 import { parentApi } from '../kidsApi';
 import type { ParentData } from '../types';
 
@@ -20,6 +21,7 @@ export function ParentSignIn({ message, onSignedIn }: { message: string; onSigne
   const [error, setError] = useState(message);
   const [busy, setBusy] = useState(false);
   const [verify, setVerify] = useState<Verify | null>(null);
+  const [agreed, setAgreed] = useState(false);
   const reg = mode === 'register', claim = mode === 'claim';
 
   const submit = async (e: FormEvent) => {
@@ -54,7 +56,9 @@ export function ParentSignIn({ message, onSignedIn }: { message: string; onSigne
           <Input id="ppin" type="password" inputMode="numeric" maxLength={6} autoComplete={reg || claim ? 'new-password' : 'current-password'} required={!claim} value={f.pin} onChange={(e) => setF({ ...f, pin: e.target.value })} />
         </Field>
         <ErrorText>{error}</ErrorText>
-        <Button variant="primary" type="submit" disabled={busy}>{reg ? 'Register' : claim ? 'Save PIN and sign in' : 'Sign in'}</Button>
+        {reg || claim ? <SmsOptIn checked={agreed} onChange={setAgreed} /> : null}
+        <Button variant="primary" type="submit" disabled={busy || ((reg || claim) && !agreed)}>{reg ? 'Register' : claim ? 'Save PIN and sign in' : 'Sign in'}</Button>
+        {!reg && !claim && <SignInConsent />}
       </form>
     </AuthLayout>
   );
