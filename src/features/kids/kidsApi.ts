@@ -18,6 +18,8 @@ export const liveRoomApi = (roomId: string) => post<RoomDetail>('/api/kids', { a
 export const kioskApi = {
   lookup: (phone: string) => post<KioskFamily>('/api/kids', { action: 'kioskLookup', phone }, staffHeaders()),
   checkIn: (fid: string, kidIds: string[], printHere: boolean) => post<KioskResult>('/api/kids', { action: 'kioskCheckin', fid, kidIds, printHere }, staffHeaders()),
+  /** The kiosk's own printer failed, so the print station prints these instead. */
+  sendToStation: (kidIds: string[]) => post<unknown>('/api/kids', { action: 'markUnprinted', kidIds }, staffHeaders()),
 };
 
 /** Staff requests, signed with the leader code or the volunteer's sign-in. */

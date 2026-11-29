@@ -5,7 +5,7 @@ import { storage } from '@/lib/storage';
 import { staffApi } from '../kidsApi';
 import { printLabels } from '../shared/print';
 import { sheetItems } from '../shared/labelItems';
-import { reconnectPrinter } from '../printer/usbPrinter';
+import { printsOnThisDevice, reconnectPrinter } from '../printer/usbPrinter';
 import type { StaffData, StaffFamily } from '../types';
 
 type Body = { action: string } & Record<string, unknown>;
@@ -108,6 +108,12 @@ export function KidsProvider({ children }: { children: ReactNode }) {
     if (!data || printing.current) return;
     const jobs = queue().filter((x) => x.waiting.length && (!fid || x.f.id === fid));
     if (!jobs.length) return;
+    // A phone or tablet with no printer leaves the labels waiting, and the print station prints them.
+    if (!printsOnThisDevice()) {
+      setStation(false);
+      toast('This device can’t print labels, so they’ll print at the print station.');
+      return;
+    }
     printing.current = true;
     try {
       await printLabels(jobs.flatMap((x) => sheetItems(x.f, data.entries, data.rooms, data.date, x.waiting.map((e) => e.kidId), x.withPass)), data.label);
@@ -126,8 +132,15 @@ export function KidsProvider({ children }: { children: ReactNode }) {
   const reprint = useCallback((fid: string) => {
     if (!data) return;
     const f = data.families.find((x) => x.id === fid);
-    if (f) printLabels(sheetItems(f, data.entries, data.rooms, data.date), data.label).catch((e) => toast(`Labels didn’t print: ${e.message}`));
-  }, [data, toast]);
+    if (!f) return;
+    if (!printsOnThisDevice()) {
+      // Put them back in the print station's queue instead.
+      const kidIds = data.entries.filter((e) => e.fid === fid && !e.outAt).map((e) => e.kidId);
+      act({ action: 'markUnprinted', kidIds }, 'Sent to the print station.');
+      return;
+    }
+    printLabels(sheetItems(f, data.entries, data.rooms, data.date), data.label).catch((e) => toast(`Labels didn’t print: ${e.message}`));
+  }, [data, act, toast]);
 
   const lead = !!data && (data.me.level === 'admin' || data.me.level === 'lead');
   return (

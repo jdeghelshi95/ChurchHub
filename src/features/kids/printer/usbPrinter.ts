@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { platform } from '@/lib/platform';
 import { storage } from '@/lib/storage';
 import { encodeJob, readStatus, statusRequest, type Bitmap, type Media, type PrinterStatus } from './qlRaster';
 
@@ -38,7 +39,11 @@ let ends: { out: number; in: number | null } | null = null;
 
 /** Opens the printer and claims its printer interface. Explains the usual problems in plain words. */
 async function open(d: USBDevice) {
-  if (!d.opened) await d.open();
+  try {
+    if (!d.opened) await d.open();
+  } catch {
+    throw new Error(platform.windows ? WINDOWS_HELP : 'The computer won’t let the browser open the printer. Quit any Brother app, unplug the printer and plug it back in, then connect again.');
+  }
   if (!d.configuration) await d.selectConfiguration(1);
   const ifaces = d.configuration!.interfaces;
   const printer = ifaces.find((i) => i.alternate.interfaceClass === PRINTER_CLASS);
@@ -51,13 +56,16 @@ async function open(d: USBDevice) {
   try {
     if (!printer.claimed) await d.claimInterface(printer.interfaceNumber);
   } catch {
-    throw new Error('The computer is already using the printer. Quit P-touch Editor or any other Brother app, unplug the printer and plug it back in, then connect again.');
+    throw new Error(platform.windows ? WINDOWS_HELP : 'The computer is already using the printer. Quit P-touch Editor or any other Brother app, unplug the printer and plug it back in, then connect again.');
   }
   const out = printer.alternate.endpoints.find((e) => e.direction === 'out' && e.type === 'bulk');
   const inn = printer.alternate.endpoints.find((e) => e.direction === 'in');
   if (!out) throw new Error('The printer didn’t offer a way to send labels.');
   ends = { out: out.endpointNumber, in: inn?.endpointNumber ?? null };
 }
+
+/** Windows hands a USB printer to its own driver, which keeps the browser out. */
+const WINDOWS_HELP = 'Windows is keeping the printer for Brother’s driver, so the browser can’t reach it. Either print through the print window with Brother’s driver (turn off direct printing), or switch the printer to the WinUSB driver once with Zadig. Both are explained under “Brother QL-600 not printing?”.';
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -171,3 +179,10 @@ const subscribe = (l: () => void) => { listeners.add(l); return () => listeners.
 /** The printer's current state, for showing on screen. */
 export const usePrinter = () => useSyncExternalStore(subscribe, () => state);
 export const printerState = () => state;
+
+/**
+ * Whether labels can print on this device: straight to a connected printer, or through the print window
+ * on a computer with a printer driver. Phones and tablets without a connected printer can't, so their labels
+ * wait for the print station instead.
+ */
+export const printsOnThisDevice = () => (state.direct && !!state.device) || !platform.mobile;

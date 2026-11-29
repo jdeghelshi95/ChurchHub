@@ -9,11 +9,14 @@ import { useToast } from '@/components/ui/Toast';
 import { cn } from '@/lib/cn';
 import { roomName } from '../../types';
 import { useKids } from '../KidsContext';
+import { printsOnThisDevice, usePrinter } from '../../printer/usbPrinter';
 
 /** Find a family, check their children in, and print their labels. New families get a profile here too. */
 export function DeskPage() {
   const { data, act, printWaiting, reprint } = useKids();
   const toast = useToast();
+  usePrinter(); // Redraw when the printer connects, so the buttons say where labels go.
+  const here = printsOnThisDevice();
   const go = useNavigate();
   const [params, setParams] = useSearchParams();
   const [q, setQ] = useState(() => data.families.find((f) => f.id === params.get('fam'))?.parent || '');
@@ -80,12 +83,12 @@ export function DeskPage() {
                 label={<span><b>{k.name}</b><br /><span className="text-xs text-gray-500">Age {k.age} · {roomName(rooms, k.roomId)}{k.allergies ? ` · Allergy: ${k.allergies}` : ''}{inIds.has(k.id) ? ' · Checked in' : ''}</span></span>} />
             ))}
             {!fam.kids.length && <Empty>This family hasn’t added any children yet.</Empty>}
-            {fam.kids.some((k) => !inIds.has(k.id)) && <Button variant="primary" className="mt-2" onClick={checkIn}><PrinterIcon className="size-4.5" />Check in and print labels</Button>}
+            {fam.kids.some((k) => !inIds.has(k.id)) && <Button variant="primary" className="mt-2" onClick={checkIn}><PrinterIcon className="size-4.5" />{here ? 'Check in and print labels' : 'Check in'}</Button>}
           </div>
         </Card>
       )}
 
-      <Card title="Labels" description="One label per child and one pickup pass per family, all with the same code. Choose the label printer in the print window.">
+      <Card title="Labels" description={`One label per child and one pickup pass per family, all with the same code. ${here ? 'They print on this device.' : 'This device has no printer, so they print at the print station.'}`}>
         <ul className="divide-y divide-gray-100 dark:divide-white/5">
           {ready.map((f) => {
             const waiting = entries.some((e) => e.fid === f.id && !e.outAt && !e.printedAt);
@@ -93,7 +96,7 @@ export function DeskPage() {
               <li key={f.id} className="flex flex-wrap items-center gap-3 py-2.5">
                 <div className="min-w-0 flex-1"><p className="font-medium">{f.parent}</p><p className="text-xs text-gray-500">Code {f.code} · {entries.filter((e) => e.fid === f.id && !e.outAt).map((e) => e.name).join(', ')}</p></div>
                 {waiting ? <Badge tone="y" dot>Not printed</Badge> : <Badge tone="g" icon={<CheckIcon className="size-3" />}>Printed</Badge>}
-                <Button size="sm" onClick={() => (waiting ? printWaiting(f.id) : reprint(f.id))}>Print labels</Button>
+                {(here || !waiting) && <Button size="sm" onClick={() => (waiting ? printWaiting(f.id) : reprint(f.id))}>{here ? 'Print labels' : 'Print again at the station'}</Button>}
               </li>
             );
           })}

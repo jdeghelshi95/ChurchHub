@@ -8,7 +8,9 @@ import { hasStaffAuth } from '@/lib/session';
 import { kioskApi } from '../kidsApi';
 import { printLabels } from '../shared/print';
 import { sheetItems } from '../shared/labelItems';
+import { PrinterButton } from '../printer/PrinterButton';
 import { reconnectPrinter } from '../printer/usbPrinter';
+import { platform } from '@/lib/platform';
 import { Qr } from '../shared/qr';
 import type { KioskFamily, KioskResult } from '../types';
 import { Keypad } from './Keypad';
@@ -31,10 +33,13 @@ export function KioskStation() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const idle = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const printsHere = stationSettings.kioskPrintsHere();
+  // An iPhone or iPad can't reach a USB printer, so its labels always go to the print station.
+  const printsHere = stationSettings.kioskPrintsHere() && platform.usb;
+  /** Set when the kiosk's own printer failed and the labels went to the print station instead. */
+  const [sentAway, setSentAway] = useState(false);
 
   useEffect(() => { if (printsHere) reconnectPrinter(); }, [printsHere]);
-  const reset = useCallback(() => { setPhone(''); setFamily(null); setPicked([]); setDone(null); setError(''); }, []);
+  const reset = useCallback(() => { setPhone(''); setFamily(null); setPicked([]); setDone(null); setError(''); setSentAway(false); }, []);
 
   // Go back to the start when nobody touches the screen for a while.
   useEffect(() => {
@@ -84,7 +89,11 @@ export function KioskStation() {
       if (printsHere) {
         // The pickup pass prints with the family's first labels of the day.
         const firstTime = r.entries.every((e) => r.checkedIn.includes(e.kidId));
-        printLabels(sheetItems(r.family, r.entries, r.rooms, r.date, r.checkedIn, firstTime), r.label).catch(() => {});
+        printLabels(sheetItems(r.family, r.entries, r.rooms, r.date, r.checkedIn, firstTime), r.label).catch(() => {
+          // Nothing is lost: the print station picks them up.
+          setSentAway(true);
+          kioskApi.sendToStation(r.checkedIn).catch(() => {});
+        });
       }
     } catch (e) {
       setError((e as Error).message);
@@ -104,12 +113,12 @@ export function KioskStation() {
   }
 
   return (
-    <StationFrame title="Self check-in">
+    <StationFrame title="Self check-in" aside={printsHere && <PrinterButton />}>
       {done ? (
         <section className="animate-toast grid justify-items-center gap-4 rounded-3xl bg-white p-8 text-center shadow-xl ring-1 ring-gray-900/5 dark:bg-gray-900 dark:ring-white/10">
           <span className="grid size-16 place-items-center rounded-full bg-emerald-500 text-white shadow-lg shadow-emerald-500/30"><CheckIcon className="size-8" /></span>
           <h2 className="text-3xl font-semibold tracking-tight">You’re checked in!</h2>
-          <p className="text-lg text-gray-600 dark:text-gray-300">{printsHere ? 'Your labels are printing below.' : 'Pick up your labels at the print station.'} Keep the pickup pass for the end of service.</p>
+          <p className="text-lg text-gray-600 dark:text-gray-300">{printsHere && !sentAway ? 'Your labels are printing below.' : 'Pick up your labels at the print station.'} Keep the pickup pass for the end of service.</p>
           <div className="rounded-2xl bg-gray-50 px-8 py-4 dark:bg-white/5">
             <p className="text-sm font-medium text-gray-500">Today’s pickup code</p>
             <p className="text-6xl font-bold tracking-[.15em] tabular-nums">{done.code}</p>

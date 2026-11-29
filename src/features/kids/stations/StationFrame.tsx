@@ -11,7 +11,7 @@ import { leaveFullScreen, stationSettings } from './stationSettings';
  * The full-screen frame around a station: its name, the time, and a small Exit button.
  * When an exit code was set on the Stations page, leaving asks for it.
  */
-export function StationFrame({ title, children, wide }: { title: string; children: ReactNode; wide?: boolean }) {
+export function StationFrame({ title, children, wide, aside }: { title: string; children: ReactNode; wide?: boolean; aside?: ReactNode }) {
   const go = useNavigate();
   const now = useNow(15_000);
   const [asking, setAsking] = useState(false);
@@ -27,6 +27,7 @@ export function StationFrame({ title, children, wide }: { title: string; childre
             <p className="text-xs font-medium text-gray-500 dark:text-gray-400">Kids Ministry</p>
             <h1 className="truncate text-lg font-semibold tracking-tight">{title}</h1>
           </div>
+          {aside}
           <span className="text-lg font-semibold tabular-nums text-gray-500 dark:text-gray-400">{new Date(now).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}</span>
           <button type="button" onClick={exit} className="rounded-full px-3 py-1.5 text-xs font-medium text-gray-400 hover:bg-gray-900/5 hover:text-gray-700 dark:hover:bg-white/10 dark:hover:text-gray-200">Exit</button>
         </header>

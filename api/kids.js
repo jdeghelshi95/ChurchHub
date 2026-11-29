@@ -405,6 +405,12 @@ export default route(async (req, res, body) => {
     await updateJson(dayPath(date), (day) => {
       for (const id of ids) { const e = day.entries?.[id]; if (e && !e.printedAt) e.printedAt = new Date().toISOString(); }
     });
+  } else if (action === 'markUnprinted') {
+    // Sends labels back to the print station: when a kiosk's printer failed, or a tablet asks for a reprint.
+    const ids = (Array.isArray(body.kidIds) ? body.kidIds : []).map(String);
+    await updateJson(dayPath(date), (day) => {
+      for (const id of ids) { const e = day.entries?.[id]; if (e && !e.outAt) delete e.printedAt; }
+    });
   } else if (action === 'checkout') {
     let result = 'missing';
     await updateJson(dayPath(date), (day) => {
