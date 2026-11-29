@@ -16,13 +16,13 @@ const FLAGS: [keyof LabelDesign, string][] = [['age', 'Age'], ['room', 'Room'], 
 export function SetupPage() {
   const { data, act } = useKids();
   const [rooms, setRooms] = useState<Room[]>(data.rooms);
-  const [nr, setNr] = useState({ name: '', min: '', max: '' });
+  const [nr, setNr] = useState({ name: '', min: '', max: '', cap: '' });
   const [label, setLabel] = useState<LabelDesign>(data.label);
   useEffect(() => setRooms(data.rooms), [data.rooms]);
   const setRoom = (i: number, k: keyof Room, v: string) => setRooms(rooms.map((r, j) => (j === i ? { ...r, [k]: k === 'name' ? v : Number(v) } : r)));
   const addRoom = async (e: FormEvent) => {
     e.preventDefault();
-    if (await act({ action: 'setRooms', rooms: [...rooms, { id: '', ...nr }] }, 'Room added.')) setNr({ name: '', min: '', max: '' });
+    if (await act({ action: 'setRooms', rooms: [...rooms, { id: '', ...nr }] }, 'Room added.')) setNr({ name: '', min: '', max: '', cap: '' });
   };
   const link = location.origin + '/parent';
   const sample = { name: 'Mateo Rivera', age: 5, room: data.rooms[0]?.name || 'Room', allergies: 'Peanuts', medical: 'Inhaler', parent: 'Ana Rivera', day: dayName(data.date), code: '4821', qr: passText(data.date, '4821') };
@@ -30,7 +30,7 @@ export function SetupPage() {
   return (
     <>
       <PageHeader title="Rooms and labels" description="Set up rooms by age, design the printed labels, and print the door poster." />
-      <Card title="Rooms and age groups" description="Children are placed in a room by age. Change a name or the ages and save, or delete a room you don’t use.">
+      <Card title="Rooms and age groups" description="Children are placed in a room by age. Capacity is how many children a room can take; the live board turns yellow near it and red when full. Leave it blank for no limit.">
         <div className="grid gap-2">
           {rooms.map((r, i) => (
             <div key={r.id} className="flex flex-wrap items-center gap-2">
@@ -39,6 +39,8 @@ export function SetupPage() {
               <Input aria-label="Youngest age" type="number" min={0} max={17} className="w-20" value={r.min} onChange={(e) => setRoom(i, 'min', e.target.value)} />
               <span className="text-xs text-gray-500">to</span>
               <Input aria-label="Oldest age" type="number" min={0} max={17} className="w-20" value={r.max} onChange={(e) => setRoom(i, 'max', e.target.value)} />
+              <span className="text-xs text-gray-500">Capacity</span>
+              <Input aria-label="Capacity" type="number" min={0} max={200} placeholder="Any" className="w-20" value={r.cap || ''} onChange={(e) => setRoom(i, 'cap', e.target.value)} />
               <ConfirmButton variant="link" className="text-rose-600" confirmLabel="Tap again to delete" onConfirm={() => act({ action: 'setRooms', rooms: rooms.filter((x) => x.id !== r.id) }, 'Room deleted.')}>Delete</ConfirmButton>
             </div>
           ))}
@@ -48,6 +50,7 @@ export function SetupPage() {
           <Input aria-label="New room name" placeholder="New room name" maxLength={40} required className="min-w-40 flex-1" value={nr.name} onChange={(e) => setNr({ ...nr, name: e.target.value })} />
           <Input aria-label="Youngest age" type="number" min={0} max={17} placeholder="From" required className="w-20" value={nr.min} onChange={(e) => setNr({ ...nr, min: e.target.value })} />
           <Input aria-label="Oldest age" type="number" min={0} max={17} placeholder="To" required className="w-20" value={nr.max} onChange={(e) => setNr({ ...nr, max: e.target.value })} />
+          <Input aria-label="Capacity" type="number" min={0} max={200} placeholder="Capacity" className="w-24" value={nr.cap} onChange={(e) => setNr({ ...nr, cap: e.target.value })} />
           <Button type="submit">Add room</Button>
         </form>
       </Card>

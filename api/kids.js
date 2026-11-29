@@ -180,6 +180,43 @@ async function staffView(staff, people) {
   };
 }
 
+// A child's first name and last initial, for screens a parent uses in public.
+const shortName = (name) => { const [first, ...rest] = String(name).trim().split(/\s+/); return rest.length ? `${first} ${rest[rest.length - 1][0]}.` : first; };
+
+// Counts for the live board: who is in each room right now, against its capacity and the teachers on the schedule.
+async function liveView() {
+  const date = today();
+  const [{ rooms }, day, sched, people] = await Promise.all([settings(), read(dayPath(date)), read('kids/schedule.json'), read('people.json')]);
+  const families = await readFolder('kids/families/');
+  const kids = {};
+  for (const f of Object.values(families)) for (const k of f.kids || []) kids[k.id] = k;
+  const list = Object.values(day?.entries || {});
+  const here = list.filter((e) => !e.outAt);
+  const names = Object.fromEntries((people || []).map((p) => [p.id, p.name]));
+  const slots = (sched?.services || []).filter((s) => s.date === date).flatMap((s) => s.slots);
+  return {
+    date,
+    updated: new Date().toISOString(),
+    totals: { here: here.length, in: list.length, out: list.length - here.length, families: new Set(here.map((e) => e.fid)).size, waiting: here.filter((e) => !e.printedAt).length },
+    rooms: rooms.map((r) => {
+      const inRoom = here.filter((e) => e.roomId === r.id);
+      const staffed = slots.filter((s) => s.roomId === r.id && s.personId);
+      return {
+        id: r.id, name: r.name, min: r.min, max: r.max, cap: r.cap || 0,
+        here: inRoom.length,
+        allergies: inRoom.filter((e) => kids[e.kidId]?.allergies).length,
+        medical: inRoom.filter((e) => kids[e.kidId]?.medical).length,
+        diapers: inRoom.filter((e) => kids[e.kidId]?.diapers && kids[e.kidId].diapers !== 'no').length,
+        teachers: staffed.map((s) => names[s.personId] || 'Volunteer'),
+      };
+    }),
+    // The latest check-ins, first name and last initial only.
+    recent: list.sort((a, b) => b.inAt.localeCompare(a.inAt)).slice(0, 8).map((e) => ({ name: shortName(e.name), roomId: e.roomId, at: e.inAt, by: e.by, out: !!e.outAt })),
+    // Check-ins per 15 minutes, for the arrivals chart.
+    arrivals: Object.entries(list.reduce((m, e) => { const d = new Date(e.inAt); d.setMinutes(Math.floor(d.getMinutes() / 15) * 15, 0, 0); const k = d.toISOString(); m[k] = (m[k] || 0) + 1; return m; }, {})).sort(),
+  };
+}
+
 export default route(async (req, res, body) => {
   const { action } = body;
   const date = today();
@@ -265,11 +302,47 @@ export default route(async (req, res, body) => {
   if (!staff) {
     const token = req.headers['x-member-token'];
     const member = people.find((p) => p.id === tokenId(token));
-    if (member && (member.access === 'admin' || member.kids) && tokenValid(token, (await read(pinPath(member.id)))?.salt)) {
-      staff = { level: member.access === 'admin' ? 'admin' : member.kids.role, name: member.name, id: member.id };
+    if (member && (member.access === 'admin' || member.kids || member.access === 'supervisor') && tokenValid(token, (await read(pinPath(member.id)))?.salt)) {
+      staff = { level: member.access === 'admin' ? 'admin' : member.kids ? member.kids.role : 'supervisor', name: member.name, id: member.id };
     }
   }
   if (!staff) { await new Promise((r) => setTimeout(r, 400)); return bad(res, 401, 'Kids Ministry is for Kids Team volunteers. Ask your leader for access.'); }
+  // Supervisors who don't serve in Kids Ministry can only watch the live board.
+  if (staff.level === 'supervisor' && action !== 'live') return bad(res, 403, 'Supervisors can see the live board. Ask a Kids Ministry leader for more access.');
+  if (action === 'live') return res.json(await liveView());
+
+  // ----- Self check-in kiosk -----
+  // The kiosk runs on a staff sign-in, but a parent is using it, so these send only what the screen needs.
+  if (action === 'kioskLookup') {
+    const phone = phoneOf(body.phone);
+    const id = phone && (await read('kids/index.json'))?.[phone];
+    const fam = id ? await read(famPath(id)) : null;
+    if (!fam?.id) { await new Promise((r) => setTimeout(r, 300)); return bad(res, 404, 'We couldn\u2019t find that number. Please visit the check-in desk.'); }
+    const [{ rooms }, day] = await Promise.all([settings(), read(dayPath(date))]);
+    const here = new Set(Object.values(day?.entries || {}).filter((e) => e.fid === fam.id && !e.outAt).map((e) => e.kidId));
+    return res.json({
+      fid: fam.id,
+      parent: fam.parent.split(' ')[0],
+      kids: fam.kids.map((k) => ({ id: k.id, name: shortName(k.name), room: roomFor(k, rooms, date).name, allergy: !!k.allergies, here: here.has(k.id) })),
+    });
+  }
+  if (action === 'kioskCheckin') {
+    const fam = /^[0-9a-f]{12}$/.test(body.fid || '') ? await read(famPath(body.fid)) : null;
+    const ids = (Array.isArray(body.kidIds) ? body.kidIds : []).filter((k) => fam?.kids.some((x) => x.id === k));
+    if (!fam || !ids.length) return bad(res, 400, 'Pick at least one child.');
+    const { rooms, label } = await settings();
+    const code = await checkIn(date, fam, ids, rooms, 'Self check-in');
+    // A kiosk with its own label printer prints these itself, so the print station leaves them alone.
+    if (body.printHere) await updateJson(dayPath(date), (day) => { for (const id of ids) { const e = day.entries?.[id]; if (e && !e.printedAt) e.printedAt = new Date().toISOString(); } });
+    // Label details, for a kiosk that prints on its own printer.
+    const day = await read(dayPath(date));
+    const entries = Object.values(day?.entries || {}).filter((e) => e.fid === fam.id && !e.outAt).map((e) => {
+      const k = fam.kids.find((x) => x.id === e.kidId) || {};
+      return { ...e, info: { age: k.birth ? ageOn(k.birth, date) : null, allergies: k.allergies || '', medical: k.medical || '' } };
+    });
+    return res.json({ code, date, rooms, label, family: { id: fam.id, parent: fam.parent, code }, entries, checkedIn: ids });
+  }
+
   const manager = staff.level === 'admin' || staff.level === 'lead';
   const managerOnly = ['setRooms', 'setStaff', 'addStaff', 'setLabel', 'famDelete', 'schedMonth', 'schedService', 'schedRemove', 'schedSlot', 'schedFill'];
   if (managerOnly.includes(action) && !manager) return bad(res, 403, 'Only a Kids Ministry leader can change this.');
@@ -355,6 +428,8 @@ export default route(async (req, res, body) => {
   } else if (action === 'setRooms') {
     const rooms = (Array.isArray(body.rooms) ? body.rooms : []).slice(0, 12).map((r) => ({
       id: /^[a-z0-9]{1,20}$/.test(r.id || '') ? r.id : newId(), name: text(r.name, 40), min: Math.max(0, Math.min(17, Number(r.min) || 0)), max: Math.max(0, Math.min(17, Number(r.max) || 0)),
+      // How many children the room can take. 0 means no limit.
+      cap: Math.max(0, Math.min(200, Math.round(Number(r.cap) || 0))),
     })).filter((r) => r.name && r.max >= r.min);
     if (!rooms.length) return bad(res, 400, 'Keep at least one room.');
     await updateJson('kids/settings.json', (s) => { s.rooms = rooms; });

@@ -1,12 +1,21 @@
 import { post } from '@/lib/api';
 import { parentToken, staffHeaders } from '@/lib/session';
-import type { ParentData, StaffData } from './types';
+import type { KioskFamily, KioskResult, LiveData, ParentData, StaffData } from './types';
 
 /** Parent requests: sign-in and registration need no token; everything else sends the family's token. */
 export const parentApi = {
   register: (parent: string, phone: string, pin: string) => post<ParentData & { token: string }>('/api/kids', { action: 'register', parent, phone, pin }),
   signIn: (phone: string, pin: string, claim = false) => post<ParentData & { token: string }>('/api/kids', { action: 'plogin', phone, pin, claim }),
   act: (body: { action: string } & Record<string, unknown>) => post<ParentData>('/api/kids', body, { 'x-parent-token': parentToken.get() || '' }),
+};
+
+/** The live board's counts. Supervisors can read these too. */
+export const liveApi = () => post<LiveData>('/api/kids', { action: 'live' }, staffHeaders());
+
+/** The self check-in kiosk: look a family up by phone, then check the chosen children in. */
+export const kioskApi = {
+  lookup: (phone: string) => post<KioskFamily>('/api/kids', { action: 'kioskLookup', phone }, staffHeaders()),
+  checkIn: (fid: string, kidIds: string[], printHere: boolean) => post<KioskResult>('/api/kids', { action: 'kioskCheckin', fid, kidIds, printHere }, staffHeaders()),
 };
 
 /** Staff requests, signed with the leader code or the volunteer's sign-in. */

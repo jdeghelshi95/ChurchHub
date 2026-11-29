@@ -33,6 +33,10 @@ import { SetsPage } from '@/features/band/pages/SetsPage';
 import { SongsPage } from '@/features/band/pages/SongsPage';
 import { MembersPage } from '@/features/band/pages/MembersPage';
 import { DiaconadoPage } from '@/features/diaconado/DiaconadoPage';
+import { StationsPage } from '@/features/kids/stations/StationsPage';
+import { KioskStation } from '@/features/kids/stations/KioskStation';
+import { DeskStation, PickupStation, PrintStation } from '@/features/kids/stations/StaffedStations';
+import { BoardStation, LivePage } from '@/features/kids/stations/BoardStation';
 
 // Links shared before the move to React used #leader, #parent, #kids and #band. Send them to the new pages.
 const OLD = { '#leader': '/leader', '#parent': '/parent', '#kids': '/kids', '#band': '/band', '#diaconado': '/diaconado' } as Record<string, string>;
@@ -66,6 +70,8 @@ export function App() {
               <Route path="today" element={<TodayPage />} />
               <Route path="schedule" element={<KidsSchedulePage />} />
               <Route path="materials" element={<MaterialsPage />} />
+              <Route path="stations" element={<StationsPage />} />
+              <Route path="live" element={<LivePage />} />
               <Route path="desk" element={<DeskPage />} />
               <Route path="station" element={<StationPage />} />
               <Route path="attendance" element={<KidsAttendancePage />} />
@@ -75,6 +81,12 @@ export function App() {
               <Route path="plan" element={<KidsSchedulePage edit />} />
               <Route path="setup" element={<SetupPage />} />
             </Route>
+            {/* Full-screen stations for check-in devices. */}
+            <Route path="/station/kiosk" element={<KioskStation />} />
+            <Route path="/station/desk" element={<DeskStation />} />
+            <Route path="/station/pickup" element={<PickupStation />} />
+            <Route path="/station/print" element={<PrintStation />} />
+            <Route path="/station/board" element={<BoardStation />} />
             <Route path="/band" element={<BandLayout />}>
               <Route index element={<Navigate to="sets" replace />} />
               <Route path="sets" element={<SetsPage />} />

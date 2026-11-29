@@ -14,7 +14,7 @@ import { KidsProvider, useKidsRaw } from './KidsContext';
 export function kidsNav(lead: boolean, unread: number): ShellSection[] {
   return [
     { label: 'Teachers', icon: UserIcon, pages: [{ path: 'today', label: 'Rooms and pickup' }, { path: 'schedule', label: 'Schedule' }, { path: 'materials', label: 'Teaching material' }] },
-    { label: 'Check-in', icon: ClipboardIcon, pages: [{ path: 'desk', label: 'Check-in desk' }, { path: 'station', label: 'Print station' }, { path: 'attendance', label: 'Attendance' }] },
+    { label: 'Check-in', icon: ClipboardIcon, pages: [{ path: 'stations', label: 'Stations' }, { path: 'live', label: 'Live board' }, { path: 'desk', label: 'Check-in desk' }, { path: 'station', label: 'Print station' }, { path: 'attendance', label: 'Attendance' }] },
     { label: unread ? `Parents (${unread})` : 'Parents', icon: ChatIcon, pages: [{ path: 'families', label: 'Families' }, { path: 'messages', label: unread ? `Messages (${unread})` : 'Messages' }] },
     ...(lead ? [{ label: 'Admin', icon: CogIcon, pages: [{ path: 'staff', label: 'Staff' }, { path: 'plan', label: 'Build schedule' }, { path: 'setup', label: 'Rooms and labels' }] }] : []),
   ];

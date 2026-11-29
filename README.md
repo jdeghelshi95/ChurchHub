@@ -14,6 +14,7 @@ A React app (TypeScript, Vite, Tailwind) in `src/`, with Node serverless functio
 - `src/components/` has shared building blocks; `src/components/ui/` holds generic ones like Button, Card, Badge and the calendar grid.
 - `src/features/member/` is the volunteer side, and `src/features/auth/` the sign-in screens.
 - `src/features/kids/` is Kids Ministry: `parent/` for parents checking in their children, `staff/` for the Kids Team (rooms and pickup, check-in desk, print station, families, messages, schedule and setup), and `shared/` for labels, QR codes, the chat box and family forms.
+- `src/features/kids/stations/` holds the full-screen check-in stations under `/station/…`: the self check-in kiosk, staffed desk, pickup, print station and live board. Leaders launch them from Kids › Check-in › Stations, which also sets an optional staff exit code on the device.
 - `src/features/band/` is the Band (setlists, songs and charts, members), and `src/features/diaconado/` the Diaconado lineup.
 - `src/components/AppShell.tsx` is the frame every dashboard shares: ministry switcher, colour themes, refresh and sign out.
 - `src/features/leader/` is the dashboard: `LeaderContext.tsx` loads the data, `selectors.ts` holds the scheduling logic (who can serve, statuses, team health), `nav.ts` lists the pages, and each page has its own file under `pages/`, `pastoral/` or `reminder/`.

@@ -8,7 +8,8 @@ export type Kid = {
   age?: number; roomId?: string;
 };
 export type Adult = { id: string; name: string; relation: string; phone: string };
-export type Room = { id: string; name: string; min: number; max: number };
+/** cap is how many children the room can take; 0 means no limit. */
+export type Room = { id: string; name: string; min: number; max: number; cap?: number };
 export type Entry = {
   fid: string; kidId: string; name: string; roomId: string; code: string; inAt: string; by: string;
   outAt?: string; outBy?: string; printedAt?: string;
@@ -60,6 +61,20 @@ export type StaffData = {
   /** Set after creating a family, so the page can open it. */
   newFamily?: string;
 };
+
+/** The live board: counts per room right now. Names are first name and last initial only. */
+export type LiveData = {
+  date: string;
+  updated: string;
+  totals: { here: number; in: number; out: number; families: number; waiting: number };
+  rooms: { id: string; name: string; min: number; max: number; cap: number; here: number; allergies: number; medical: number; diapers: number; teachers: string[] }[];
+  recent: { name: string; roomId: string; at: string; by: string; out: boolean }[];
+  arrivals: [string, number][];
+};
+
+/** What the self check-in kiosk sees after a phone number lookup. */
+export type KioskFamily = { fid: string; parent: string; kids: { id: string; name: string; room: string; allergy: boolean; here: boolean }[] };
+export type KioskResult = { code: string; date: string; rooms: Room[]; label: LabelDesign; family: { id: string; parent: string; code: string }; entries: Entry[]; checkedIn: string[] };
 
 export const DIAPER_LABEL: Record<Diapers, string> = { no: 'No', diapers: 'Diapers', pullups: 'Pull-ups', training: 'Potty training' };
 export const ROLE_LABEL: Record<string, string> = { lead: 'Kids Ministry lead', teacher: 'Teacher', assistant: 'Assistant teacher', checkin: 'Check-in desk', admin: 'Admin' };

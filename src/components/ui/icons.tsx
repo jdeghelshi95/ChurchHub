@@ -30,6 +30,7 @@ export const PaletteIcon = make(<><path d="M10 2.5a7.5 7.5 0 1 0 0 15c1.2 0 1.7-
 export const QrIcon = make(<><rect x="3" y="3" width="5" height="5" rx="1" /><rect x="12" y="3" width="5" height="5" rx="1" /><rect x="3" y="12" width="5" height="5" rx="1" /><path d="M12 12h2v2h-2zM15 15h2v2h-2zM12 16v1M16 12h1" /></>);
 export const PrinterIcon = make(<><path d="M5.5 7.5V3h9v4.5M5.5 14H4a1.5 1.5 0 0 1-1.5-1.5V9A1.5 1.5 0 0 1 4 7.5h12A1.5 1.5 0 0 1 17.5 9v3.5A1.5 1.5 0 0 1 16 14h-1.5" /><rect x="5.5" y="11.5" width="9" height="5.5" rx="1" /></>);
 export const ChatIcon = make(<path d="M4 4.5h12a1.5 1.5 0 0 1 1.5 1.5v7a1.5 1.5 0 0 1-1.5 1.5H8l-3.5 3v-3H4A1.5 1.5 0 0 1 2.5 13V6A1.5 1.5 0 0 1 4 4.5z" />);
+export const ChartIcon = make(<path d="M3 17h14M5.5 14V9M10 14V5M14.5 14v-3" />, undefined, 2);
 export const UserIcon = make(<><circle cx="10" cy="7" r="3.2" /><path d="M3.5 17c.9-3 3.4-4.6 6.5-4.6s5.6 1.6 6.5 4.6" /></>);
 
 // Production: a computer. Kids: a teacher with two children. Band: a keyboard. Diaconado: a person in a suit.

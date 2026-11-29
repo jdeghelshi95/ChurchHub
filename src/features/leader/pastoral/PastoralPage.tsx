@@ -7,6 +7,7 @@ import { DayAgenda } from './DayAgenda';
 import { OverviewHero } from './OverviewHero';
 import { TeamCalendar } from './TeamCalendar';
 import { TeamCards } from './TeamCards';
+import { KidsNowCard } from './KidsNowCard';
 
 /** How every ministry team is doing, on one page. */
 export function PastoralPage() {
@@ -36,6 +37,7 @@ export function PastoralPage() {
   return (
     <>
       <OverviewHero upcoming={upcoming} covered={covered} missing={missing} showUp={seen[1] ? Math.round((seen[0] / seen[1]) * 100) : null} />
+      <KidsNowCard />
       <TeamCards totals={totals} filter={filter} onFilter={setFilter} />
       <Card>
         <TeamCalendar sel={sel} month={month} onMonth={(m) => { setMonth(m); setPicked(null); }} filter={filter} onFilter={setFilter} selected={selected} onSelect={setPicked} />
