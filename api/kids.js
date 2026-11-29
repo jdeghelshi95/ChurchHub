@@ -1,6 +1,7 @@
 import { randomBytes, randomInt, createHash, timingSafeEqual } from 'node:crypto';
 import { load, read, write, updateJson, readFolder, route, hashPin, weakPin, makeToken, tokenId, tokenValid, pinPath, ytId } from './_lib/store.js';
 import { otherBusy } from './_lib/busy.js';
+import { LABEL_SIZES, DEFAULT_LABEL_SIZE } from '../shared/labels.js';
 
 // Kids Ministry: families register and check in their children, staff run the rooms.
 // Children's details live only in the site's private storage, never in the code.
@@ -55,7 +56,7 @@ function cleanKid(input, date) {
   };
 }
 const publicFamily = ({ salt, hash, fails, lockUntil, ...f }) => ({ adults: [], ...f, hasPin: !!hash });
-const DEFAULT_LABEL = { header: '', footer: '', age: true, room: true, allergy: true, medical: false, parent: false, date: true, big: false };
+const DEFAULT_LABEL = { header: '', footer: '', age: true, room: true, allergy: true, medical: false, parent: false, date: true, big: false, size: DEFAULT_LABEL_SIZE };
 const settings = async () => { const s = (await read('kids/settings.json')) || {}; return { rooms: s.rooms?.length ? s.rooms : DEFAULT_ROOMS, label: { ...DEFAULT_LABEL, ...(s.label || {}) } }; };
 
 // Changes to one family's profile. Parents use these on their own family, and Kids Team staff on any family.
@@ -546,6 +547,8 @@ export default route(async (req, res, body) => {
     const l = body.label || {};
     const label = { header: text(l.header, 40), footer: text(l.footer, 60) };
     for (const k of ['age', 'room', 'allergy', 'medical', 'parent', 'date', 'big']) label[k] = !!l[k];
+    // The DK roll in the printer, so each label prints at exactly that size.
+    label.size = LABEL_SIZES.some((s) => s.id === l.size) ? l.size : DEFAULT_LABEL_SIZE;
     await updateJson('kids/settings.json', (st) => { st.label = label; });
   } else if (action === 'addStaff') {
     // A brand-new volunteer who only serves in Kids Ministry.

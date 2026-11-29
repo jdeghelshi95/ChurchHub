@@ -5,6 +5,7 @@ import { Card, Empty, PageHeader } from '@/components/ui/Card';
 import { CheckIcon, PrinterIcon } from '@/components/ui/icons';
 import { cn } from '@/lib/cn';
 import { useKids } from '../KidsContext';
+import { PrinterHelp } from '../../shared/PrinterHelp';
 
 /**
  * Leave this page open on the computer connected to the label printer. When a family checks in,
@@ -50,9 +51,7 @@ export function StationPage() {
         </ul>
         {!done.length && <Empty>Nothing has printed yet.</Empty>}
       </Card>
-      <Card title="Printing without a pop-up">
-        <p className="text-sm text-gray-600 dark:text-gray-300">Browsers ask before each print unless told otherwise. On the station computer, set the label printer as the default printer and open Chrome with kiosk printing turned on (the <b>--kiosk-printing</b> option on its shortcut). Labels then print with no window to click.</p>
-      </Card>
+      <PrinterHelp />
     </>
   );
 }

@@ -62,17 +62,28 @@
   #root { display: none !important; }
   #print-root { display: block; }
 }
-.label { display: grid; grid-template-columns: 1fr auto; gap: 3mm; align-items: center; width: 58mm; padding: 2mm; break-after: page; font: 500 10pt/1.25 Inter, sans-serif; color: #000; background: #fff; }
-.label.big { width: 90mm; font-size: 13pt; }
-.label.big .lname { font-size: 30pt; }
-.label.big .lcode, .label.big .lcode svg { width: 28mm; height: auto; }
-.lhead { grid-column: 1 / -1; font: 700 9pt/1.1 Inter, sans-serif; letter-spacing: .06em; text-transform: uppercase; border-bottom: 1pt solid #000; padding-bottom: 1mm; }
-.lname { font: 800 22pt/1 Inter, sans-serif; letter-spacing: -.01em; }
-.lwarn { border: 1.5pt solid #000; padding: 0 1.5mm; font-weight: 700; width: fit-content; margin-block: 1mm; }
-.lsmall { font-size: 8pt; }
-.lcode { display: grid; justify-items: center; gap: 1mm; width: 20mm; }
-.lcode svg { width: 20mm; height: 20mm; }
-.lcode b { font: 800 14pt/1 Inter, sans-serif; letter-spacing: .08em; }
+.label { display: grid; grid-template-columns: 1fr auto; gap: 3mm; align-items: center; width: var(--lw, 62mm); height: var(--lh, auto); padding: 2mm 3mm; box-sizing: border-box; overflow: hidden; break-after: page; font: 500 9.5pt/1.2 Inter, sans-serif; color: #000; background: #fff; }
+.label:last-child { break-after: auto; }
+.lhead { grid-column: 1 / -1; font: 700 8pt/1.1 Inter, sans-serif; letter-spacing: .06em; text-transform: uppercase; border-bottom: 1pt solid #000; padding-bottom: 1mm; }
+.lname { font: 800 20pt/1 Inter, sans-serif; letter-spacing: -.01em; }
+.lwarn { border: 1.5pt solid #000; padding: 0 1.5mm; font-weight: 700; width: fit-content; margin-block: .8mm; }
+.lsmall { font-size: 7.5pt; }
+.lcode { display: grid; justify-items: center; gap: 1mm; }
+.lcode svg { width: min(20mm, calc(var(--lh, 40mm) - 12mm)); height: auto; aspect-ratio: 1; }
+.lcode b { font: 800 13pt/1 Inter, sans-serif; letter-spacing: .08em; }
+/* Larger text, for a bigger roll. */
+.label.big { font-size: 12pt; }
+.label.big .lname { font-size: 28pt; }
+/* 29 mm tall labels: no header line, smaller lines, and the code beside the name. */
+.labels.short .label { padding: 1.2mm 2.5mm; gap: 2.5mm; font-size: 7.5pt; line-height: 1.15; }
+.labels.short .lhead { display: none; }
+.labels.short .lname { font-size: 16pt; }
+.labels.short .lwarn { margin-block: .4mm; padding: 0 1mm; }
+.labels.short .lcode svg { width: calc(var(--lh) - 8mm); }
+.labels.short .lcode b { font-size: 11pt; }
+/* The on-screen preview: drawn at real size with a dashed edge. */
+.labels.preview { display: grid; justify-items: center; }
+.labels.preview .label { outline: 1px dashed #9ca3af; border-radius: 2mm; box-shadow: 0 4px 14px rgb(0 0 0 / .12); }
 .poster { text-align: center; padding: 20mm 10mm; font: 500 16pt/1.4 Inter, sans-serif; color: #000; }
 .poster h1 { font-size: 40pt; font-weight: 800; margin: 0 0 6mm; }
 .poster svg { width: 110mm; height: 110mm; margin: 10mm auto; display: block; }

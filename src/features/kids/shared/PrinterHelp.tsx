@@ -1,0 +1,35 @@
+import { ChevronDownIcon, PrinterIcon } from '@/components/ui/icons';
+import { cardClass } from '@/components/ui/Card';
+import { cn } from '@/lib/cn';
+
+/** Setup steps for a Brother QL label printer (QL-600 and similar), where most printing problems start. */
+export function PrinterHelp({ open }: { open?: boolean }) {
+  const steps: [string, React.ReactNode][] = [
+    ['Turn off Editor Lite', <>If the green <b>Editor Lite</b> light on the printer is on, press and hold the Editor Lite button until the light goes off. While it’s on, the computer sees the printer as a USB drive, not a printer, and nothing prints.</>],
+    ['Use a computer, plugged in by USB', <>The QL-600 connects by USB only. Run the print station on a Windows or Mac computer plugged into it. Phones and iPads can’t print to it, so leave the kiosk set to send labels to the print station.</>],
+    ['Install Brother’s driver', <>Download the <b>QL-600 printer driver</b> from Brother’s support site for your computer, and install it. Don’t use a generic or AirPrint driver.</>],
+    ['Match the label size', <>In the printer’s settings on the computer (Printing Preferences on Windows, the print dialog’s paper size on Mac), set the paper size to the roll that’s loaded, like <b>62mm</b> or <b>29mm x 90mm</b>. Choose the same roll under <b>Label size</b> on the Rooms and labels page. If the sizes don’t match, the red light blinks and nothing prints.</>],
+    ['Check the print window once', <>Print a test label. In the print window choose <b>Brother QL-600</b>, set Margins to <b>None</b> and Scale to <b>100</b> (or Default), and untick Headers and footers. If the label comes out sideways, switch the orientation in the printer’s settings.</>],
+    ['Print without clicking', <>Make the QL-600 the computer’s default printer, then start Chrome with kiosk printing turned on: add <b>--kiosk-printing</b> to the end of the Chrome shortcut’s Target (Windows), or open Chrome from Terminal with that option (Mac). Labels then print with no window to click.</>],
+  ];
+  return (
+    <details open={open} className={cn(cardClass, 'group p-4 sm:p-6')}>
+      <summary className="flex cursor-pointer list-none items-center gap-3 [&::-webkit-details-marker]:hidden">
+        <span className="grid size-10 place-items-center rounded-xl bg-amber-100 text-amber-700 dark:bg-amber-400/15 dark:text-amber-300"><PrinterIcon className="size-5" /></span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-semibold">Brother QL-600 not printing?</span>
+          <span className="text-sm text-gray-500">Six checks that fix almost every label printer problem.</span>
+        </span>
+        <ChevronDownIcon className="size-5 text-gray-400 transition group-open:rotate-180" />
+      </summary>
+      <ol className="mt-4 grid gap-3">
+        {steps.map(([title, text], i) => (
+          <li key={title} className="grid grid-cols-[2rem_minmax(0,1fr)] gap-3">
+            <span className="grid size-7 place-items-center rounded-full bg-accent-600 text-sm font-semibold text-white">{i + 1}</span>
+            <div><p className="font-medium">{title}</p><p className="mt-0.5 text-sm text-gray-600 dark:text-gray-300">{text}</p></div>
+          </li>
+        ))}
+      </ol>
+    </details>
+  );
+}

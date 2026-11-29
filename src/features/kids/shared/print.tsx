@@ -2,17 +2,38 @@ import type { ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { dayName } from '@/lib/dates';
+import { labelSize as findSize } from '../../../../shared/labels.js';
 import { roomName, type Entry, type LabelDesign, type Room } from '../types';
 import { Qr, passText } from './qr';
 
+const labelSize = (id?: string | null) => findSize(id) as { id: string; roll: string; name: string; w: number; h: number };
+
 let root: Root | null = null;
 
-/** Draws something into the hidden print area and opens the print window. Only the print area prints. */
-export function printNode(node: ReactNode) {
+/**
+ * Draws something into the hidden print area and opens the print window. Only the print area prints.
+ * With a label size, each page is exactly one label of that size with no margins, which label printers
+ * like the Brother QL-600 need; without one (the door poster) it prints on a normal page.
+ */
+export function printNode(node: ReactNode, sizeId?: string | null) {
   const el = document.getElementById('print-root')!;
+  const size = sizeId === null ? null : labelSize(sizeId);
+  let style = document.getElementById('print-page') as HTMLStyleElement | null;
+  if (!style) { style = document.createElement('style'); style.id = 'print-page'; document.head.append(style); }
+  style.textContent = size ? `@page { size: ${size.w}mm ${size.h}mm; margin: 0; }` : '@page { size: auto; margin: 12mm; }';
   root ||= createRoot(el);
-  flushSync(() => root!.render(node));
+  flushSync(() => root!.render(size ? <LabelPages sizeId={size.id}>{node}</LabelPages> : node));
   return new Promise<void>((done) => setTimeout(() => { window.print(); done(); }, 60));
+}
+
+/** Sizes the labels inside it to one roll. Short labels (29 mm) use a tighter layout. Also used for the on-screen preview. */
+export function LabelPages({ sizeId, children, preview }: { sizeId?: string; children: ReactNode; preview?: boolean }) {
+  const s = labelSize(sizeId);
+  return (
+    <div className={`labels${s.h <= 30 ? ' short' : ''}${preview ? ' preview' : ''}`} style={{ '--lw': `${s.w}mm`, '--lh': `${s.h}mm` } as React.CSSProperties}>
+      {children}
+    </div>
+  );
 }
 
 export type LabelData = { name: string; age?: number; room: string; allergies?: string; medical?: string; parent: string; day: string; code: string; qr: string };

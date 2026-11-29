@@ -107,7 +107,7 @@ export function KidsProvider({ children }: { children: ReactNode }) {
     printing.current = true;
     await printNode(jobs.map((x) => (
       <LabelSheet key={x.f.id} family={x.f} entries={data.entries} rooms={data.rooms} label={data.label} date={data.date} only={x.waiting.map((e) => e.kidId)} withPass={x.withPass} />
-    )));
+    )), data.label.size);
     const ok = await act({ action: 'markPrinted', kidIds: jobs.flatMap((x) => x.waiting.map((e) => e.kidId)) });
     if (!ok) { setStation(false); toast('The print station stopped. Check the connection and start it again.'); }
     printing.current = false;
@@ -116,7 +116,7 @@ export function KidsProvider({ children }: { children: ReactNode }) {
   const reprint = useCallback((fid: string) => {
     if (!data) return;
     const f = data.families.find((x) => x.id === fid);
-    if (f) printNode(<LabelSheet family={f} entries={data.entries} rooms={data.rooms} label={data.label} date={data.date} />);
+    if (f) printNode(<LabelSheet family={f} entries={data.entries} rooms={data.rooms} label={data.label} date={data.date} />, data.label.size);
   }, [data]);
 
   const lead = !!data && (data.me.level === 'admin' || data.me.level === 'lead');

@@ -81,7 +81,7 @@ export function KioskStation() {
       if (printsHere) {
         // The pickup pass prints with the family's first labels of the day.
         const firstTime = r.entries.every((e) => r.checkedIn.includes(e.kidId));
-        printNode(<LabelSheet family={r.family} entries={r.entries} rooms={r.rooms} label={r.label} date={r.date} only={r.checkedIn} withPass={firstTime} />);
+        printNode(<LabelSheet family={r.family} entries={r.entries} rooms={r.rooms} label={r.label} date={r.date} only={r.checkedIn} withPass={firstTime} />, r.label.size);
       }
     } catch (e) {
       setError((e as Error).message);

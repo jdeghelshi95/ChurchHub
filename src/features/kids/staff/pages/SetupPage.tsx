@@ -2,10 +2,12 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Card, PageHeader } from '@/components/ui/Card';
 import { ConfirmButton } from '@/components/ui/ConfirmButton';
-import { Checkbox, Field, Input } from '@/components/ui/Field';
+import { Checkbox, Field, Input, Select } from '@/components/ui/Field';
 import { PrinterIcon } from '@/components/ui/icons';
 import { dayName } from '@/lib/dates';
-import { ChildLabel, printNode } from '../../shared/print';
+import { ChildLabel, LabelPages, printNode } from '../../shared/print';
+import { PrinterHelp } from '../../shared/PrinterHelp';
+import { LABEL_SIZES, DEFAULT_LABEL_SIZE } from '../../../../../shared/labels.js';
 import { Qr, passText } from '../../shared/qr';
 import type { LabelDesign, Room } from '../../types';
 import { useKids } from '../KidsContext';
@@ -57,27 +59,34 @@ export function SetupPage() {
 
       <Card title="Label design" description="Choose what prints on each child’s label. The name, pickup code and QR code always print.">
         <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); act({ action: 'setLabel', label }, 'Label design saved.'); }}>
+          <Field label="Label size" htmlFor="labsize" hint="The Brother DK roll in the printer. Set the printer’s paper size on the computer to the same roll.">
+            <Select id="labsize" value={label.size || DEFAULT_LABEL_SIZE} onChange={(e) => setLabel({ ...label, size: e.target.value })}>
+              {LABEL_SIZES.map((s) => <option key={s.id} value={s.id}>{s.roll} · {s.name}</option>)}
+            </Select>
+          </Field>
           <Field label="Top line" htmlFor="labhead"><Input id="labhead" maxLength={40} placeholder="For example: your church or ministry name" value={label.header} onChange={(e) => setLabel({ ...label, header: e.target.value })} /></Field>
           <div className="grid grid-cols-2 gap-x-4 sm:grid-cols-3">
             {FLAGS.map(([k, l]) => <Checkbox key={k} label={l} checked={!!label[k]} onChange={(e) => setLabel({ ...label, [k]: e.target.checked })} />)}
           </div>
           <Field label="Bottom line" htmlFor="labfoot"><Input id="labfoot" maxLength={60} placeholder="For example: Return this label at pickup" value={label.footer} onChange={(e) => setLabel({ ...label, footer: e.target.value })} /></Field>
           <div>
-            <p className="mb-2 text-xs font-medium text-gray-500">Preview</p>
-            <div className="overflow-x-auto rounded-xl bg-gray-100 p-4 dark:bg-white/5 [&_.label]:mx-auto [&_.label]:rounded [&_.label]:shadow-md"><ChildLabel o={label} d={sample} /></div>
+            <p className="mb-2 text-xs font-medium text-gray-500">Preview, at real size</p>
+            <div className="overflow-x-auto rounded-xl bg-gray-100 p-4 dark:bg-white/5"><LabelPages sizeId={label.size} preview><ChildLabel o={label} d={sample} /></LabelPages></div>
           </div>
           <div className="flex flex-wrap gap-2">
             <Button variant="primary" type="submit">Save label design</Button>
-            <Button onClick={() => printNode(<ChildLabel o={label} d={sample} />)}><PrinterIcon className="size-4.5" />Print a test label</Button>
+            <Button onClick={() => printNode(<ChildLabel o={label} d={sample} />, label.size)}><PrinterIcon className="size-4.5" />Print a test label</Button>
           </div>
         </form>
       </Card>
+
+      <PrinterHelp />
 
       <Card title="Door poster" description="Print this for the door. Parents scan it with their phone camera to register and check in their kids.">
         <Qr text={link} className="mx-auto block w-48 rounded-2xl bg-white p-3 shadow-md [&_svg]:h-auto [&_svg]:w-full" />
         <p className="mt-3 text-center text-sm break-all text-gray-500">{link}</p>
         <Button className="mt-3" onClick={() => printNode(
-          <div className="poster"><h1>Kids Ministry check-in</h1><p>Scan with your phone camera to register and check in your kids.</p><Qr text={link} /><p>{link}</p></div>,
+          <div className="poster"><h1>Kids Ministry check-in</h1><p>Scan with your phone camera to register and check in your kids.</p><Qr text={link} /><p>{link}</p></div>, null,
         )}><PrinterIcon className="size-4.5" />Print poster</Button>
       </Card>
     </>
