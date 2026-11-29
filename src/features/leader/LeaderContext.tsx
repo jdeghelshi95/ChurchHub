@@ -112,6 +112,8 @@ export function LeaderProvider({ children }: { children: ReactNode }) {
     try {
       const d = await post<LeaderData>('/api/leader', { action: 'setupAdmin', ...fields }, headers());
       if (!d.adminToken) return null;
+      // Store the new login before dropping the leader code, so there's never a moment with neither.
+      memberToken.set(d.adminToken);
       leaderCode.clear();
       setCode(null);
       receive(d);

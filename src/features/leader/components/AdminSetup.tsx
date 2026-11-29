@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Field, Input, Select } from '@/components/ui/Field';
 import { AlertIcon } from '@/components/ui/icons';
@@ -17,6 +17,11 @@ export function AdminSetup() {
   const { data, setupAdmin } = useLeaderData();
   const { replaceToken } = useMember();
   const toast = useToast();
+  // After the reload that follows setup, say how to sign in from now on.
+  useEffect(() => {
+    const done = storage.get('adminSetupDone', sessionStorage);
+    if (done) { storage.remove('adminSetupDone', sessionStorage); toast(`You’re set up. From now on, sign in with ${done} and your password.`); }
+  }, [toast]);
   const [open, setOpen] = useState(false);
   const [later, setLater] = useState(() => storage.get('adminSetupLater', sessionStorage) === '1');
   const [f, setF] = useState({ personId: '', name: '', username: '', password: '', again: '' });
@@ -29,10 +34,11 @@ export function AdminSetup() {
     if (f.password !== f.again) return toast('The passwords don’t match.');
     setBusy(true);
     const r = await setupAdmin({ personId: f.personId === NEW ? '' : f.personId, name: f.name, username: f.username, password: f.password });
-    setBusy(false);
-    if (!r) return;
+    if (!r) return setBusy(false);
+    // Save the new login and reopen the dashboard fresh with it, rather than switching sign-ins mid-page.
     replaceToken(r.token);
-    toast(`You’re set up. From now on, sign in with ${r.username} and your password.`);
+    storage.set('adminSetupDone', r.username, sessionStorage);
+    location.assign('/leader');
   };
 
   return (
