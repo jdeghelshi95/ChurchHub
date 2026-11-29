@@ -17,7 +17,9 @@ export function drawLabel(item: LabelItem, design: LabelDesign, media: Media): {
   const c = canvas.getContext('2d')!;
   const mm = (n: number) => n * DOTS_PER_MM;
   const short = H <= mm(30);
-  const scale = (design.big ? 1.2 : 1) * (short ? 0.85 : 1);
+  // Text and the QR code grow with the label: a 62 mm tall label prints everything half as big again.
+  const grow = short ? 0.85 : Math.min(1.5, Math.max(1, H / mm(40)));
+  const scale = (design.big ? 1.2 : 1) * grow;
   c.fillStyle = '#fff';
   c.fillRect(0, 0, W, H);
   c.fillStyle = '#000';
@@ -26,8 +28,8 @@ export function drawLabel(item: LabelItem, design: LabelDesign, media: Media): {
 
   const pad = mm(short ? 1.5 : 2.5);
   // The QR code and pickup code on the right.
-  const codeH = mm(short ? 3.8 : 4.6);
-  const qrSize = Math.min(mm(22), H - pad * 2 - codeH - mm(1));
+  const codeH = mm(short ? 3.8 : 4.6 * grow);
+  const qrSize = Math.min(mm(22 * grow), H - pad * 2 - codeH - mm(1));
   const qrX = W - pad - qrSize;
   const qrY = Math.max(pad, (H - qrSize - codeH - mm(1)) / 2);
   drawQr(c, item.qr, qrX, qrY, qrSize);

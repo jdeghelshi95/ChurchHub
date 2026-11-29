@@ -81,6 +81,15 @@
 .labels.short .lwarn { margin-block: .4mm; padding: 0 1mm; }
 .labels.short .lcode svg { width: calc(var(--lh) - 8mm); }
 .labels.short .lcode b { font-size: 11pt; }
+/* 62 mm tall labels, printed sideways: everything half as big again. */
+.labels.tall .label { padding: 3mm 4mm; gap: 4mm; font-size: 13pt; }
+.labels.tall .lhead { font-size: 11pt; }
+.labels.tall .lname { font-size: 30pt; }
+.labels.tall .lsmall { font-size: 10.5pt; }
+.labels.tall .lcode svg { width: 33mm; }
+.labels.tall .lcode b { font-size: 19pt; }
+.labels.tall .label.big { font-size: 15pt; }
+.labels.tall .label.big .lname { font-size: 38pt; }
 /* The on-screen preview: drawn at real size with a dashed edge. */
 .labels.preview { display: grid; justify-items: center; }
 .labels.preview .label { outline: 1px dashed #9ca3af; border-radius: 2mm; box-shadow: 0 4px 14px rgb(0 0 0 / .12); }

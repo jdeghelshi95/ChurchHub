@@ -29,11 +29,11 @@ export function printNode(node: ReactNode, sizeId?: string | null) {
   return new Promise<void>((done) => setTimeout(() => { window.print(); done(); }, 60));
 }
 
-/** Sizes the labels inside it to one roll. Short labels (29 mm) use a tighter layout. Also used for the on-screen preview. */
+/** Sizes the labels inside it to one roll. Short labels (29 mm) use a tighter layout; tall ones (62 mm) print bigger. Also used for the on-screen preview. */
 export function LabelPages({ sizeId, children, preview }: { sizeId?: string; children: ReactNode; preview?: boolean }) {
   const s = labelSize(sizeId);
   return (
-    <div className={`labels${s.h <= 30 ? ' short' : ''}${preview ? ' preview' : ''}`} style={{ '--lw': `${s.w}mm`, '--lh': `${s.h}mm` } as React.CSSProperties}>
+    <div className={`labels${s.h <= 30 ? ' short' : s.h >= 55 ? ' tall' : ''}${preview ? ' preview' : ''}`} style={{ '--lw': `${s.w}mm`, '--lh': `${s.h}mm` } as React.CSSProperties}>
       {children}
     </div>
   );

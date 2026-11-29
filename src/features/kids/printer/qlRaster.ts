@@ -22,7 +22,7 @@ export type Media = {
 
 /** The DK rolls the label design supports, by the ids in shared/labels.js. */
 export const MEDIA: Record<string, Media> = {
-  c62: { id: 'c62', kind: 'endless', tapeW: 62, tapeL: 0, across: 696, lines: 0, rightMargin: 12, feedMargin: 35, rotate: false, lengthMm: 40 },
+  c62: { id: 'c62', kind: 'endless', tapeW: 62, tapeL: 0, across: 696, lines: 0, rightMargin: 12, feedMargin: 35, rotate: true, lengthMm: 100 },
   c29: { id: 'c29', kind: 'endless', tapeW: 29, tapeL: 0, across: 306, lines: 0, rightMargin: 6, feedMargin: 35, rotate: true, lengthMm: 90 },
   d1201: { id: 'd1201', kind: 'diecut', tapeW: 29, tapeL: 90, across: 306, lines: 991, rightMargin: 6, feedMargin: 0, rotate: true },
   d1209: { id: 'd1209', kind: 'diecut', tapeW: 62, tapeL: 29, across: 696, lines: 271, rightMargin: 12, feedMargin: 0, rotate: false },
