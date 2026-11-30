@@ -116,16 +116,23 @@ export function EmailSignIn({ message = '', next = '' }: { message?: string; nex
     );
   }
 
+  const needEmail = () => { if (!email) { setError('Enter your email address first.'); return false; } return true; };
   return (
-    <AuthLayout title="Sign in to Church Hub" subtitle="Admins, staff, volunteers and parents all sign in here. We’ll email you a sign-in link or code; no password needed."
+    <AuthLayout title="Sign in to Church Hub" subtitle="Admins, staff, volunteers and parents all sign in here."
       footer={<Link to="/start" className="text-xs font-medium text-gray-500 hover:underline">Church not on Church Hub? Bring it here</Link>}>
-      <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); send('link'); }}>
+      <form className="grid gap-4" onSubmit={(e) => run(e, async () => done(await accountApi.passwordLogin(email, password)))}>
         <Field label="Email" htmlFor="si-email"><Input id="si-email" type="email" autoComplete="email" required autoFocus value={email} onChange={(e) => setEmail(e.target.value.trim())} /></Field>
+        <Field label="Password" htmlFor="si-pass"><Input id="si-pass" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
         <ErrorText>{error}</ErrorText>
-        <Button variant="primary" type="submit" disabled={busy}>Email me a sign-in link</Button>
-        <Button disabled={busy || !email} onClick={() => send('code')}>Email me a code</Button>
-        <Button variant="ghost" disabled={busy || !email} onClick={() => { setError(''); setStep('password'); }}>I have a password</Button>
+        <Button variant="primary" type="submit" disabled={busy}>Sign in</Button>
       </form>
+      <div className="mt-6 grid gap-3 border-t border-gray-200 pt-6 dark:border-white/10">
+        <p className="text-center text-sm text-gray-500 dark:text-gray-400">No password? We’ll email you a way in.</p>
+        <div className="grid grid-cols-2 gap-3">
+          <Button disabled={busy} onClick={() => needEmail() && send('link')}>Email me a link</Button>
+          <Button disabled={busy} onClick={() => needEmail() && send('code')}>Email me a code</Button>
+        </div>
+      </div>
     </AuthLayout>
   );
 }
