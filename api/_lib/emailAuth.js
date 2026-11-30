@@ -33,8 +33,8 @@ export async function sendCode(email, back = '') {
   if (testMode()) return;
   const r = await call(`otp${back ? `?redirect_to=${encodeURIComponent(back)}` : ''}`, { email, create_user: true });
   if (r.ok) return;
-  if (r.status === 429) throw err(429, 'Too many codes were sent just now. Wait a few minutes and try again.');
-  console.error('Supabase otp', r.status, r.json);
+  console.warn('sign-in email not sent', r.status, r.json?.error_code || r.json?.code || '', r.json?.msg || '');
+  if (r.status === 429) throw err(429, 'Too many sign-in emails were sent just now. Wait a few minutes, or sign in with your password.');
   throw err(502, 'We couldn’t send the code. Check the email address and try again.');
 }
 
@@ -57,6 +57,7 @@ export async function checkCode(email, code) {
   }
   const r = await call('verify', { type: 'email', email, token });
   if (!r.ok || !r.json?.user?.id) {
+    console.warn('sign-in code refused', r.status, r.json?.error_code || r.json?.code || '', r.json?.msg || r.json?.error_description || '');
     if (r.status === 429) throw err(429, 'Too many tries. Wait a few minutes and try again.');
     throw err(401, 'That code isn’t right, or it has expired. Check the newest email, or send a new code.');
   }
@@ -87,6 +88,7 @@ export async function checkPassword(email, password) {
   }
   const r = await call('token?grant_type=password', { email, password });
   if (!r.ok || !r.json?.user?.id) {
+    console.warn('sign-in password refused', r.status, r.json?.error_code || r.json?.code || '', r.json?.msg || r.json?.error_description || '');
     if (r.status === 429) throw err(429, 'Too many tries. Wait a few minutes and try again.');
     throw err(401, 'That email and password don’t match. Try again, or sign in with a code instead.');
   }

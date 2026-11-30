@@ -18,6 +18,14 @@ async function signedIn(user) {
 
 export default route(async (req, res, body) => {
   const { action } = body;
+  if (['emailStart', 'emailVerify', 'emailLink', 'passwordLogin', 'enter'].includes(action)) {
+    try { return await handle(req, res, body); } catch (e) { console.warn(`sign-in step ${action} failed`, e.status || 500, e.message); throw e; }
+  }
+  return handle(req, res, body);
+}, { shared: true });
+
+async function handle(req, res, body) {
+  const { action } = body;
 
   // ----- Finding a church (no sign-in needed) -----
   if (action === 'searchOrgs') {
@@ -114,4 +122,4 @@ export default route(async (req, res, body) => {
   }
 
   return bad(res, 400, 'Unknown action.');
-}, { shared: true });
+}

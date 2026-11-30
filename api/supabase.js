@@ -46,6 +46,18 @@ async function signIn() {
   }
 }
 
+async function ownerCheck(client) {
+  const email = String(process.env.OWNER_ADMIN_EMAIL || '').trim().toLowerCase();
+  if (!email) return { set: false };
+  const [u] = (await client.query(`select id, email_confirmed_at is not null as confirmed, encrypted_password is not null and encrypted_password <> '' as has_password,
+      last_sign_in_at, banned_until from auth.users where lower(email) = $1`, [email])).rows;
+  if (!u) return { user: false };
+  const [m] = (await client.query(`select m.status, m.role, c.legacy_id as church, mb.legacy_id as person, mb.app_role
+      from memberships m join churches c on c.id = m.church_id left join members mb on mb.id = m.member_id where m.user_id = $1`, [u.id])).rows;
+  const [p] = (await client.query(`select name <> '' as named from profiles where user_id = $1`, [u.id])).rows;
+  return { user: true, confirmed: u.confirmed, hasPassword: u.has_password, lastSignIn: u.last_sign_in_at, banned: !!u.banned_until, profile: !!p, named: !!p?.named, membership: m || null };
+}
+
 export default async function handler(req, res) {
   res.setHeader('cache-control', 'no-store');
   const url = process.env.POSTGRES_DATA_POSTGRES_URL_NON_POOLING;
@@ -70,6 +82,7 @@ export default async function handler(req, res) {
       tables: tables.length,
       withoutRowSecurity: tables.filter((t) => !t.relrowsecurity).map((t) => t.relname),
       signIn: await signIn(),
+      ...(req.query?.check === '1' ? { owner: await ownerCheck(client) } : {}),
     });
   } catch (e) {
     return res.status(500).json({ error: e.message });
