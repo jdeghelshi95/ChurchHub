@@ -60,7 +60,7 @@ export function MemberSignIn() {
   }
 
   return (
-    <AuthLayout logo subtitle="Every team’s schedule in one place."
+    <AuthLayout logo title="Sign in to your account" subtitle={<>New to Church Hub? <Link to="/join" className="font-semibold text-accent-600 hover:text-accent-500 dark:text-accent-400">Find your church</Link></>}
       footer={<>
         <Link to="/parent" className="w-full rounded-xl bg-white px-4 py-3 text-center text-sm font-semibold text-gray-900 shadow-sm ring-1 ring-gray-300 hover:bg-gray-50 dark:bg-white/10 dark:text-white dark:ring-white/10">Parents: check in my kids</Link>
         <Link to="/leader" className="text-sm font-medium text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200">Leader sign-in</Link>

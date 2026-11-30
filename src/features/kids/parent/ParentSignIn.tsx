@@ -43,7 +43,7 @@ export function ParentSignIn({ message, onSignedIn }: { message: string; onSigne
   if (verify) return <CodeStep verify={verify} api={parentApi.code} onDone={onSignedIn} onCancel={() => { setVerify(null); setMode('login'); setF({ ...f, pin: '' }); }} who="the Kids Ministry check-in desk" />;
 
   return (
-    <AuthLayout logo subtitle="Kids Ministry check-in for parents."
+    <AuthLayout logo title="Kids Ministry check-in" subtitle="For parents: sign in, or register your family."
       footer={<>
         <Button variant="link" onClick={() => { setMode(reg || claim ? 'login' : 'register'); setError(''); }}>{reg || claim ? 'Back to sign in' : 'New here? Register your family.'}</Button>
         <Link to="/signin" className="text-sm font-medium text-gray-500 hover:text-gray-800 dark:text-gray-400">Volunteer sign-in</Link>
