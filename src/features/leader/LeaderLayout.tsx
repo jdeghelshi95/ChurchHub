@@ -19,7 +19,9 @@ export function LeaderLayout({ ministry = 'production' }: { ministry?: TeamId })
 
 function Dashboard({ ministry }: { ministry: TeamId }) {
   const { isAdmin, data, act, signOut } = useLeaderData();
-  const nav = visibleNav(isAdmin);
+  // Waiting join requests show as a badge on People & numbers.
+  const waiting = data?.joins?.length || 0;
+  const nav = visibleNav(isAdmin).map((s) => ({ ...s, pages: s.pages.map((p) => (p.path === 'people' ? { ...p, count: waiting } : p)) }));
   const { pathname } = useLocation();
   const go = useNavigate();
   const page = pathname.split('/')[2] || '';
