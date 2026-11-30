@@ -7,6 +7,7 @@
 import { randomBytes } from 'node:crypto';
 import { q } from './db.js';
 import { read, write, updateJson, currentOrg, forOrg, findOrg, orgCard, load, pinPath, makeToken, nextPersonId } from './store.js';
+import { importFromBlob } from './blobImport.js';
 
 const famPath = (id) => `kids/families/${id}.json`;
 const err = (status, message) => Object.assign(new Error(message), { status });
@@ -121,6 +122,7 @@ export async function enterOrg(account, orgId) {
   if (!org) throw err(404, 'That church isn’t on Church Hub any more.');
   if (org.status === 'paused') throw err(403, `${org.name} isn’t available on Church Hub right now.`);
   if (m?.status !== 'approved') throw err(403, m?.status === 'pending' ? 'Your request is waiting for a leader to approve it.' : 'Ask to join this church first.');
+  if (org.legacy && !(await importFromBlob(org.id))) throw err(503, 'Church Hub is moving to its new home. Try again in a minute.');
   return forOrg(org, async () => {
     if (m.family_id) {
       const fam = await read(famPath(m.family_id));

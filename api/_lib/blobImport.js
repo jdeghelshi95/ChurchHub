@@ -11,6 +11,9 @@ export async function importFromBlob(orgId) {
   if (done.has(orgId)) return true;
   const row = (await q('select status from blob_imports where org_id = $1', [orgId]))[0];
   if (row?.status === 'done') { done.add(orgId); return true; }
+  // Only the live site copies. A preview build shares the database, and copying from it early would miss
+  // anything saved on the live site afterwards, so a preview waits until the live site has done it.
+  if (process.env.VERCEL && process.env.VERCEL_ENV !== 'production') return false;
   // Only one request copies. Another that finds a copy running waits for it, then carries on.
   const claimed = !row && (await q(`insert into blob_imports (org_id, status) values ($1, 'running') on conflict do nothing returning 1`, [orgId])).length;
   if (!claimed) {

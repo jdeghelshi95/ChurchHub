@@ -102,8 +102,8 @@ function seedMonths() {
 
 export async function load() {
   let [people, months] = await Promise.all([read('people.json'), read('months.json')]);
-  // Only the first church starts with sample data (for testing); a new church starts empty.
-  const sample = currentOrg().legacy;
+  // Only the first church starts with sample data, and only in local tests; every church on Vercel starts empty.
+  const sample = currentOrg().legacy && !process.env.VERCEL;
   if (!people) { people = sample ? seedPeople() : []; await write('people.json', people); }
   if (!months) { months = sample ? seedMonths() : {}; await write('months.json', months); }
   if (addMissingRoles(structuredClone(months))) months = await updateJson('months.json', addMissingRoles);
