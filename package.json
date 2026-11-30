@@ -26,6 +26,7 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc"
+    "typecheck": "tsc",
+    "test:schema": "node supabase/tests/schema.test.mjs"
   }
 }
