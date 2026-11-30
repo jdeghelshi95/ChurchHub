@@ -3,6 +3,7 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { route, allOrgs, updateOrg } from './_lib/store.js';
 import { q } from './_lib/db.js';
+import { peopleCounts } from './_lib/peopleTable.js';
 import { TIERS } from '../shared/tiers.js';
 import { stateCode } from './_lib/places.js';
 
@@ -13,7 +14,7 @@ async function overview() {
   const [orgs, counts, people] = await Promise.all([
     allOrgs(),
     q(`select org_id, count(*) filter (where status = 'approved')::int as members, count(*) filter (where status = 'pending')::int as waiting from memberships group by org_id`),
-    q(`select org_id, jsonb_array_length(data)::int as people from org_docs where path = 'people.json' and jsonb_typeof(data) = 'array'`),
+    peopleCounts(),
   ]);
   const by = (rows) => Object.fromEntries(rows.map((r) => [r.org_id, r]));
   const c = by(counts), p = by(people);

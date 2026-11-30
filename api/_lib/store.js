@@ -3,6 +3,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { PEOPLE, SCHEDULE } from './seed.js';
 import { q } from './db.js';
 import { importFromBlob } from './blobImport.js';
+import { readPeople, savePeople } from './peopleTable.js';
 
 import { ROLES, MONDAY_ROLES, GROUP, SHIRT_SIZES, DAY_BIT, SETUP_TIME } from '../../shared/roles.js';
 
@@ -38,7 +39,11 @@ export const forOrg = (org, fn) => orgContext.run({ org }, fn);
 // or 'answers/p12.json'. They move into their own tables area by area; the names stay the same meanwhile.
 // Saving {} is how a record is cleared, as before.
 
+// The people list lives in its own tables; the rest of the server still reads and saves it as 'people.json'.
+const PEOPLE_DOC = 'people.json';
+
 export async function read(path) {
+  if (path === PEOPLE_DOC) { const { list } = await readPeople(currentOrg().id); return list.length ? list : null; }
   const rows = await q('select data from org_docs where org_id = $1 and path = $2', [currentOrg().id, path]);
   return rows[0]?.data ?? null;
 }
@@ -53,7 +58,8 @@ const saveDoc = (path, data) => q(
 );
 
 export async function write(path, data) {
-  await saveDoc(path, data);
+  if (path === PEOPLE_DOC) await savePeople(currentOrg().id, Array.isArray(data) ? data : []);
+  else await saveDoc(path, data);
   await bump(path);
 }
 
@@ -66,6 +72,15 @@ export async function readFolder(prefix) {
 /** Reads, changes and saves one record. If someone else saved it first, it starts over so neither change is lost. */
 export async function updateJson(path, change) {
   const org = currentOrg().id;
+  if (path === PEOPLE_DOC) {
+    for (let i = 0; ; i++) {
+      const { list, rev } = await readPeople(org);
+      change(list);
+      if (await savePeople(org, list, rev)) { await bump(path); return list; }
+      if (i >= 8) throw new Error('Too many people saved this at once. Try again.');
+      await new Promise((res) => setTimeout(res, 30 + Math.random() * 120));
+    }
+  }
   for (let i = 0; ; i++) {
     const row = (await q('select data, version from org_docs where org_id = $1 and path = $2', [org, path]))[0];
     const data = row?.data ?? {};

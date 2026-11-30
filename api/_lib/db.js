@@ -5,6 +5,31 @@
 // new migration at the end; never edit one that has already run.
 import { neon } from '@neondatabase/serverless';
 
+/**
+ * Moves any church's old people list (a record named people.json) into the people tables, and keeps the old
+ * list as archive/people.json. Runs in migration 2, and again after a church's files are copied from Blob.
+ */
+export const PEOPLE_FROM_DOCS = [
+  `insert into people (org_id, id, name, number, username, phone, access, account_id, theme, kids_role, band_role, band_part, extra, position)
+   select d.org_id, p->>'id', coalesce(p->>'name', ''), coalesce(p->>'number', ''), p->>'username', p->>'phone', p->>'access',
+          (select a.id from accounts a where a.id = p->>'accountId'), p->>'theme', p->'kids'->>'role', p->'band'->>'role', p->'band'->>'part',
+          p - array['id', 'name', 'number', 'username', 'phone', 'access', 'accountId', 'theme', 'kids', 'band', 'roles'], (e.ord - 1)::int
+   from org_docs d cross join lateral jsonb_array_elements(d.data) with ordinality as e(p, ord)
+   join organizations o on o.id = d.org_id
+   where d.path = 'people.json' and jsonb_typeof(d.data) = 'array' and p ? 'id'
+   on conflict (org_id, id) do nothing`,
+  `insert into person_teams (org_id, person_id, team, days)
+   select d.org_id, p->>'id', r.key, r.value
+   from org_docs d cross join lateral jsonb_array_elements(d.data) as e(p)
+   cross join lateral jsonb_each_text(case when jsonb_typeof(p->'roles') = 'object' then p->'roles' else '{}'::jsonb end) as r
+   join organizations o on o.id = d.org_id
+   where d.path = 'people.json' and jsonb_typeof(d.data) = 'array' and p ? 'id'
+   on conflict do nothing`,
+  `insert into org_docs (org_id, path, data) select org_id, 'archive/people.json', data from org_docs where path = 'people.json'
+   on conflict (org_id, path) do update set data = excluded.data`,
+  `delete from org_docs where path = 'people.json'`,
+];
+
 export const MIGRATIONS = [
   // 1. Churches, profiles and who belongs where, plus each church's records while they move into tables.
   [
@@ -65,6 +90,40 @@ export const MIGRATIONS = [
       started_at timestamptz not null default now(),
       finished_at timestamptz
     )`,
+  ],
+  // 2. People and the teams they serve on, moved out of each church's people list into tables.
+  [
+    `create table if not exists people (
+      org_id text not null references organizations (id) on delete cascade,
+      id text not null,
+      name text not null,
+      number text not null default '',
+      username text,
+      phone text,
+      access text,
+      account_id text references accounts (id) on delete set null,
+      theme text,
+      kids_role text,
+      band_role text,
+      band_part text,
+      extra jsonb not null default '{}'::jsonb,
+      position int not null default 0,
+      primary key (org_id, id)
+    )`,
+    `create index if not exists people_number on people (org_id, number)`,
+    `create index if not exists people_username on people (org_id, lower(username))`,
+    `create index if not exists people_account on people (account_id)`,
+    `create table if not exists person_teams (
+      org_id text not null,
+      person_id text not null,
+      team text not null,
+      days text not null,
+      primary key (org_id, person_id, team),
+      foreign key (org_id, person_id) references people (org_id, id) on delete cascade
+    )`,
+    // Changes to a church's people are checked against this, so two saves at once can't undo each other.
+    `alter table organizations add column if not exists people_rev text not null default ''`,
+    ...PEOPLE_FROM_DOCS,
   ],
 ];
 

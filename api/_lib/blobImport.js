@@ -2,7 +2,7 @@
 // after the database is set up. One request does the copying while any others wait. Records already in the
 // database are never overwritten, so running it twice changes nothing.
 import { list, get } from '@vercel/blob';
-import { q, tx } from './db.js';
+import { q, tx, PEOPLE_FROM_DOCS } from './db.js';
 
 let done = new Set();
 
@@ -58,6 +58,8 @@ async function copy(orgId) {
       files += batch.length;
     }
   }
+  // The copied people list moves into the people tables, like every church's did.
+  for (const s of PEOPLE_FROM_DOCS) await q(s);
   await q(`update blob_imports set status = 'done', files = $2, finished_at = now() where org_id = $1`, [orgId, files]);
   done.add(orgId);
   return true;
