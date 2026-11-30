@@ -265,7 +265,7 @@ create unique index checkins_active_child on checkins (event_id, child_id) where
 create index checkins_church_event on checkins (church_id, event_id);
 
 -- Draws a fresh code from the safe alphabet with a secure random generator.
-create or replace function new_pickup_code() returns text language sql volatile as $$
+create or replace function new_pickup_code() returns text language sql volatile set search_path = public, extensions as $$
   select string_agg(substr('23456789ABCDEFGHJKMNPQRSTUVWXYZ', (get_byte(b, i) % 31) + 1, 1), '')
   from (select gen_random_bytes(4) b) r, generate_series(0, 3) i
 $$;
