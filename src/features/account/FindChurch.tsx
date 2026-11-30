@@ -5,7 +5,8 @@ import { ChurchIcon } from '@/components/ui/icons';
 import { accountApi, placeOf, type OrgCard } from './accountApi';
 
 /** Search for a church by zip code, city or state (or its name), then pick it from the results. */
-export function FindChurch({ onPick, pickLabel = 'Choose', exclude = [] }: { onPick: (o: OrgCard) => void; pickLabel?: string; exclude?: string[] }) {
+export function FindChurch({ onPick, pickLabel = 'Choose', exclude = [], zipFirst = false }: { onPick: (o: OrgCard) => void; pickLabel?: string; exclude?: string[]; zipFirst?: boolean }) {
+  const [more, setMore] = useState(!zipFirst);
   const [q, setQ] = useState({ zip: '', city: '', state: '', name: '' });
   const [found, setFound] = useState<OrgCard[] | null>(null);
   const [error, setError] = useState('');
@@ -22,16 +23,26 @@ export function FindChurch({ onPick, pickLabel = 'Choose', exclude = [] }: { onP
   return (
     <div className="grid gap-4">
       <form className="grid gap-3" onSubmit={search}>
-        <div className="grid grid-cols-[7rem_minmax(0,1fr)] gap-3">
-          <Field label="Zip code" htmlFor="fc-zip"><Input id="fc-zip" inputMode="numeric" autoComplete="postal-code" maxLength={5} value={q.zip} onChange={(e) => setQ({ ...q, zip: e.target.value.replace(/\D/g, '') })} /></Field>
-          <Field label="City" htmlFor="fc-city"><Input id="fc-city" autoComplete="address-level2" maxLength={60} value={q.city} onChange={(e) => setQ({ ...q, city: e.target.value })} /></Field>
-        </div>
-        <div className="grid grid-cols-[7rem_minmax(0,1fr)] gap-3">
-          <Field label="State" htmlFor="fc-state"><Input id="fc-state" autoComplete="address-level1" maxLength={20} placeholder="TX" value={q.state} onChange={(e) => setQ({ ...q, state: e.target.value })} /></Field>
-          <Field label="Church name (optional)" htmlFor="fc-name"><Input id="fc-name" maxLength={60} value={q.name} onChange={(e) => setQ({ ...q, name: e.target.value })} /></Field>
-        </div>
+        {more ? (
+          <>
+            <div className="grid grid-cols-[7rem_minmax(0,1fr)] gap-3">
+              <Field label="Zip code" htmlFor="fc-zip"><Input id="fc-zip" inputMode="numeric" autoComplete="postal-code" maxLength={5} value={q.zip} onChange={(e) => setQ({ ...q, zip: e.target.value.replace(/\D/g, '') })} /></Field>
+              <Field label="City" htmlFor="fc-city"><Input id="fc-city" autoComplete="address-level2" maxLength={60} value={q.city} onChange={(e) => setQ({ ...q, city: e.target.value })} /></Field>
+            </div>
+            <div className="grid grid-cols-[7rem_minmax(0,1fr)] gap-3">
+              <Field label="State" htmlFor="fc-state"><Input id="fc-state" autoComplete="address-level1" maxLength={20} placeholder="TX" value={q.state} onChange={(e) => setQ({ ...q, state: e.target.value })} /></Field>
+              <Field label="Church name (optional)" htmlFor="fc-name"><Input id="fc-name" maxLength={60} value={q.name} onChange={(e) => setQ({ ...q, name: e.target.value })} /></Field>
+            </div>
+          </>
+        ) : (
+          <Field label="Zip code" htmlFor="fc-zip">
+            <Input id="fc-zip" inputMode="numeric" autoComplete="postal-code" maxLength={5} placeholder="78701" autoFocus className="text-center text-2xl tracking-[.3em] tabular-nums"
+              value={q.zip} onChange={(e) => setQ({ ...q, zip: e.target.value.replace(/\D/g, '') })} />
+          </Field>
+        )}
         <ErrorText>{error}</ErrorText>
-        <Button type="submit" disabled={busy}>{busy ? 'Searching…' : 'Search'}</Button>
+        <Button type="submit" variant={zipFirst ? 'primary' : undefined} disabled={busy || (!more && q.zip.length < 3)}>{busy ? 'Searching…' : 'Search'}</Button>
+        {!more && <Button variant="link" onClick={() => setMore(true)}>Search by city, state or name instead</Button>}
       </form>
       {list && (
         <div className="grid gap-2" aria-live="polite">

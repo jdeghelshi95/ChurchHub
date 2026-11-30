@@ -19,7 +19,7 @@ function Gate({ title, children, printer }: { title: string; children: ReactNode
     if (!error) return <Loading />;
     return (
       <div className="mx-auto grid min-h-dvh max-w-md place-items-center px-4">
-        <Card title={title} description={error}><Link to="/" className="text-sm font-semibold text-accent-600">Sign in</Link></Card>
+        <Card title={title} description={error}><Link to="/signin" className="text-sm font-semibold text-accent-600">Sign in</Link></Card>
       </div>
     );
   }

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router';
+import { Link, Navigate } from 'react-router';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, Empty } from '@/components/ui/Card';
@@ -10,6 +10,7 @@ import { dayName } from '@/lib/dates';
 import { today } from '@/lib/dates';
 import { key } from '@/lib/roles';
 import { MemberSignIn } from '@/features/auth/MemberSignIn';
+import { HomePage } from '@/features/home/HomePage';
 import { useMember } from './MemberContext';
 import { memberApi } from './memberApi';
 import { AvailabilityCalendar } from './components/AvailabilityCalendar';
@@ -19,9 +20,10 @@ import { MyGuides, PasswordCard, ShirtPicker, UsernameCard } from './components/
 
 /** The volunteer's home: their dates, the lineup, days they can serve, and guides. */
 export function MemberPage() {
-  const { data, token, loading, signOut } = useMember();
+  const { data, token, loading, signOut, message } = useMember();
   const [tab, setTab] = useState<'schedule' | 'guides'>('schedule');
-  if (!token || (!data && !loading)) return <MemberSignIn />;
+  // Signed out, the home page explains Church Hub; a sign-in that just expired goes straight back to signing in.
+  if (!token || (!data && !loading)) return message ? <MemberSignIn /> : <HomePage />;
   if (!data) return <Loading />;
 
   const mine = data.months.flatMap((m) => m.services.flatMap((s) => Object.entries(s.slots).filter(([, v]) => v.me).map(([role]) => ({ date: s.date, role }))));
@@ -103,4 +105,11 @@ export function Loading() {
       <div className="size-8 animate-spin rounded-full border-2 border-accent-200 border-t-accent-600" aria-label="Loading" role="status" />
     </div>
   );
+}
+
+/** The sign-in page. Once signed in, it goes to the volunteer's home. */
+export function SignInPage() {
+  const { data, token } = useMember();
+  if (token && data) return <Navigate to="/" replace />;
+  return <MemberSignIn />;
 }

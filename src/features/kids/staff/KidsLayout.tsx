@@ -32,7 +32,7 @@ function KidsFrame() {
     if (!error) return <Loading />;
     return (
       <div className="mx-auto grid min-h-dvh max-w-md place-items-center px-4">
-        <Card title="Kids Ministry" description={error}><Link to="/" className="text-sm font-semibold text-accent-600">Back to sign-in</Link></Card>
+        <Card title="Kids Ministry" description={error}><Link to="/signin" className="text-sm font-semibold text-accent-600">Back to sign-in</Link></Card>
       </div>
     );
   }

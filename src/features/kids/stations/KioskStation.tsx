@@ -106,7 +106,7 @@ export function KioskStation() {
     return (
       <div className="mx-auto grid min-h-dvh max-w-md place-items-center px-4">
         <Card title="Self check-in" description="A Kids Ministry leader needs to start this station. Sign in on this device, then open Kids › Stations.">
-          <Link to="/" className="text-sm font-semibold text-accent-600">Sign in</Link>
+          <Link to="/signin" className="text-sm font-semibold text-accent-600">Sign in</Link>
         </Card>
       </div>
     );

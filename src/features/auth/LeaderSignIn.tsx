@@ -53,7 +53,7 @@ export function LeaderSignIn() {
     <AuthLayout
       title="Leader sign-in"
       subtitle="The team dashboard for admins and supervisors."
-      footer={<Link to="/" className="text-sm font-medium text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200">Back to volunteer sign-in</Link>}
+      footer={<Link to="/signin" className="text-sm font-medium text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200">Back to volunteer sign-in</Link>}
     >
       <Segmented className="mb-5" label="Sign in with" value={mode} onChange={(m) => { setMode(m); setError(''); }}
         options={[{ value: 'account', label: 'Username' }, { value: 'code', label: 'Leader code' }]} />

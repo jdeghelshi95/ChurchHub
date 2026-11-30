@@ -1,7 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
 import { ToastProvider } from '@/components/ui/Toast';
 import { MemberProvider } from '@/features/member/MemberContext';
-import { MemberPage } from '@/features/member/MemberPage';
+import { MemberPage, SignInPage } from '@/features/member/MemberPage';
 import { LeaderProvider } from '@/features/leader/LeaderContext';
 import { LeaderLayout } from '@/features/leader/LeaderLayout';
 import { PastoralPage } from '@/features/leader/pastoral/PastoralPage';
@@ -55,6 +55,7 @@ export function App() {
         <MemberProvider>
           <Routes>
             <Route path="/" element={<MemberPage />} />
+            <Route path="/signin" element={<SignInPage />} />
             <Route path="/leader" element={<LeaderProvider><LeaderLayout /></LeaderProvider>}>
               <Route index element={<Navigate to="schedule" replace />} />
               <Route path="pastoral" element={<PastoralPage />} />

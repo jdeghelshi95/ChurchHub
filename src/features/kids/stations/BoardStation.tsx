@@ -8,7 +8,7 @@ import { StationFrame } from './StationFrame';
 /** The live board, full screen, for a TV in the hallway or the leader's tablet. Supervisors can open it too. */
 export function BoardStation() {
   const { data, error } = useLive();
-  if (!hasStaffAuth()) return <div className="mx-auto grid min-h-dvh max-w-md place-items-center px-4"><Card title="Live board" description="Sign in on this device first."><Link to="/" className="text-sm font-semibold text-accent-600">Sign in</Link></Card></div>;
+  if (!hasStaffAuth()) return <div className="mx-auto grid min-h-dvh max-w-md place-items-center px-4"><Card title="Live board" description="Sign in on this device first."><Link to="/signin" className="text-sm font-semibold text-accent-600">Sign in</Link></Card></div>;
   if (!data) return error ? <div className="mx-auto grid min-h-dvh max-w-md place-items-center px-4"><Card title="Live board" description={error} /></div> : <Loading />;
   return <StationFrame title="Live board" wide><LiveBoard data={data} big /></StationFrame>;
 }
