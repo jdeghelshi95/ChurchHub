@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link, Navigate } from 'react-router';
 import { Button } from '@/components/ui/Button';
 import { ErrorText, Field, Input } from '@/components/ui/Field';
@@ -46,9 +46,21 @@ export function EmailSignIn({ message = '', next = '' }: { message?: string; nex
     if (!r.account.name) { accountToken.set(r.token); setSigned(r); setStep('name'); setBusy(false); return; }
     await goOn(r, next);
   };
-  const send = () => run(null, async () => { await accountApi.emailStart(email); setStep('code'); setCode(''); setNote(`We sent a sign-in code to ${email}. It may take a minute to arrive.`); setBusy(false); });
+  const send = () => run(null, async () => { await accountApi.emailStart(email); setStep('code'); setCode(''); setNote(`We emailed ${email}. Tap the sign-in link in that email, or type the code if it has one. It may take a minute to arrive.`); setBusy(false); });
 
   const back = <Button variant="link" onClick={() => { setStep('email'); setError(''); setNote(''); }}>Use a different email</Button>;
+
+  // Back from the link in the email: Supabase puts a token (or why it failed) after the # in the address.
+  const [linking] = useState(() => /access_token=|error_description=/.test(location.hash));
+  useEffect(() => {
+    if (!linking) return;
+    const h = new URLSearchParams(location.hash.slice(1));
+    history.replaceState(null, '', location.pathname + location.search);
+    const token = h.get('access_token');
+    if (!token) { setError((h.get('error_description') || 'That sign-in link didn’t work.').replace(/\+/g, ' ') + ' Send a new one.'); return; }
+    run(null, async () => done(await accountApi.emailLink(token)));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  if (linking && !error && step === 'email') return <AuthLayout title="Signing you in" subtitle="One moment."><p className="text-sm text-gray-500">Checking your sign-in link…</p></AuthLayout>;
 
   if (step === 'name') {
     return (
@@ -66,7 +78,7 @@ export function EmailSignIn({ message = '', next = '' }: { message?: string; nex
     return (
       <AuthLayout title="Check your email" subtitle={note} footer={<>{back}<Button variant="link" disabled={busy} onClick={send}>Send a new code</Button></>}>
         <form className="grid gap-4" onSubmit={(e) => run(e, async () => done(await accountApi.emailVerify(email, code)))}>
-          <Field label="Code from the email" htmlFor="si-code">
+          <Field label="Code from the email (if it has one)" htmlFor="si-code">
             <Input id="si-code" inputMode="numeric" autoComplete="one-time-code" maxLength={10} required autoFocus placeholder="123456"
               className="text-center font-mono text-2xl tracking-[.4em]" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 10))} />
           </Field>

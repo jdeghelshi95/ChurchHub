@@ -29,9 +29,9 @@ async function call(path, body, { key = anon(), method = 'POST', bearer = null }
 }
 
 /** Emails a 6-digit sign-in code (making the Supabase user the first time). */
-export async function sendCode(email) {
+export async function sendCode(email, back = '') {
   if (testMode()) return;
-  const r = await call('otp', { email, create_user: true });
+  const r = await call(`otp${back ? `?redirect_to=${encodeURIComponent(back)}` : ''}`, { email, create_user: true });
   if (r.ok) return;
   if (r.status === 429) throw err(429, 'Too many codes were sent just now. Wait a few minutes and try again.');
   console.error('Supabase otp', r.status, r.json);
@@ -61,6 +61,20 @@ export async function checkCode(email, code) {
     throw err(401, 'That code isn’t right, or it has expired. Check the newest email, or send a new code.');
   }
   return { userId: r.json.user.id, email: cleanEmail(r.json.user.email) || email };
+}
+
+/** Signs in with the link from the email: Supabase sends the person back with a token, checked here. */
+export async function checkLink(accessToken) {
+  if (testMode()) {
+    const email = cleanEmail(String(accessToken).replace(/^test:/, ''));
+    if (!String(accessToken).startsWith('test:') || !email) throw err(401, 'That sign-in link has expired or was already used. Send a new one.');
+    return { userId: await testUser(email), email };
+  }
+  if (!base() || !anon()) throw err(503, 'Sign-in isn’t set up yet. Connect Supabase in Vercel.');
+  const r = await fetch(`${base()}/auth/v1/user`, { headers: { apikey: anon(), authorization: `Bearer ${accessToken}` } });
+  const u = await r.json().catch(() => ({}));
+  if (!r.ok || !u?.id || !u.email) throw err(401, 'That sign-in link has expired or was already used. Send a new one.');
+  return { userId: u.id, email: cleanEmail(u.email) };
 }
 
 /** Signs in with a password. Returns { userId, email }, or throws. */

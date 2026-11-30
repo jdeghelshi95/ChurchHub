@@ -17,6 +17,7 @@ const signed = <T,>(body: object) => call<T>({ ...body, token: accountToken.get(
 export const accountApi = {
   emailStart: (email: string) => call<{ sent: true; email: string }>({ action: 'emailStart', email }),
   emailVerify: (email: string, code: string) => call<Signed>({ action: 'emailVerify', email, code }),
+  emailLink: (accessToken: string) => call<Signed>({ action: 'emailLink', accessToken }),
   passwordLogin: (email: string, password: string) => call<Signed>({ action: 'passwordLogin', email, password }),
   me: () => signed<AccountView>({ action: 'me' }),
   setName: (name: string) => signed<AccountView>({ action: 'setName', name }),

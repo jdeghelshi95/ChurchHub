@@ -3,7 +3,7 @@
 import { route, tokenId, tokenValid, searchOrgs, findOrg, forOrg, orgCard, createOrg, load, updateJson, nextPersonId } from './_lib/store.js';
 import { TIERS } from '../shared/tiers.js';
 import { stateCode } from './_lib/places.js';
-import { cleanEmail, sendCode, checkCode, checkPassword, setPassword } from './_lib/emailAuth.js';
+import { cleanEmail, sendCode, checkCode, checkLink, checkPassword, setPassword } from './_lib/emailAuth.js';
 import { readAccount, accountFor, accountToken, setAccountName, accountView, requestJoin, cancelJoin, enterOrg, ensureOwnerAdmin, setRecordEmail } from './_lib/accounts.js';
 
 const bad = (res, status, error) => res.status(status).json({ error });
@@ -35,8 +35,15 @@ export default route(async (req, res, body) => {
   if (action === 'emailStart') {
     const email = cleanEmail(body.email);
     if (!email) return bad(res, 400, 'Enter your email address.');
-    await sendCode(email);
+    // The email's link brings them back to the sign-in page on this site.
+    const host = String(req.headers['x-forwarded-host'] || req.headers.host || '');
+    await sendCode(email, host ? `https://${host}/signin` : '');
     return res.json({ sent: true, email });
+  }
+  if (action === 'emailLink') {
+    const token = String(body.accessToken || '');
+    if (!token) return bad(res, 400, 'That sign-in link is incomplete. Send a new one.');
+    return res.json(await signedIn(await checkLink(token)));
   }
   if (action === 'emailVerify') {
     const email = cleanEmail(body.email);

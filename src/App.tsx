@@ -43,6 +43,9 @@ import { SmsPage } from '@/features/legal/SmsPage';
 import { MyChurchesPage } from '@/features/account/AccountPages';
 import { StartChurchPage } from '@/features/account/StartChurchPage';
 import { OwnerPage } from '@/features/account/OwnerPage';
+
+// Back from an email sign-in link on any page: finish signing in on the one sign-in page.
+if (/access_token=|error_description=/.test(location.hash) && location.pathname !== '/signin') location.replace('/signin' + location.hash);
 import { SiteFooter } from '@/components/SiteFooter';
 
 // Links shared before the move to React used #leader, #parent, #kids and #band. Send them to the new pages.
