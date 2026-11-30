@@ -21,7 +21,7 @@ export const AFTER_PROFILE = 'afterProfile';
  */
 export function StartChurchPage() {
   const [tier, setTier] = useState('');
-  const [f, setF] = useState({ name: '', city: '', state: '', zip: '', email: '' });
+  const [f, setF] = useState({ name: '', address: '', city: '', state: '', zip: '', email: '' });
   const [done, setDone] = useState<OrgCard | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -89,6 +89,7 @@ export function StartChurchPage() {
         <form className="mx-auto grid w-full max-w-md gap-4 rounded-2xl bg-white p-6 shadow-sm ring-1 ring-gray-900/5 dark:bg-gray-900 dark:ring-white/10" onSubmit={submit}>
           <p className="font-semibold">Your church</p>
           <Field label="Church name" htmlFor="sc-name"><Input id="sc-name" maxLength={80} required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
+          <Field label="Street address" htmlFor="sc-address"><Input id="sc-address" autoComplete="street-address" maxLength={100} value={f.address} onChange={(e) => setF({ ...f, address: e.target.value })} /></Field>
           <Field label="City" htmlFor="sc-city"><Input id="sc-city" autoComplete="address-level2" maxLength={60} required value={f.city} onChange={(e) => setF({ ...f, city: e.target.value })} /></Field>
           <div className="grid grid-cols-2 gap-3">
             <Field label="State" htmlFor="sc-state"><Input id="sc-state" autoComplete="address-level1" maxLength={20} placeholder="TX" required value={f.state} onChange={(e) => setF({ ...f, state: e.target.value })} /></Field>

@@ -7,7 +7,7 @@ import { post } from '@/lib/api';
 import { storage } from '@/lib/storage';
 import { AuthLayout } from '@/features/auth/AuthLayout';
 
-type Org = { id: string; name: string; city: string; state: string; zip: string; tier: string; status: 'pending' | 'active' | 'paused'; legacy: boolean; contactName: string; contactEmail: string; contactPhone: string; requestedTier?: string; createdAt: string; people: number; members: number; waiting: number };
+type Org = { id: string; name: string; address: string; city: string; state: string; zip: string; tier: string; status: 'pending' | 'active' | 'paused'; legacy: boolean; contactName: string; contactEmail: string; contactPhone: string; requestedTier?: string; createdAt: string; people: number; members: number; waiting: number };
 type Overview = { tiers: { id: string; name: string; price: number }[]; orgs: Org[] };
 
 const KEY = 'ownerCode';
@@ -53,7 +53,7 @@ export function OwnerPage() {
                 <tr key={o.id} className="align-top">
                   <td className="px-3 py-3 pl-4 sm:pl-6">
                     <p className="font-medium">{o.name}</p>
-                    <p className="text-xs text-gray-500">{[o.city, o.state, o.zip].filter(Boolean).join(', ') || 'No location'} · <span className="font-mono">{o.id}</span></p>
+                    <p className="text-xs text-gray-500">{[o.address, o.city, o.state, o.zip].filter(Boolean).join(', ') || 'No location'} · <span className="font-mono">{o.id}</span></p>
                     <p className="text-xs text-gray-500">Since {new Date(o.createdAt).toLocaleDateString()}</p>
                     <Details org={o} onSave={(d) => update(o.id, d)} />
                   </td>
@@ -86,13 +86,14 @@ export function OwnerPage() {
 }
 
 /** Edits a church's name and location (people search by zip code, city or state). */
-function Details({ org, onSave }: { org: Org; onSave: (d: { name: string; city: string; state: string; zip: string }) => Promise<void> }) {
+function Details({ org, onSave }: { org: Org; onSave: (d: { name: string; address: string; city: string; state: string; zip: string }) => Promise<void> }) {
   const [open, setOpen] = useState(false);
-  const [d, setD] = useState({ name: org.name, city: org.city, state: org.state, zip: org.zip });
+  const [d, setD] = useState({ name: org.name, address: org.address || '', city: org.city, state: org.state, zip: org.zip });
   if (!open) return <Button variant="link" className="mt-1 text-xs" onClick={() => setOpen(true)}>Edit name and location</Button>;
   return (
     <form className="mt-2 grid max-w-xs gap-2" onSubmit={async (e) => { e.preventDefault(); await onSave(d); setOpen(false); }}>
       <Input aria-label="Church name" required value={d.name} onChange={(e) => setD({ ...d, name: e.target.value })} />
+      <Input aria-label="Street address" placeholder="Street address" value={d.address} onChange={(e) => setD({ ...d, address: e.target.value })} />
       <Input aria-label="City" placeholder="City" value={d.city} onChange={(e) => setD({ ...d, city: e.target.value })} />
       <div className="grid grid-cols-2 gap-2">
         <Input aria-label="State" placeholder="State" value={d.state} onChange={(e) => setD({ ...d, state: e.target.value })} />

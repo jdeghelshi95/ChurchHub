@@ -92,6 +92,7 @@ export default route(async (req, res, body) => {
   if (action === 'registerOrg') {
     const name = text(body.name, 80);
     const city = text(body.city, 60);
+    const address = text(body.address, 100);
     const state = stateCode(body.state);
     const zip = String(body.zip || '').replace(/\D/g, '').slice(0, 5);
     const email = text(body.email, 120);
@@ -100,7 +101,7 @@ export default route(async (req, res, body) => {
     if (!name) return bad(res, 400, 'Enter the church\u2019s name.');
     if (!city || !state || zip.length !== 5) return bad(res, 400, 'Enter the church\u2019s city, state and 5-digit zip code.');
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return bad(res, 400, 'Enter an email address for billing.');
-    const org = await createOrg({ name, city, state, zip, tier, status: 'pending', contactName: a.name, contactEmail: email, contactPhone: a.phone });
+    const org = await createOrg({ name, address, city, state, zip, tier, status: 'pending', contactName: a.name, contactEmail: email, contactPhone: a.phone });
     const personId = await forOrg(org, async () => {
       await load();
       let pid = '';

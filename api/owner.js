@@ -36,6 +36,7 @@ export default route(async (req, res, body) => {
     if (typeof body.listed === 'boolean') f.listed = body.listed;
     // Name and location, so people can find the church by zip code, city or state.
     for (const k of ['name', 'city']) if (typeof body[k] === 'string' && body[k].trim()) f[k] = body[k].trim().slice(0, 80);
+    if (typeof body.address === 'string') f.address = body.address.trim().slice(0, 100);
     if (typeof body.state === 'string') f.state = stateCode(body.state);
     if (typeof body.zip === 'string' && /^\d{5}$/.test(body.zip)) f.zip = body.zip;
     await updateOrg(String(body.id || ''), f);

@@ -150,7 +150,7 @@ export default route(async (req, res, body) => {
     if (!name) return res.status(400).json({ error: 'Enter the church\u2019s name.' });
     if (zip && zip.length !== 5) return res.status(400).json({ error: 'Enter a 5-digit zip code.' });
     // The dashboard's reply below shows the church as it now is.
-    Object.assign(currentOrg(), await updateOrg(currentOrg().id, { name, city: String(body.city || '').trim().slice(0, 60), state: stateCode(body.state), zip }));
+    Object.assign(currentOrg(), await updateOrg(currentOrg().id, { name, address: String(body.address || '').trim().slice(0, 100), city: String(body.city || '').trim().slice(0, 60), state: stateCode(body.state), zip }));
   } else if (action === 'requestPlan') {
     // Asks Church Hub to move the church to another plan; the owner confirms it on the owner page.
     if (!TIERS.some((t) => t.id === body.tier)) return res.status(400).json({ error: 'Choose a plan.' });

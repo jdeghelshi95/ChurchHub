@@ -3,7 +3,7 @@ import { accountToken } from '@/lib/storage';
 import type { MaybeVerify, Verify } from '@/features/auth/CodeStep';
 
 /** A church as someone searching for theirs sees it. */
-export type OrgCard = { id: string; name: string; city: string; state: string; zip: string };
+export type OrgCard = { id: string; name: string; address?: string; city: string; state: string; zip: string };
 /** One church on a profile, and where the request to join it stands. */
 export type MyChurch = OrgCard & { as: 'volunteer' | 'parent'; status: 'pending' | 'approved' | 'declined' | 'paused' };
 export type AccountView = { account: { id: string; name: string; phone: string }; churches: MyChurch[] };
@@ -28,4 +28,4 @@ export const accountApi = {
 };
 
 /** "Springfield, IL 62701" */
-export const placeOf = (o: OrgCard) => [[o.city, o.state].filter(Boolean).join(', '), o.zip].filter(Boolean).join(' ');
+export const placeOf = (o: OrgCard) => [o.address, [[o.city, o.state].filter(Boolean).join(', '), o.zip].filter(Boolean).join(' ')].filter(Boolean).join(', ');

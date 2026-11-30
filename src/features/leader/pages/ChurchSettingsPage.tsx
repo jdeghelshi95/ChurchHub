@@ -27,7 +27,7 @@ function Section({ title, description, children }: { title: string; description:
 export function ChurchSettingsPage() {
   const { data, act } = useLeaderData();
   const org = data.org!;
-  const [f, setF] = useState({ name: org.name, city: org.city, state: org.state, zip: org.zip });
+  const [f, setF] = useState({ name: org.name, address: org.address || '', city: org.city, state: org.state, zip: org.zip });
   const [choosing, setChoosing] = useState(false);
   const tier = TIERS.find((t: Tier) => t.id === org.tier) as Tier | undefined;
   const requested = TIERS.find((t: Tier) => t.id === org.requestedTier) as Tier | undefined;
@@ -42,6 +42,7 @@ export function ChurchSettingsPage() {
         <Section title="Church details" description="People find your church by these when they sign up, so keep the city, state and zip code current.">
           <form onSubmit={save} className="grid max-w-xl grid-cols-1 gap-x-6 gap-y-6 sm:grid-cols-6">
             <div className="col-span-full"><Field label="Church name" htmlFor="cs-name"><Input id="cs-name" required maxLength={80} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field></div>
+            <div className="col-span-full"><Field label="Street address" htmlFor="cs-address"><Input id="cs-address" autoComplete="street-address" maxLength={100} value={f.address} onChange={(e) => setF({ ...f, address: e.target.value })} /></Field></div>
             <div className="sm:col-span-3"><Field label="City" htmlFor="cs-city"><Input id="cs-city" autoComplete="address-level2" maxLength={60} value={f.city} onChange={(e) => setF({ ...f, city: e.target.value })} /></Field></div>
             <div className="sm:col-span-1"><Field label="State" htmlFor="cs-state"><Input id="cs-state" autoComplete="address-level1" maxLength={20} placeholder="TX" value={f.state} onChange={(e) => setF({ ...f, state: e.target.value })} /></Field></div>
             <div className="sm:col-span-2"><Field label="Zip code" htmlFor="cs-zip"><Input id="cs-zip" inputMode="numeric" autoComplete="postal-code" maxLength={5} value={f.zip} onChange={(e) => setF({ ...f, zip: e.target.value.replace(/\D/g, '') })} /></Field></div>

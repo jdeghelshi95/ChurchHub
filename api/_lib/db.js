@@ -129,6 +129,11 @@ export const MIGRATIONS = [
   [
     `alter table organizations add column if not exists requested_tier text not null default ''`,
   ],
+  // 4. A street address for each church, and Medes Church's own.
+  [
+    `alter table organizations add column if not exists address text not null default ''`,
+    `update organizations set address = '718 Central Ave', city = 'Plainfield', state = 'NJ', zip = '07060' where id = 'org_medes'`,
+  ],
 ];
 
 let client = null;

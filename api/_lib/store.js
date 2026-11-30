@@ -25,7 +25,7 @@ export function addMissingRoles(months) {
 // ----- Organizations -----
 // Church Hub serves many churches ("organizations"). Each request runs for one of them, and everything it reads
 // or saves is kept under that church's id, so churches never see each other's data.
-export const FIRST_ORG = { id: 'org_medes', name: 'Medes Church', city: '', state: '', zip: '', tier: 'base', status: 'active', legacy: true };
+export const FIRST_ORG = { id: 'org_medes', name: 'Medes Church', address: '718 Central Ave', city: 'Plainfield', state: 'NJ', zip: '07060', tier: 'base', status: 'active', legacy: true };
 /** Requests about Church Hub itself (profiles, finding a church, signing a church up). */
 export const SHARED_SCOPE = { id: 'platform', name: 'Church Hub', legacy: false, status: 'active' };
 const orgContext = new AsyncLocalStorage();
@@ -168,8 +168,8 @@ const sha = (s) => createHash('sha256').update(String(s)).digest();
 export const leaderCodeOk = (code) => !!code && currentOrg().legacy && !!process.env.LEADER_CODE && timingSafeEqual(sha(code), sha(process.env.LEADER_CODE));
 
 // ----- The list of churches -----
-const ORG_COLS = 'id, name, city, state, zip, tier, status, legacy, listed, contact_name, contact_email, contact_phone, requested_tier, created_at';
-const orgFrom = (r) => r && ({ id: r.id, name: r.name, city: r.city, state: r.state, zip: r.zip, tier: r.tier, status: r.status, legacy: r.legacy, listed: r.listed, contactName: r.contact_name, contactEmail: r.contact_email, contactPhone: r.contact_phone, requestedTier: r.requested_tier, createdAt: r.created_at });
+const ORG_COLS = 'id, name, address, city, state, zip, tier, status, legacy, listed, contact_name, contact_email, contact_phone, requested_tier, created_at';
+const orgFrom = (r) => r && ({ id: r.id, name: r.name, address: r.address || '', city: r.city, state: r.state, zip: r.zip, tier: r.tier, status: r.status, legacy: r.legacy, listed: r.listed, contactName: r.contact_name, contactEmail: r.contact_email, contactPhone: r.contact_phone, requestedTier: r.requested_tier, createdAt: r.created_at });
 // Every request looks its church up, so a short memory saves a query per request.
 const orgMemo = new Map();
 const forget = (id) => orgMemo.set(id, { at: 0, org: null });
@@ -202,15 +202,15 @@ export async function searchOrgs({ zip = '', city = '', state = '', name = '' })
 export async function createOrg(o) {
   const id = 'org_' + randomHex(5);
   await q(
-    `insert into organizations (id, name, city, state, zip, tier, status, contact_name, contact_email, contact_phone) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-    [id, o.name, o.city || '', o.state || '', o.zip || '', o.tier || 'base', o.status || 'pending', o.contactName || '', o.contactEmail || '', o.contactPhone || ''],
+    `insert into organizations (id, name, city, state, zip, tier, status, contact_name, contact_email, contact_phone, address) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+    [id, o.name, o.city || '', o.state || '', o.zip || '', o.tier || 'base', o.status || 'pending', o.contactName || '', o.contactEmail || '', o.contactPhone || '', o.address || ''],
   );
   forget(id);
   return findOrg(id);
 }
 /** Changes a church's tier, status or details. */
 export async function updateOrg(id, fields) {
-  const cols = { name: 'name', city: 'city', state: 'state', zip: 'zip', tier: 'tier', status: 'status', listed: 'listed', requestedTier: 'requested_tier' };
+  const cols = { name: 'name', address: 'address', city: 'city', state: 'state', zip: 'zip', tier: 'tier', status: 'status', listed: 'listed', requestedTier: 'requested_tier' };
   const set = Object.entries(fields).filter(([k]) => cols[k]);
   if (set.length) await q(`update organizations set ${set.map(([k], i) => `${cols[k]} = $${i + 2}`).join(', ')} where id = $1`, [id, ...set.map(([, v]) => v)]);
   forget(id);
@@ -218,7 +218,7 @@ export async function updateOrg(id, fields) {
 }
 const randomHex = (n) => [...crypto.getRandomValues(new Uint8Array(n))].map((b) => b.toString(16).padStart(2, '0')).join('');
 /** A church's public face: what someone searching for their church sees. */
-export const orgCard = (o) => ({ id: o.id, name: o.name, city: o.city || '', state: o.state || '', zip: o.zip || '' });
+export const orgCard = (o) => ({ id: o.id, name: o.name, address: o.address || '', city: o.city || '', state: o.state || '', zip: o.zip || '' });
 export function makeToken(id, salt) {
   const exp = Date.now() + TOKEN_DAYS * 864e5;
   return `${id}.${exp}.${sign(id, salt, exp)}`;
