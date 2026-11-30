@@ -1,4 +1,4 @@
-import { EmailSignIn } from '@/features/auth/EmailSignIn';
+import { GoSignIn } from '@/features/auth/EmailSignIn';
 import { Link } from 'react-router';
 import { Card, Empty, PageHeader } from '@/components/ui/Card';
 import { Loading } from '@/features/member/MemberPage';
@@ -9,7 +9,7 @@ import { StationFrame } from './StationFrame';
 /** The live board, full screen, for a TV in the hallway or the leader's tablet. Supervisors can open it too. */
 export function BoardStation() {
   const { data, error } = useLive();
-  if (!hasStaffAuth()) return <EmailSignIn next={location.pathname} />;
+  if (!hasStaffAuth()) return <GoSignIn />;
   if (!data) return error ? <div className="mx-auto grid min-h-dvh max-w-md place-items-center px-4"><Card title="Live board" description={error} /></div> : <Loading />;
   return <StationFrame title="Live board" wide><LiveBoard data={data} big /></StationFrame>;
 }

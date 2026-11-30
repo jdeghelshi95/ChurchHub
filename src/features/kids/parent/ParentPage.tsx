@@ -1,3 +1,4 @@
+import { signOutEverywhere } from '@/lib/session';
 import { useCallback, useEffect, useState } from 'react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -13,7 +14,7 @@ import { dayName } from '@/lib/dates';
 import { parentToken } from '@/lib/session';
 import { applyTheme } from '@/lib/theme';
 import { parentApi } from '../kidsApi';
-import { EmailSignIn } from '@/features/auth/EmailSignIn';
+import { GoSignIn } from '@/features/auth/EmailSignIn';
 import { ChatBox } from '../shared/ChatBox';
 import { AdultsPanel, KidBadges, KidForm } from '../shared/FamilyForms';
 import { Qr, passText } from '../shared/qr';
@@ -31,7 +32,7 @@ export function ParentPage() {
   const [edit, setEdit] = useState<string | null>(null);
 
   const receive = (d: ParentData) => { if (d.family.theme) applyTheme(d.family.theme); setData(d); };
-  const signOut = useCallback((msg = '') => { parentToken.clear(); setToken(null); setData(null); setMessage(msg); }, []);
+  const signOut = useCallback((msg = '') => { signOutEverywhere(); setToken(null); setData(null); setMessage(msg); }, []);
   const act = useCallback(async (body: { action: string } & Record<string, unknown>, done?: string) => {
     try {
       receive(await parentApi.act(body));
@@ -57,7 +58,7 @@ export function ParentPage() {
     return () => clearInterval(t);
   }, [data, edit, act]);
 
-  if (!token) return <EmailSignIn message={message} next="/parent" />;
+  if (!token) return <GoSignIn message={message} />;
   if (!data) return <Loading />;
 
   const { family, entries, rooms, reminder, unread } = data;

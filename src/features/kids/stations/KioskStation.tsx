@@ -1,4 +1,4 @@
-import { EmailSignIn } from '@/features/auth/EmailSignIn';
+import { GoSignIn } from '@/features/auth/EmailSignIn';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { CheckIcon } from '@/components/ui/icons';
@@ -102,7 +102,7 @@ export function KioskStation() {
   };
 
   // A Kids Ministry leader starts this station by signing in on it.
-  if (!hasStaffAuth()) return <EmailSignIn next={location.pathname} />;
+  if (!hasStaffAuth()) return <GoSignIn />;
 
   return (
     <StationFrame title="Self check-in" aside={printsHere && <PrinterButton />}>

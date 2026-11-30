@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Link } from 'react-router';
+import { Link, Navigate } from 'react-router';
 import { Button } from '@/components/ui/Button';
 import { ErrorText, Field, Input } from '@/components/ui/Field';
 import { accountToken, storage } from '@/lib/storage';
@@ -127,4 +127,10 @@ export function PasswordSetting() {
       <Button variant="primary" type="submit" disabled={busy} className="justify-self-start">Save password</Button>
     </form>
   );
+}
+
+/** Sends someone who needs to sign in to the one sign-in page, and brings them back here afterwards. */
+export function GoSignIn({ message = '' }: { message?: string }) {
+  if (message) storage.set('signInMessage', message, sessionStorage);
+  return <Navigate to={`/signin?next=${encodeURIComponent(location.pathname + location.search)}`} replace />;
 }

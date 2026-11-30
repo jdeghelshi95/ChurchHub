@@ -4,7 +4,7 @@ import { memberToken } from '@/lib/storage';
 import type { TeamId } from '@/lib/roles';
 import { Loading } from '@/features/member/MemberPage';
 import { memberApi } from '@/features/member/memberApi';
-import { EmailSignIn } from '@/features/auth/EmailSignIn';
+import { GoSignIn } from '@/features/auth/EmailSignIn';
 import { AdminSetup } from './components/AdminSetup';
 import { useLeader, useLeaderData } from './LeaderContext';
 import { visibleNav } from './nav';
@@ -12,7 +12,7 @@ import { visibleNav } from './nav';
 /** Signs the leader in if needed, then shows the dashboard frame and the current page. */
 export function LeaderLayout({ ministry = 'production' }: { ministry?: TeamId }) {
   const { data, needsSignIn, message } = useLeader();
-  if (needsSignIn || (!data && message)) return <EmailSignIn message={needsSignIn ? '' : message} next={location.pathname} />;
+  if (needsSignIn || (!data && message)) return <GoSignIn message={needsSignIn ? '' : message} />;
   if (!data) return <Loading />;
   return <Dashboard ministry={ministry} />;
 }

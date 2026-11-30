@@ -6,7 +6,7 @@ import { ErrorText, Input, Select } from '@/components/ui/Field';
 import { post } from '@/lib/api';
 import { accountToken } from '@/lib/storage';
 import { signOutEverywhere } from '@/lib/session';
-import { EmailSignIn } from '@/features/auth/EmailSignIn';
+import { GoSignIn } from '@/features/auth/EmailSignIn';
 import { AuthLayout } from '@/features/auth/AuthLayout';
 
 type Org = { id: string; name: string; address: string; city: string; state: string; zip: string; tier: string; status: 'pending' | 'active' | 'paused'; legacy: boolean; contactName: string; contactEmail: string; contactPhone: string; requestedTier?: string; createdAt: string; people: number; members: number; waiting: number };
@@ -26,7 +26,7 @@ export function OwnerPage() {
   };
   useEffect(() => { if (signedIn) load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!signedIn) return <EmailSignIn next="/owner" />;
+  if (!signedIn) return <GoSignIn />;
   if (!data) {
     return (
       <AuthLayout title="Church Hub owner" subtitle={error || 'Loading…'}>

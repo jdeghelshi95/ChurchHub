@@ -37,7 +37,7 @@ const FEATURES = [
   { name: 'Safe Kids check-in.', description: 'Parents check in by phone or at a kiosk, and children go home only with someone holding the matching code.', icon: QrCodeIcon },
   { name: 'Labels that print themselves.', description: 'Name labels with allergies, medical needs and food restrictions print straight to a Brother label printer.', icon: PrinterIcon },
   { name: 'Reach families and teams.', description: 'Message a parent about their child, remind volunteers before each service, and share guides and setlists.', icon: ChatBubbleLeftRightIcon },
-  { name: 'Secure by design.', description: 'Sign-in codes by text, leaders approve who joins, and every church’s information stays its own.', icon: LockClosedIcon },
+  { name: 'Secure by design.', description: 'One sign-in by email for everyone, leaders approve who joins, and every church’s information stays its own.', icon: LockClosedIcon },
 ];
 
 const INCLUDED = ['Every team and ministry', 'Unlimited volunteers', 'Kids check-in and name labels', 'Pastoral calendar view', 'Messages to families and teams', 'Sign-in codes by text'];

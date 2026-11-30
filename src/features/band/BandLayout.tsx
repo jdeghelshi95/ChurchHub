@@ -1,4 +1,4 @@
-import { EmailSignIn } from '@/features/auth/EmailSignIn';
+import { GoSignIn } from '@/features/auth/EmailSignIn';
 import { hasStaffAuth } from '@/lib/session';
 import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router';
 import { AppShell } from '@/components/AppShell';
@@ -21,7 +21,7 @@ function BandFrame() {
   const { pathname } = useLocation();
   if (!data) {
     if (!error) return <Loading />;
-    if (!hasStaffAuth()) return <EmailSignIn next={location.pathname} />;
+    if (!hasStaffAuth()) return <GoSignIn />;
     return <div className="mx-auto grid min-h-dvh max-w-md place-items-center px-4"><Card title="Band" description={error}><Link to="/signin" className="text-sm font-semibold text-accent-600">Back to sign-in</Link></Card></div>;
   }
   if (!PAGES.some((p) => p.path === pathname.split('/')[2])) return <Navigate to="/band/sets" replace />;

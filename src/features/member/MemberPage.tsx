@@ -8,7 +8,8 @@ import { ThemePicker } from '@/components/ThemePicker';
 import { dayName } from '@/lib/dates';
 import { today } from '@/lib/dates';
 import { key } from '@/lib/roles';
-import { EmailSignIn } from '@/features/auth/EmailSignIn';
+import { EmailSignIn, GoSignIn } from '@/features/auth/EmailSignIn';
+import { storage } from '@/lib/storage';
 import { HomePage } from '@/features/home/HomePage';
 import { MonthAgenda } from './components/MonthAgenda';
 import { useMember } from './MemberContext';
@@ -23,7 +24,7 @@ export function MemberPage() {
   const { data, token, loading, signOut, message } = useMember();
   const [tab, setTab] = useState<'schedule' | 'guides'>('schedule');
   // Signed out, the home page explains Church Hub; a sign-in that just expired goes straight back to signing in.
-  if (!token || (!data && !loading)) return message ? <EmailSignIn message={message} /> : <HomePage />;
+  if (!token || (!data && !loading)) return message ? <GoSignIn message={message} /> : <HomePage />;
   if (!data) return <Loading />;
 
   const mine = data.months.flatMap((m) => m.services.flatMap((s) => Object.entries(s.slots).filter(([, v]) => v.me).map(([role]) => ({ date: s.date, role }))));
@@ -97,6 +98,8 @@ export function Loading() {
 /** The sign-in page, for everyone. Someone already signed in goes to their home. */
 export function SignInPage() {
   const { data, token } = useMember();
+  const next = new URLSearchParams(location.search).get('next') || '';
+  const [message] = useState(() => { const m = storage.get('signInMessage', sessionStorage) || ''; storage.remove('signInMessage', sessionStorage); return m; });
   if (token && data) return <Navigate to="/" replace />;
-  return <EmailSignIn />;
+  return <EmailSignIn message={message} next={next.startsWith('/') && !next.startsWith('/signin') ? next : ''} />;
 }
