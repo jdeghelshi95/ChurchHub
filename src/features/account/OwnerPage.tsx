@@ -1,45 +1,42 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState } from 'react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, PageHeader } from '@/components/ui/Card';
-import { ErrorText, Field, Input, Select } from '@/components/ui/Field';
+import { ErrorText, Input, Select } from '@/components/ui/Field';
 import { post } from '@/lib/api';
-import { storage } from '@/lib/storage';
+import { accountToken } from '@/lib/storage';
+import { signOutEverywhere } from '@/lib/session';
+import { EmailSignIn } from '@/features/auth/EmailSignIn';
 import { AuthLayout } from '@/features/auth/AuthLayout';
 
 type Org = { id: string; name: string; address: string; city: string; state: string; zip: string; tier: string; status: 'pending' | 'active' | 'paused'; legacy: boolean; contactName: string; contactEmail: string; contactPhone: string; requestedTier?: string; createdAt: string; people: number; members: number; waiting: number };
 type Overview = { tiers: { id: string; name: string; price: number }[]; orgs: Org[] };
 
-const KEY = 'ownerCode';
-const call = (code: string, body: object) => post<Overview>('/api/owner', body, { 'x-owner-code': code, 'x-org': '' });
+const call = (body: object) => post<Overview>('/api/owner', body, { 'x-account-token': accountToken.get() || '', 'x-org': '' });
 const TONE = { active: 'g', pending: 'y', paused: 'r' } as const;
 
-/** For the owner of Church Hub: every church, its subscription and status, and who to contact about billing. */
+/** For the owner of Church Hub (signed in with the owner's email): every church, its subscription and status. */
 export function OwnerPage() {
-  const [code, setCode] = useState(() => storage.get(KEY, sessionStorage) || '');
   const [data, setData] = useState<Overview | null>(null);
   const [error, setError] = useState('');
+  const signedIn = !!accountToken.get();
 
-  const load = async (c = code, body: object = { action: 'load' }) => {
-    try { setData(await call(c, body)); storage.set(KEY, c, sessionStorage); setError(''); } catch (e) { setError((e as Error).message); if (!data) storage.remove(KEY, sessionStorage); }
+  const load = async (body: object = { action: 'load' }) => {
+    try { setData(await call(body)); setError(''); } catch (e) { setError((e as Error).message); }
   };
-  // A code saved earlier in this tab opens the page straight away.
-  useEffect(() => { if (code) load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (signedIn) load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  if (!signedIn) return <EmailSignIn next="/owner" />;
   if (!data) {
     return (
-      <AuthLayout title="Church Hub owner" subtitle="Every church on Church Hub and its subscription.">
-        <form className="grid gap-4" onSubmit={(e: FormEvent) => { e.preventDefault(); load(); }}>
-          <Field label="Owner code" htmlFor="oc"><Input id="oc" type="password" autoComplete="off" required autoFocus value={code} onChange={(e) => setCode(e.target.value)} /></Field>
-          <ErrorText>{error}</ErrorText>
-          <Button variant="primary" type="submit">Open</Button>
-        </form>
+      <AuthLayout title="Church Hub owner" subtitle={error || 'Loading…'}>
+        {error && <Button onClick={() => { signOutEverywhere(); location.assign('/owner'); }}>Sign in as the owner</Button>}
       </AuthLayout>
     );
   }
 
   const money = data.orgs.filter((o) => o.status === 'active').reduce((s, o) => s + (data.tiers.find((t) => t.id === o.tier)?.price || 0), 0);
-  const update = (id: string, change: object) => load(code, { action: 'update', id, ...change });
+  const update = (id: string, change: object) => load({ action: 'update', id, ...change });
   return (
     <div className="mx-auto grid max-w-6xl gap-5 px-4 py-8 sm:px-6">
       <PageHeader title="Churches" description={`${data.orgs.length} on Church Hub · ${data.orgs.filter((o) => o.status === 'active').length} active · $${money.toLocaleString()} a month from active subscriptions`} />

@@ -1,13 +1,16 @@
 // The Church Hub owner's page: every church, its subscription, and whether it's pending, active or paused.
-// Signed with the owner code (OWNER_CODE in Vercel), which only the owner of Church Hub has.
-import { createHash, timingSafeEqual } from 'node:crypto';
-import { route, allOrgs, updateOrg } from './_lib/store.js';
+// Opens for the owner of Church Hub: signed in with the email in OWNER_ADMIN_EMAIL (a Vercel setting).
+import { route, allOrgs, updateOrg, tokenId, tokenValid } from './_lib/store.js';
+import { readAccount } from './_lib/accounts.js';
 import { sq } from './_lib/sb.js';
 import { TIERS } from '../shared/tiers.js';
 import { stateCode } from './_lib/places.js';
 
-const sha = (s) => createHash('sha256').update(String(s)).digest();
-const ownerOk = (code) => !!code && !!process.env.OWNER_CODE && timingSafeEqual(sha(code), sha(process.env.OWNER_CODE));
+async function ownerOk(token) {
+  const want = String(process.env.OWNER_ADMIN_EMAIL || '').trim().toLowerCase();
+  const a = await readAccount(tokenId(token).replace(/^acct-/, ''));
+  return !!want && !!a && tokenId(token).startsWith('acct-') && tokenValid(token, a.salt) && a.email.toLowerCase() === want;
+}
 
 async function overview() {
   const [orgs, counts, people] = await Promise.all([
@@ -25,9 +28,9 @@ async function overview() {
 }
 
 export default route(async (req, res, body) => {
-  if (!ownerOk(req.headers['x-owner-code'])) {
+  if (!(await ownerOk(req.headers['x-account-token']))) {
     await new Promise((r) => setTimeout(r, 400));
-    return res.status(401).json({ error: process.env.OWNER_CODE ? 'That owner code is not right.' : 'The owner page isn’t set up. Add OWNER_CODE in Vercel.' });
+    return res.status(401).json({ error: 'The owner page is only for the owner of Church Hub. Sign in with the owner’s email.' });
   }
   if (body.action === 'update') {
     const f = {};

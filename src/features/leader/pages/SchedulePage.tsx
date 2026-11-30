@@ -37,7 +37,7 @@ export function SchedulePage() {
   const swaps = data.swaps.filter((s) => s.date >= now).slice(0, 12);
 
   const share = async () => {
-    const t = `The team schedule for ${monthName(month)} is up. Open ${location.origin}, enter your member number, and tell us if you can serve each date.`;
+    const t = `The team schedule for ${monthName(month)} is up. Open ${location.origin}, sign in with your email, and tell us if you can serve each date.`;
     try { await navigator.clipboard.writeText(t); toast('Copied.'); } catch { toast(t); }
   };
   const create = () => {

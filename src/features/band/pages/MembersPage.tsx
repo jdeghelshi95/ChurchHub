@@ -59,7 +59,7 @@ export function MembersPage() {
               <Button variant="primary" type="submit">Add to Band</Button>
             </form>
           </Card>
-          <Card title="Add a new member" description="For someone who only serves in the Band. They get a member number to sign in with.">
+          <Card title="Add a new member" description="For someone who only serves in the Band. Add their email under Production › Admin tools › People so they can sign in.">
             <form className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]" onSubmit={addNew}>
               <Input aria-label="Full name" placeholder="Full name" maxLength={60} required value={nw.name} onChange={(e) => setNw({ ...nw, name: e.target.value })} />
               <Input aria-label="Instrument or voice" placeholder="Instrument or voice" maxLength={40} value={nw.part} onChange={(e) => setNw({ ...nw, part: e.target.value })} />

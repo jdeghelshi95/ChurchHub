@@ -1,3 +1,5 @@
+import { EmailSignIn } from '@/features/auth/EmailSignIn';
+import { hasStaffAuth } from '@/lib/session';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Card } from '@/components/ui/Card';
@@ -17,6 +19,7 @@ function Gate({ title, children, printer }: { title: string; children: ReactNode
   const { data, error, act } = useKidsRaw();
   if (!data) {
     if (!error) return <Loading />;
+    if (!hasStaffAuth()) return <EmailSignIn next={location.pathname} />;
     return (
       <div className="mx-auto grid min-h-dvh max-w-md place-items-center px-4">
         <Card title={title} description={error}><Link to="/signin" className="text-sm font-semibold text-accent-600">Sign in</Link></Card>

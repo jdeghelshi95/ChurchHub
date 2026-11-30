@@ -31,7 +31,7 @@ function FamilyList() {
   return (
     <>
       <PageHeader title="Families" description="Profiles for every family that has registered or checked in." />
-      <Card title="New family" description="Start a profile at the desk, then add the children and other adults. The parent can sign in later with this number and choose a PIN.">
+      <Card title="New family" description="Start a profile at the desk, then add the children and other adults. Add the parent’s email on the family so they can sign in.">
         <form className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]" onSubmit={create}>
           <Input aria-label="Parent’s name" placeholder="Parent’s name" maxLength={60} required value={nf.parent} onChange={(e) => setNf({ ...nf, parent: e.target.value })} />
           <Input aria-label="Mobile number" type="tel" placeholder="Mobile number" maxLength={20} required value={nf.phone} onChange={(e) => setNf({ ...nf, phone: e.target.value })} />

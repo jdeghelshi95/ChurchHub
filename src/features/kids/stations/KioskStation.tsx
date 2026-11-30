@@ -1,7 +1,6 @@
+import { EmailSignIn } from '@/features/auth/EmailSignIn';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router';
 import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
 import { CheckIcon } from '@/components/ui/icons';
 import { cn } from '@/lib/cn';
 import { hasStaffAuth } from '@/lib/session';
@@ -102,15 +101,8 @@ export function KioskStation() {
     }
   };
 
-  if (!hasStaffAuth()) {
-    return (
-      <div className="mx-auto grid min-h-dvh max-w-md place-items-center px-4">
-        <Card title="Self check-in" description="A Kids Ministry leader needs to start this station. Sign in on this device, then open Kids › Stations.">
-          <Link to="/signin" className="text-sm font-semibold text-accent-600">Sign in</Link>
-        </Card>
-      </div>
-    );
-  }
+  // A Kids Ministry leader starts this station by signing in on it.
+  if (!hasStaffAuth()) return <EmailSignIn next={location.pathname} />;
 
   return (
     <StationFrame title="Self check-in" aside={printsHere && <PrinterButton />}>
