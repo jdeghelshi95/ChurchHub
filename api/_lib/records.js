@@ -443,30 +443,33 @@ async function readFamilyIndex(c, ch) {
   return Object.fromEntries(rows.map((r) => [r.phone, r.legacy_id]));
 }
 
-/** A day's check-ins: each child's latest, with their own pickup code, and the reminders sent to families. */
-async function readCheckinDay(c, ch, date) {
-  const [ev] = await c.q('select id from events where church_id = $1 and service_date = $2', [ch.uuid, date]);
-  if (!ev) return null;
+/** Check-ins by date: each child's latest that day, with their own pickup code, and the reminders sent to families. */
+async function readCheckins(c, ch, date) {
   const [rows, rem] = await Promise.all([
-    c.q(`select distinct on (k.id) x.id, x.pickup_code, x.status, x.checked_in_at, x.checked_in_by_name, x.checked_out_at, x.checked_out_by_name, x.printed_at, x.care, x.care_log,
-           k.legacy_id as kid, k.first_name, k.last_name, f.legacy_id as fid, r.legacy_id as room
-         from checkins x join children k on k.id = x.child_id join families f on f.id = k.family_id left join kids_rooms r on r.id = x.room_id
-         where x.event_id = $1 order by k.id, x.checked_in_at desc`, [ev.id]),
-    c.q(`select f.legacy_id as fid, p.sent_at, p.sent_by_name from pickup_reminders p join families f on f.id = p.family_id where p.event_id = $1`, [ev.id]),
+    c.q(`select distinct on (e.service_date, k.id) e.service_date, x.id, x.pickup_code, x.status, x.checked_in_at, x.checked_in_by_name, x.checked_out_at,
+           x.checked_out_by_name, x.printed_at, x.care, x.care_log, k.legacy_id as kid, k.first_name, k.last_name, f.legacy_id as fid, r.legacy_id as room
+         from checkins x join events e on e.id = x.event_id join children k on k.id = x.child_id join families f on f.id = k.family_id
+         left join kids_rooms r on r.id = x.room_id
+         where x.church_id = $1 and ($2::date is null or e.service_date = $2) order by e.service_date, k.id, x.checked_in_at desc`, [ch.uuid, date]),
+    c.q(`select e.service_date, f.legacy_id as fid, p.sent_at, p.sent_by_name from pickup_reminders p join events e on e.id = p.event_id
+         join families f on f.id = p.family_id where p.church_id = $1 and ($2::date is null or e.service_date = $2)`, [ch.uuid, date]),
   ]);
-  if (!rows.length && !rem.length) return null;
-  const entries = {};
+  const out = {};
+  const dayOf = (d) => (out[day(d)] ||= { entries: {}, reminders: {} });
   for (const r of rows) {
-    entries[r.kid] = {
+    dayOf(r.service_date).entries[r.kid] = {
       cid: r.id, fid: r.fid, kidId: r.kid, name: joinName(r), roomId: r.room || '', code: r.pickup_code, inAt: iso(r.checked_in_at), by: r.checked_in_by_name,
       ...(r.printed_at ? { printedAt: iso(r.printed_at) } : {}), ...(r.care ? { care: r.care } : {}), ...(r.care_log?.length ? { careLog: r.care_log } : {}),
       ...(r.status !== 'active' ? { outAt: iso(r.checked_out_at || r.checked_in_at), outBy: r.checked_out_by_name || (r.status === 'expired' ? 'Expired' : '') } : {}),
       ...(r.status === 'expired' ? { expired: true } : {}),
     };
   }
-  const reminders = Object.fromEntries(rem.map((r) => [r.fid, { at: iso(r.sent_at), by: r.sent_by_name }]));
-  return { entries, reminders };
+  for (const r of rem) dayOf(r.service_date).reminders[r.fid] = { at: iso(r.sent_at), by: r.sent_by_name };
+  return out;
 }
+const readCheckinDay = async (c, ch, date) => (await readCheckins(c, ch, date))[date] || null;
+const readCheckinFolder = (c, ch) => readCheckins(c, ch, null);
+
 async function writeCheckinDay(c, ch, date, data) {
   const ev = await eventFor(c, ch, date);
   const [kids, roomRows] = await Promise.all([
@@ -501,12 +504,6 @@ async function writeCheckinDay(c, ch, date, data) {
       if (fams[fid]) await c.q(`insert into pickup_reminders (church_id, event_id, family_id, sent_at, sent_by_name) values ($1, $2, $3, coalesce($4::timestamptz, now()), $5)`, [ch.uuid, ev, fams[fid], r?.at || null, r?.by || '']);
     }
   }
-}
-async function readCheckinFolder(c, ch) {
-  const dates = await c.q(`select distinct e.service_date from events e where e.church_id = $1 and (exists (select 1 from checkins x where x.event_id = e.id) or exists (select 1 from pickup_reminders p where p.event_id = e.id))`, [ch.uuid]);
-  const out = {};
-  for (const d of dates) { const v = await readCheckinDay(c, ch, day(d.service_date)); if (v) out[day(d.service_date)] = v; }
-  return out;
 }
 
 async function readChat(c, ch, fid) {

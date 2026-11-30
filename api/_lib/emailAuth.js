@@ -50,7 +50,7 @@ const testUser = async (email) => {
 /** Checks an emailed code. Returns { userId, email }, or throws. */
 export async function checkCode(email, code) {
   const token = String(code ?? '').replace(/\D/g, '');
-  if (token.length < 6) throw err(400, 'Enter the 6-digit code from the email.');
+  if (token.length < 6 || token.length > 10) throw err(400, 'Enter the code from the email.');
   if (testMode()) {
     if (token !== '123456') throw err(401, 'That code isn’t right, or it has expired. Check the newest email, or send a new code.');
     return { userId: await testUser(email), email };

@@ -46,7 +46,7 @@ export function EmailSignIn({ message = '', next = '' }: { message?: string; nex
     if (!r.account.name) { accountToken.set(r.token); setSigned(r); setStep('name'); setBusy(false); return; }
     await goOn(r, next);
   };
-  const send = () => run(null, async () => { await accountApi.emailStart(email); setStep('code'); setCode(''); setNote(`We sent a 6-digit code to ${email}. It may take a minute to arrive.`); setBusy(false); });
+  const send = () => run(null, async () => { await accountApi.emailStart(email); setStep('code'); setCode(''); setNote(`We sent a sign-in code to ${email}. It may take a minute to arrive.`); setBusy(false); });
 
   const back = <Button variant="link" onClick={() => { setStep('email'); setError(''); setNote(''); }}>Use a different email</Button>;
 
@@ -66,12 +66,12 @@ export function EmailSignIn({ message = '', next = '' }: { message?: string; nex
     return (
       <AuthLayout title="Check your email" subtitle={note} footer={<>{back}<Button variant="link" disabled={busy} onClick={send}>Send a new code</Button></>}>
         <form className="grid gap-4" onSubmit={(e) => run(e, async () => done(await accountApi.emailVerify(email, code)))}>
-          <Field label="6-digit code" htmlFor="si-code">
-            <Input id="si-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} required autoFocus placeholder="123456"
-              className="text-center font-mono text-2xl tracking-[.4em]" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} />
+          <Field label="Code from the email" htmlFor="si-code">
+            <Input id="si-code" inputMode="numeric" autoComplete="one-time-code" maxLength={10} required autoFocus placeholder="123456"
+              className="text-center font-mono text-2xl tracking-[.4em]" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 10))} />
           </Field>
           <ErrorText>{error}</ErrorText>
-          <Button variant="primary" type="submit" disabled={busy || code.length !== 6}>Sign in</Button>
+          <Button variant="primary" type="submit" disabled={busy || code.length < 6}>Sign in</Button>
         </form>
       </AuthLayout>
     );
