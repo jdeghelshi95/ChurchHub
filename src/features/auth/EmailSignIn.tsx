@@ -27,6 +27,8 @@ async function goOn(r: Signed, back = '') {
  */
 export function EmailSignIn({ message = '', next = '' }: { message?: string; next?: string }) {
   const [step, setStep] = useState<'email' | 'code' | 'password' | 'name'>('email');
+  /** Whether they asked for a sign-in link or a code (Supabase sends one email; this is what we ask them to use). */
+  const [mode, setMode] = useState<'link' | 'code'>('link');
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [password, setPassword] = useState('');
@@ -46,7 +48,12 @@ export function EmailSignIn({ message = '', next = '' }: { message?: string; nex
     if (!r.account.name) { accountToken.set(r.token); setSigned(r); setStep('name'); setBusy(false); return; }
     await goOn(r, next);
   };
-  const send = () => run(null, async () => { await accountApi.emailStart(email); setStep('code'); setCode(''); setNote(`We emailed ${email}. Tap the sign-in link in that email, or type the code if it has one. It may take a minute to arrive.`); setBusy(false); });
+  const send = (m: 'link' | 'code' = mode) => run(null, async () => {
+    await accountApi.emailStart(email);
+    setMode(m); setStep('code'); setCode('');
+    setNote(m === 'link' ? `We emailed a sign-in link to ${email}. Open the email on this device and tap the link. It may take a minute to arrive.` : `We emailed a sign-in code to ${email}. It may take a minute to arrive.`);
+    setBusy(false);
+  });
 
   const back = <Button variant="link" onClick={() => { setStep('email'); setError(''); setNote(''); }}>Use a different email</Button>;
 
@@ -76,22 +83,30 @@ export function EmailSignIn({ message = '', next = '' }: { message?: string; nex
 
   if (step === 'code') {
     return (
-      <AuthLayout title="Check your email" subtitle={note} footer={<>{back}<Button variant="link" disabled={busy} onClick={send}>Send a new code</Button></>}>
+      <AuthLayout title="Check your email" subtitle={note} footer={<>{back}<Button variant="link" disabled={busy} onClick={() => send()}>{mode === 'link' ? 'Send a new link' : 'Send a new code'}</Button></>}>
+        {mode === 'link' ? (
+          <div className="grid gap-4">
+            <p className="rounded-xl bg-accent-50 p-4 text-sm text-accent-900 ring-1 ring-accent-600/20 dark:bg-accent-400/10 dark:text-accent-100">Tap <b>the sign-in link</b> in the email. It signs you in and opens your page.</p>
+            <ErrorText>{error}</ErrorText>
+            <Button variant="ghost" onClick={() => { setMode('code'); setError(''); }}>The email has a code instead</Button>
+          </div>
+        ) : (
         <form className="grid gap-4" onSubmit={(e) => run(e, async () => done(await accountApi.emailVerify(email, code)))}>
-          <Field label="Code from the email (if it has one)" htmlFor="si-code">
+          <Field label="Code from the email" htmlFor="si-code">
             <Input id="si-code" inputMode="numeric" autoComplete="one-time-code" maxLength={10} required autoFocus placeholder="123456"
               className="text-center font-mono text-2xl tracking-[.4em]" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 10))} />
           </Field>
           <ErrorText>{error}</ErrorText>
           <Button variant="primary" type="submit" disabled={busy || code.length < 6}>Sign in</Button>
         </form>
+        )}
       </AuthLayout>
     );
   }
 
   if (step === 'password') {
     return (
-      <AuthLayout title="Sign in with your password" subtitle={email} footer={<>{back}<Button variant="link" disabled={busy} onClick={send}>Email me a code instead</Button></>}>
+      <AuthLayout title="Sign in with your password" subtitle={email} footer={<>{back}<Button variant="link" disabled={busy} onClick={() => send('link')}>Email me a sign-in link instead</Button></>}>
         <form className="grid gap-4" onSubmit={(e) => run(e, async () => done(await accountApi.passwordLogin(email, password)))}>
           <Field label="Password" htmlFor="si-pass"><Input id="si-pass" type="password" autoComplete="current-password" required autoFocus value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
           <ErrorText>{error}</ErrorText>
@@ -102,12 +117,13 @@ export function EmailSignIn({ message = '', next = '' }: { message?: string; nex
   }
 
   return (
-    <AuthLayout title="Sign in to Church Hub" subtitle="Admins, staff, volunteers and parents all sign in here. We’ll email you a code; no password needed."
+    <AuthLayout title="Sign in to Church Hub" subtitle="Admins, staff, volunteers and parents all sign in here. We’ll email you a sign-in link or code; no password needed."
       footer={<Link to="/start" className="text-xs font-medium text-gray-500 hover:underline">Church not on Church Hub? Bring it here</Link>}>
-      <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); send(); }}>
+      <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); send('link'); }}>
         <Field label="Email" htmlFor="si-email"><Input id="si-email" type="email" autoComplete="email" required autoFocus value={email} onChange={(e) => setEmail(e.target.value.trim())} /></Field>
         <ErrorText>{error}</ErrorText>
-        <Button variant="primary" type="submit" disabled={busy}>Email me a code</Button>
+        <Button variant="primary" type="submit" disabled={busy}>Email me a sign-in link</Button>
+        <Button disabled={busy || !email} onClick={() => send('code')}>Email me a code</Button>
         <Button variant="ghost" disabled={busy || !email} onClick={() => { setError(''); setStep('password'); }}>I have a password</Button>
       </form>
     </AuthLayout>
