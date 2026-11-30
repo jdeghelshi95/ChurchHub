@@ -2,60 +2,64 @@
 // they belong to. A person asks to join a church; a leader there approves it and links the profile to their
 // volunteer record or their family, and from then on the profile opens that church.
 //
-// Profiles are shared files (platform/accounts/...). Join requests and the links live in each church's own folder.
+// Profiles live in the accounts table, and who belongs where in memberships (a waiting request is a membership
+// with status 'pending').
 import { randomBytes } from 'node:crypto';
-import { read, write, updateJson, readShared, writeShared, updateShared, currentOrg, forOrg, findOrg, orgCard, load, pinPath, makeToken, nextPersonId } from './store.js';
+import { q } from './db.js';
+import { read, write, updateJson, currentOrg, forOrg, findOrg, orgCard, load, pinPath, makeToken, nextPersonId } from './store.js';
 
-const accountPath = (id) => `accounts/${id}.json`;
-const INDEX = 'accounts/index.json';
 const famPath = (id) => `kids/families/${id}.json`;
 const err = (status, message) => Object.assign(new Error(message), { status });
+const accountFrom = (r) => r && ({ id: r.id, name: r.name, phone: r.phone, salt: r.salt, hash: r.hash, fails: r.fails, lockUntil: Number(r.lock_until) });
 
-export const readAccount = (id) => (/^[0-9a-f]{12}$/.test(id || '') ? readShared(accountPath(id)) : null);
-export const accountByPhone = async (phone) => {
-  const id = phone && (await readShared(INDEX))?.[phone];
-  return id ? readAccount(id) : null;
-};
+export const readAccount = async (id) => (/^[0-9a-f]{12}$/.test(id || '') ? accountFrom((await q('select * from accounts where id = $1', [id]))[0]) : null);
+export const accountByPhone = async (phone) => (phone ? accountFrom((await q('select * from accounts where phone = $1', [phone]))[0]) : null);
 
 /** Makes a profile. Returns null if the number already has one. */
 export async function createAccount({ name, phone, salt, hash }) {
   const id = randomBytes(6).toString('hex');
-  let taken = false;
-  await updateShared(INDEX, (ix) => { if (ix[phone]) taken = true; else ix[phone] = id; });
-  if (taken) return null;
-  const account = { id, name, phone, salt, hash, fails: 0, lockUntil: 0, memberships: {}, createdAt: new Date().toISOString() };
-  await writeShared(accountPath(id), account);
-  return account;
+  const rows = await q('insert into accounts (id, name, phone, salt, hash) values ($1, $2, $3, $4, $5) on conflict (phone) do nothing returning *', [id, name, phone, salt, hash]);
+  return accountFrom(rows[0]) || null;
 }
-export const saveAccount = (id, change) => updateShared(accountPath(id), change);
+/** Records a wrong password (locking the profile for 15 minutes after five), or clears the count after a right one. */
+export const setFails = (id, fails, lockUntil = 0) => q('update accounts set fails = $2, lock_until = $3 where id = $1', [id, fails, lockUntil]);
 
 /** What the profile screen shows: who you are, and each church with where your request stands. */
 export async function accountView(account) {
-  const churches = [];
-  for (const [orgId, m] of Object.entries(account.memberships || {})) {
-    const org = await findOrg(orgId);
-    if (org && m.status !== 'removed') churches.push({ ...orgCard(org), as: m.as, status: org.status === 'paused' ? 'paused' : m.status });
-  }
-  return { account: { id: account.id, name: account.name, phone: account.phone }, churches };
+  const rows = await q(
+    `select m.kind, m.status, o.id, o.name, o.city, o.state, o.zip, o.status as org_status
+     from memberships m join organizations o on o.id = m.org_id where m.account_id = $1 order by o.name`,
+    [account.id],
+  );
+  return {
+    account: { id: account.id, name: account.name, phone: account.phone },
+    churches: rows.map((r) => ({ ...orgCard(r), as: r.kind, status: r.org_status === 'paused' ? 'paused' : r.status })),
+  };
 }
 
-// ----- Inside one church (these run in that church's folder) -----
+// ----- Inside one church (these run for that church) -----
 
 /** Asks to join the current church as a volunteer (or staff) or as a parent. */
 export async function requestJoin(account, as) {
-  const org = currentOrg();
-  await updateJson('joins.json', (j) => { j[account.id] = { id: account.id, name: account.name, phone: account.phone, as, at: new Date().toISOString() }; });
-  await saveAccount(account.id, (a) => { a.memberships ||= {}; a.memberships[org.id] = { as, status: 'pending', at: new Date().toISOString() }; });
+  await q(
+    `insert into memberships (account_id, org_id, kind, status) values ($1, $2, $3, 'pending')
+     on conflict (account_id, org_id) do update set kind = excluded.kind, status = 'pending', requested_at = now(), decided_at = null
+     where memberships.status <> 'approved'`,
+    [account.id, currentOrg().id, as],
+  );
 }
 
-export async function cancelJoin(account) {
-  const org = currentOrg();
-  await updateJson('joins.json', (j) => { delete j[account.id]; });
-  await saveAccount(account.id, (a) => { if (a.memberships?.[org.id]?.status === 'pending') delete a.memberships[org.id]; });
-}
+export const cancelJoin = (account) => q(`delete from memberships where account_id = $1 and org_id = $2 and status = 'pending'`, [account.id, currentOrg().id]);
 
 /** Waiting requests, for the church's admins. */
-export const pendingJoins = async () => Object.values((await read('joins.json')) || {}).sort((a, b) => a.at.localeCompare(b.at));
+export async function pendingJoins() {
+  const rows = await q(
+    `select a.id, a.name, a.phone, m.kind, m.requested_at from memberships m join accounts a on a.id = m.account_id
+     where m.org_id = $1 and m.status = 'pending' order by m.requested_at`,
+    [currentOrg().id],
+  );
+  return rows.map((r) => ({ id: r.id, name: r.name, phone: r.phone, as: r.kind, at: new Date(r.requested_at).toISOString() }));
+}
 
 /**
  * Approves a request. A volunteer is linked to the person chosen (or added as someone new); a parent is linked
@@ -63,10 +67,13 @@ export const pendingJoins = async () => Object.values((await read('joins.json'))
  */
 export async function approveJoin(accountId, { personId = '', by = '' } = {}) {
   const org = currentOrg();
-  const req = ((await read('joins.json')) || {})[accountId];
+  const req = (await q(
+    `select a.id, a.name, a.phone, m.kind from memberships m join accounts a on a.id = m.account_id where m.account_id = $1 and m.org_id = $2 and m.status = 'pending'`,
+    [accountId, org.id],
+  ))[0];
   if (!req) throw err(404, 'That request was already handled.');
   let link;
-  if (req.as === 'parent') {
+  if (req.kind === 'parent') {
     let fid = ((await read('kids/index.json')) || {})[req.phone];
     if (fid && (await read(famPath(fid)))?.id) {
       await updateJson(famPath(fid), (f) => { f.accountId = accountId; });
@@ -75,12 +82,12 @@ export async function approveJoin(accountId, { personId = '', by = '' } = {}) {
       await updateJson('kids/index.json', (ix) => { ix[req.phone] = fid; });
       await write(famPath(fid), { id: fid, parent: req.name, phone: req.phone, adults: [], kids: [], createdAt: new Date().toISOString(), madeBy: by, accountId });
     }
-    link = { fid };
+    link = { family: fid, person: null };
   } else {
     await load();
     let pid = '';
     await updateJson('people.json', (list) => {
-      if (list.some((p) => p.accountId === accountId && p.id !== personId)) for (const p of list) if (p.accountId === accountId) delete p.accountId;
+      for (const p of list) if (p.accountId === accountId && p.id !== personId) delete p.accountId;
       let p = personId ? list.find((x) => x.id === personId) : null;
       if (personId && !p) return;
       if (!p) {
@@ -94,17 +101,15 @@ export async function approveJoin(accountId, { personId = '', by = '' } = {}) {
       pid = p.id;
     });
     if (!pid) throw err(404, 'That volunteer isn’t on the list any more.');
-    link = { personId: pid };
+    link = { family: null, person: pid };
   }
-  await updateJson('joins.json', (j) => { delete j[accountId]; });
-  await saveAccount(accountId, (a) => { a.memberships ||= {}; a.memberships[org.id] = { as: req.as, status: 'approved', ...link, at: new Date().toISOString() }; });
+  await q(
+    `update memberships set status = 'approved', person_id = $3, family_id = $4, decided_at = now() where account_id = $1 and org_id = $2`,
+    [accountId, org.id, link.person, link.family],
+  );
 }
 
-export async function declineJoin(accountId) {
-  const org = currentOrg();
-  await updateJson('joins.json', (j) => { delete j[accountId]; });
-  await saveAccount(accountId, (a) => { if (a.memberships?.[org.id]) a.memberships[org.id].status = 'declined'; });
-}
+export const declineJoin = (accountId) => q(`update memberships set status = 'declined', decided_at = now() where account_id = $1 and org_id = $2 and status = 'pending'`, [accountId, currentOrg().id]);
 
 /**
  * Opens a church for a signed-in profile: hands back that church's own sign-in for the volunteer or the
@@ -112,19 +117,19 @@ export async function declineJoin(accountId) {
  */
 export async function enterOrg(account, orgId) {
   const org = await findOrg(orgId);
-  const m = account.memberships?.[orgId];
+  const m = (await q('select * from memberships where account_id = $1 and org_id = $2', [account.id, String(orgId)]))[0];
   if (!org) throw err(404, 'That church isn’t on Church Hub any more.');
   if (org.status === 'paused') throw err(403, `${org.name} isn’t available on Church Hub right now.`);
   if (m?.status !== 'approved') throw err(403, m?.status === 'pending' ? 'Your request is waiting for a leader to approve it.' : 'Ask to join this church first.');
   return forOrg(org, async () => {
-    if (m.fid) {
-      const fam = await read(famPath(m.fid));
+    if (m.family_id) {
+      const fam = await read(famPath(m.family_id));
       if (!fam?.id || fam.accountId !== account.id) throw err(410, 'Your family’s link to this church was removed. Ask the Kids Ministry team.');
       if (!fam.salt) { fam.salt = randomBytes(16).toString('hex'); await write(famPath(fam.id), fam); }
       return { kind: 'parent', token: makeToken('fam-' + fam.id, fam.salt), org: orgCard(org) };
     }
     const { people } = await load();
-    const me = people.find((p) => p.id === m.personId && p.accountId === account.id);
+    const me = people.find((p) => p.id === m.person_id && p.accountId === account.id);
     if (!me) throw err(410, 'Your link to this church was removed. Ask a leader there.');
     let rec = await read(pinPath(me.id));
     // Someone added through a profile has no password of their own at the church; their profile signs them in.
@@ -132,3 +137,4 @@ export async function enterOrg(account, orgId) {
     return { kind: 'member', token: makeToken(me.id, rec.salt), org: orgCard(org) };
   });
 }
+

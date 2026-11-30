@@ -39,6 +39,9 @@ import { DeskStation, PickupStation, PrintStation } from '@/features/kids/statio
 import { BoardStation, LivePage } from '@/features/kids/stations/BoardStation';
 import { PrivacyPage, TermsPage } from '@/features/legal/LegalPages';
 import { SmsPage } from '@/features/legal/SmsPage';
+import { ChooseChurchPage, CreateProfilePage, MyChurchesPage } from '@/features/account/AccountPages';
+import { StartChurchPage } from '@/features/account/StartChurchPage';
+import { OwnerPage } from '@/features/account/OwnerPage';
 import { SiteFooter } from '@/components/SiteFooter';
 
 // Links shared before the move to React used #leader, #parent, #kids and #band. Send them to the new pages.
@@ -102,6 +105,11 @@ export function App() {
             <Route path="/terms" element={<TermsPage />} />
             <Route path="/privacy" element={<PrivacyPage />} />
             <Route path="/sms" element={<SmsPage />} />
+            <Route path="/join" element={<CreateProfilePage />} />
+            <Route path="/churches" element={<MyChurchesPage />} />
+            <Route path="/find-church" element={<ChooseChurchPage />} />
+            <Route path="/start" element={<StartChurchPage />} />
+            <Route path="/owner" element={<OwnerPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
           <SiteFooter />

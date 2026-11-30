@@ -1,9 +1,12 @@
 // Church Hub profiles: create one, sign in, find a church by zip code, city or state, ask to join it,
 // and open a church once a leader there has approved the request.
 import { randomBytes } from 'node:crypto';
-import { route, hashPin, weakPassword, PASSWORD_RULE, makeToken, tokenId, tokenValid, allOrgs, findOrg, forOrg, orgCard } from './_lib/store.js';
+import { route, hashPin, weakPassword, PASSWORD_RULE, makeToken, tokenId, tokenValid, searchOrgs, findOrg, forOrg, orgCard, createOrg, load, updateJson, nextPersonId } from './_lib/store.js';
+import { q } from './_lib/db.js';
+import { TIERS } from '../shared/tiers.js';
+import { stateCode } from './_lib/places.js';
 import { codesOn, startCheck, resend, checkCode, tenDigits } from './_lib/textCode.js';
-import { createAccount, readAccount, accountByPhone, saveAccount, accountView, requestJoin, cancelJoin, enterOrg } from './_lib/accounts.js';
+import { createAccount, readAccount, accountByPhone, setFails, accountView, requestJoin, cancelJoin, enterOrg } from './_lib/accounts.js';
 
 const bad = (res, status, error) => res.status(status).json({ error });
 const text = (v, max) => String(v ?? '').trim().slice(0, max);
@@ -12,9 +15,6 @@ const LOCK_MS = 15 * 60_000;
 /** Signs a profile in, or with text codes on, texts a code first. */
 const signIn = async (a) => (codesOn() ? startCheck('acct-' + a.id, a.phone) : { token: makeToken('acct-' + a.id, a.salt), ...(await accountView(a)) });
 
-/** States by their two-letter code, so "Texas" and "TX" find the same churches. */
-const STATES = { alabama: 'AL', alaska: 'AK', arizona: 'AZ', arkansas: 'AR', california: 'CA', colorado: 'CO', connecticut: 'CT', delaware: 'DE', florida: 'FL', georgia: 'GA', hawaii: 'HI', idaho: 'ID', illinois: 'IL', indiana: 'IN', iowa: 'IA', kansas: 'KS', kentucky: 'KY', louisiana: 'LA', maine: 'ME', maryland: 'MD', massachusetts: 'MA', michigan: 'MI', minnesota: 'MN', mississippi: 'MS', missouri: 'MO', montana: 'MT', nebraska: 'NE', nevada: 'NV', 'new hampshire': 'NH', 'new jersey': 'NJ', 'new mexico': 'NM', 'new york': 'NY', 'north carolina': 'NC', 'north dakota': 'ND', ohio: 'OH', oklahoma: 'OK', oregon: 'OR', pennsylvania: 'PA', 'rhode island': 'RI', 'south carolina': 'SC', 'south dakota': 'SD', tennessee: 'TN', texas: 'TX', utah: 'UT', vermont: 'VT', virginia: 'VA', washington: 'WA', 'west virginia': 'WV', wisconsin: 'WI', wyoming: 'WY', 'district of columbia': 'DC', 'puerto rico': 'PR' };
-export const stateCode = (s) => { const v = String(s || '').trim(); return v.length === 2 ? v.toUpperCase() : STATES[v.toLowerCase()] || ''; };
 
 export default route(async (req, res, body) => {
   const { action } = body;
@@ -26,16 +26,9 @@ export default route(async (req, res, body) => {
     const state = stateCode(body.state);
     const name = text(body.name, 60).toLowerCase();
     if (!zip && !city && !state && !name) return bad(res, 400, 'Enter a zip code, a city or a state.');
-    const found = Object.values(await allOrgs())
-      .filter((o) => o.status !== 'paused' && o.listed !== false)
-      .filter((o) => (!zip || String(o.zip || '').startsWith(zip.slice(0, zip.length >= 5 ? 3 : zip.length)))
-        && (!city || String(o.city || '').toLowerCase().includes(city))
-        && (!state || String(o.state || '').toUpperCase() === state)
-        && (!name || String(o.name || '').toLowerCase().includes(name)))
-      // An exact zip code match first, then by name.
-      .sort((a, b) => Number(b.zip === zip) - Number(a.zip === zip) || a.name.localeCompare(b.name))
-      .slice(0, 25);
-    return res.json({ orgs: found.map(orgCard) });
+    // A full zip code also finds churches nearby (the same first three digits), with the exact match first.
+    const found = await searchOrgs({ zip: zip.length >= 5 ? zip.slice(0, 3) : zip, city, state, name });
+    return res.json({ orgs: found.sort((x, y) => Number(y.zip === zip) - Number(x.zip === zip)).map(orgCard) });
   }
 
   // ----- Making a profile and signing in -----
@@ -58,11 +51,11 @@ export default route(async (req, res, body) => {
     if (a.lockUntil > now) return bad(res, 429, 'Too many wrong passwords. Wait 15 minutes and try again.');
     if (hashPin(String(body.password || ''), a.salt) !== a.hash) {
       const fails = (a.fails || 0) + 1;
-      await saveAccount(a.id, (x) => { x.fails = fails >= 5 ? 0 : fails; x.lockUntil = fails >= 5 ? now + LOCK_MS : 0; });
+      await setFails(a.id, fails >= 5 ? 0 : fails, fails >= 5 ? now + LOCK_MS : 0);
       await new Promise((r) => setTimeout(r, 400));
       return bad(res, 401, 'That password is not right. Try again.');
     }
-    if (a.fails) await saveAccount(a.id, (x) => { x.fails = 0; x.lockUntil = 0; });
+    if (a.fails) await setFails(a.id, 0);
     return res.json(await signIn(a));
   }
   if (action === 'resendCode') return res.json(await resend(body.ticket));
@@ -84,8 +77,7 @@ export default route(async (req, res, body) => {
     if (!org || org.status === 'paused') return bad(res, 404, 'That church isn’t available. Search again.');
     if (action === 'requestJoin') {
       const as = body.as === 'parent' ? 'parent' : 'volunteer';
-      const m = a.memberships?.[org.id];
-      if (m?.status === 'approved') return bad(res, 409, `You’re already part of ${org.name}.`);
+      if ((await accountView(a)).churches.some((c) => c.id === org.id && c.status === 'approved')) return bad(res, 409, `You’re already part of ${org.name}.`);
       await forOrg(org, () => requestJoin(a, as));
     } else {
       await forOrg(org, () => cancelJoin(a));
@@ -94,6 +86,33 @@ export default route(async (req, res, body) => {
   }
 
   if (action === 'enter') return res.json(await enterOrg(a, String(body.org || '')));
+
+  // A church signing up: it starts with the chosen subscription, waiting for billing to be set up, and the person
+  // signing it up becomes its first admin.
+  if (action === 'registerOrg') {
+    const name = text(body.name, 80);
+    const city = text(body.city, 60);
+    const state = stateCode(body.state);
+    const zip = String(body.zip || '').replace(/\D/g, '').slice(0, 5);
+    const email = text(body.email, 120);
+    const tier = TIERS.some((t) => t.id === body.tier) ? body.tier : '';
+    if (!tier) return bad(res, 400, 'Choose a subscription.');
+    if (!name) return bad(res, 400, 'Enter the church\u2019s name.');
+    if (!city || !state || zip.length !== 5) return bad(res, 400, 'Enter the church\u2019s city, state and 5-digit zip code.');
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return bad(res, 400, 'Enter an email address for billing.');
+    const org = await createOrg({ name, city, state, zip, tier, status: 'pending', contactName: a.name, contactEmail: email, contactPhone: a.phone });
+    const personId = await forOrg(org, async () => {
+      await load();
+      let pid = '';
+      await updateJson('people.json', (list) => {
+        pid = nextPersonId(list);
+        list.push({ id: pid, name: a.name, number: String(100000 + Math.floor(Math.random() * 900000)), roles: {}, access: 'admin', accountId: a.id, phone: a.phone });
+      });
+      return pid;
+    });
+    await q(`insert into memberships (account_id, org_id, kind, status, person_id, decided_at) values ($1, $2, 'volunteer', 'approved', $3, now())`, [a.id, org.id, personId]);
+    return res.json({ org: orgCard(org), ...(await accountView(a)) });
+  }
 
   return bad(res, 400, 'Unknown action.');
 }, { shared: true });

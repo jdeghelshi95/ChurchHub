@@ -1,7 +1,8 @@
-import { get, put, list, head } from '@vercel/blob';
 import { scryptSync, createHmac, timingSafeEqual, createHash } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { PEOPLE, SCHEDULE } from './seed.js';
+import { q } from './db.js';
+import { importFromBlob } from './blobImport.js';
 
 import { ROLES, MONDAY_ROLES, GROUP, SHIRT_SIZES, DAY_BIT, SETUP_TIME } from '../../shared/roles.js';
 
@@ -21,99 +22,60 @@ export function addMissingRoles(months) {
 }
 
 // ----- Organizations -----
-// Church Hub serves many churches ("organizations"). Each request runs for one of them, and every file it
-// reads or saves sits in that church's folder, so churches never see each other's data. The church that was
-// here first keeps the top-level folder it always had, so none of its files had to move.
-export const FIRST_ORG = { id: 'org_medes', name: 'Medes Church', city: '', state: '', zip: '', tier: 'base', status: 'active', prefix: '', legacy: true };
-/** Requests about Church Hub itself (profiles, finding a church, signing a church up) use the shared folder. */
-export const SHARED_SCOPE = { id: 'platform', name: 'Church Hub', prefix: 'platform/', legacy: false, status: 'active' };
+// Church Hub serves many churches ("organizations"). Each request runs for one of them, and everything it reads
+// or saves is kept under that church's id, so churches never see each other's data.
+export const FIRST_ORG = { id: 'org_medes', name: 'Medes Church', city: '', state: '', zip: '', tier: 'base', status: 'active', legacy: true };
+/** Requests about Church Hub itself (profiles, finding a church, signing a church up). */
+export const SHARED_SCOPE = { id: 'platform', name: 'Church Hub', legacy: false, status: 'active' };
 const orgContext = new AsyncLocalStorage();
 /** The church this request is for. */
 export const currentOrg = () => orgContext.getStore()?.org || FIRST_ORG;
-const inOrg = (path) => currentOrg().prefix + path;
-/** Runs fn for one church, so its reads and saves go to that church's folder. */
+/** Runs fn for one church, so its reads and saves are that church's. */
 export const forOrg = (org, fn) => orgContext.run({ org }, fn);
 
+// ----- Records -----
+// Each church's records are rows in Postgres (org_docs), one per record, named by a path like 'people.json'
+// or 'answers/p12.json'. They move into their own tables area by area; the names stay the same meanwhile.
+// Saving {} is how a record is cleared, as before.
+
 export async function read(path) {
-  return readRaw(inOrg(path));
-}
-async function readRaw(path) {
-  try {
-    const r = await get(path, { access: 'private', useCache: false });
-    if (!r || !r.stream) return null;
-    return JSON.parse(await new Response(r.stream).text());
-  } catch (e) {
-    if (e?.name === 'BlobNotFoundError' || /not found/i.test(e?.message || '')) return null;
-    throw e;
-  }
+  const rows = await q('select data from org_docs where org_id = $1 and path = $2', [currentOrg().id, path]);
+  return rows[0]?.data ?? null;
 }
 
-const opts = { access: 'private', allowOverwrite: true, addRandomSuffix: false, contentType: 'application/json' };
-
-// Open pages watch this one small file, so they refresh only when something changed.
-const bump = (path) => (path.startsWith('pins/') || path.startsWith('verify/') ? null : put(inOrg('version.json'), String(Date.now()), opts).catch(() => null));
+// Open pages watch one small record per church, so they refresh only when something there changed.
+const QUIET = ['pins/', 'verify/'];
+const bump = (path) => (QUIET.some((p) => path.startsWith(p)) ? null : saveDoc('version.json', String(Date.now())).catch(() => null));
+const saveDoc = (path, data) => q(
+  `insert into org_docs (org_id, path, data) values ($1, $2, $3::jsonb)
+   on conflict (org_id, path) do update set data = excluded.data, version = org_docs.version + 1, updated_at = now()`,
+  [currentOrg().id, path, JSON.stringify(data)],
+);
 
 export async function write(path, data) {
-  const r = await put(inOrg(path), JSON.stringify(data), opts);
+  await saveDoc(path, data);
   await bump(path);
-  return r;
 }
 
-// Files shared by every church (the list of churches, people's profiles). They live outside any church's folder.
-export const readShared = (path) => readRaw('platform/' + path);
-export const writeShared = (path, data) => put('platform/' + path, JSON.stringify(data), opts);
-export const updateShared = (path, change) => updateRaw('platform/' + path, change, false);
-
-// Reads every file in a folder. It skips empty files, and files unchanged since the last read, to keep storage use low.
-const folderCache = new Map();
+/** Every record in a folder, by the rest of its name: readFolder('answers/') gives { p12: {...}, ... }. */
 export async function readFolder(prefix) {
-  const out = {};
-  const todo = [];
-  let cursor;
-  const full = inOrg(prefix);
-  do {
-    const page = await list({ prefix: full, cursor, limit: 1000 });
-    for (const b of page.blobs) {
-      const id = b.pathname.slice(full.length, -'.json'.length);
-      if (b.size <= 2) { out[id] = {}; continue; }
-      // The upload time to the millisecond, plus the size, so two saves in the same second still count as a change.
-      const stamp = `${new Date(b.uploadedAt).getTime()}:${b.size}`;
-      const hit = folderCache.get(b.pathname);
-      if (hit?.stamp === stamp) out[id] = hit.data;
-      else todo.push({ id, path: b.pathname, stamp });
-    }
-    cursor = page.hasMore ? page.cursor : undefined;
-  } while (cursor);
-  await Promise.all(todo.map(async ({ id, path, stamp }) => {
-    const data = (await readRaw(path)) || {};
-    folderCache.set(path, { stamp, data });
-    out[id] = data;
-  }));
-  return out;
+  const rows = await q('select path, data from org_docs where org_id = $1 and left(path, $3) = $2', [currentOrg().id, prefix, prefix.length]);
+  return Object.fromEntries(rows.map((r) => [r.path.slice(prefix.length, -'.json'.length), r.data ?? {}]));
 }
 
-// Reads, changes and saves one file. If someone else saved first, it starts over so neither change is lost.
-export const updateJson = (path, change) => updateRaw(inOrg(path), change, path);
-async function updateRaw(path, change, bumpAs) {
+/** Reads, changes and saves one record. If someone else saved it first, it starts over so neither change is lost. */
+export async function updateJson(path, change) {
+  const org = currentOrg().id;
   for (let i = 0; ; i++) {
-    const missing = (e) => {
-      if (e?.name === 'BlobNotFoundError' || e?.constructor?.name === 'BlobNotFoundError' || /not found|does not exist/i.test(e?.message || '')) return null;
-      throw e;
-    };
-    // The check value comes from head(): the one on a downloaded file can differ when it arrives compressed.
-    const meta = await head(path).catch(missing);
-    const r = await get(path, { access: 'private', useCache: false }).catch(missing);
-    const data = r?.stream ? JSON.parse(await new Response(r.stream).text()) : {};
+    const row = (await q('select data, version from org_docs where org_id = $1 and path = $2', [org, path]))[0];
+    const data = row?.data ?? {};
     change(data);
-    const etag = meta?.etag;
-    try {
-      await put(path, JSON.stringify(data), { ...opts, ...(etag ? { ifMatch: etag } : {}) });
-      if (bumpAs) await bump(bumpAs);
-      return data;
-    } catch (e) {
-      if (i >= 5 || !/precondition|etag|modified/i.test(`${e?.name} ${e?.message}`)) throw e;
-      await new Promise((res) => setTimeout(res, 100 + Math.random() * 300));
-    }
+    const saved = row
+      ? await q('update org_docs set data = $3::jsonb, version = version + 1, updated_at = now() where org_id = $1 and path = $2 and version = $4 returning 1', [org, path, JSON.stringify(data), row.version])
+      : await q('insert into org_docs (org_id, path, data) values ($1, $2, $3::jsonb) on conflict do nothing returning 1', [org, path, JSON.stringify(data)]);
+    if (saved.length) { await bump(path); return data; }
+    if (i >= 8) throw new Error('Too many people saved this at once. Try again.');
+    await new Promise((res) => setTimeout(res, 30 + Math.random() * 120));
   }
 }
 
@@ -191,30 +153,54 @@ const sha = (s) => createHash('sha256').update(String(s)).digest();
 export const leaderCodeOk = (code) => !!code && currentOrg().legacy && !!process.env.LEADER_CODE && timingSafeEqual(sha(code), sha(process.env.LEADER_CODE));
 
 // ----- The list of churches -----
-const ORGS = 'orgs.json';
-let orgCache = { at: 0, orgs: null };
-/** Every church, by id. The first church is always there, even before the list has been saved. */
-export async function allOrgs(fresh = false) {
-  if (fresh || !orgCache.orgs || Date.now() - orgCache.at > 15_000) {
-    const saved = (await readShared(ORGS))?.orgs || {};
-    orgCache = { at: Date.now(), orgs: { [FIRST_ORG.id]: { ...FIRST_ORG }, ...saved } };
-    orgCache.orgs[FIRST_ORG.id] = { ...FIRST_ORG, ...saved[FIRST_ORG.id], prefix: '', legacy: true };
-  }
-  return orgCache.orgs;
+const ORG_COLS = 'id, name, city, state, zip, tier, status, legacy, listed, contact_name, contact_email, contact_phone, created_at';
+const orgFrom = (r) => r && ({ id: r.id, name: r.name, city: r.city, state: r.state, zip: r.zip, tier: r.tier, status: r.status, legacy: r.legacy, listed: r.listed, contactName: r.contact_name, contactEmail: r.contact_email, contactPhone: r.contact_phone, createdAt: r.created_at });
+// Every request looks its church up, so a short memory saves a query per request.
+const orgMemo = new Map();
+const forget = (id) => orgMemo.set(id, { at: 0, org: null });
+/** One church, or null. */
+export async function findOrg(id) {
+  const hit = orgMemo.get(id);
+  if (hit && Date.now() - hit.at < 10_000) return hit.org;
+  const org = orgFrom((await q(`select ${ORG_COLS} from organizations where id = $1`, [String(id)]))[0]) || null;
+  orgMemo.set(id, { at: Date.now(), org });
+  return org;
 }
-export const findOrg = async (id) => (await allOrgs())[id] || null;
-/** Saves changes to one church's entry in the list. */
-export async function saveOrg(id, change) {
-  const data = await updateShared(ORGS, (d) => {
-    d.orgs ||= {};
-    const base = d.orgs[id] || (id === FIRST_ORG.id ? { ...FIRST_ORG } : null);
-    if (base) d.orgs[id] = change({ ...base }) || base;
-  });
-  orgCache = { at: 0, orgs: null };
-  return data.orgs[id];
+/** Every church, oldest first. */
+export const allOrgs = async () => (await q(`select ${ORG_COLS} from organizations order by created_at`)).map(orgFrom);
+/** Churches matching a search, for someone finding theirs. Paused and unlisted churches are left out. */
+export async function searchOrgs({ zip = '', city = '', state = '', name = '' }) {
+  const clean = (s) => s.toLowerCase().replace(/[%_]/g, '');
+  const rows = await q(
+    `select ${ORG_COLS} from organizations
+     where status <> 'paused' and listed
+       and ($1 = '' or left(zip, length($1)) = $1)
+       and ($2 = '' or lower(city) like '%' || $2 || '%')
+       and ($3 = '' or upper(state) = $3)
+       and ($4 = '' or lower(name) like '%' || $4 || '%')
+     order by (zip = $5) desc, name limit 25`,
+    [zip, clean(city), state, clean(name), zip],
+  );
+  return rows.map(orgFrom);
 }
-/** A new church's id and folder. */
-export const newOrgId = () => 'org_' + randomHex(5);
+/** Adds a church. */
+export async function createOrg(o) {
+  const id = 'org_' + randomHex(5);
+  await q(
+    `insert into organizations (id, name, city, state, zip, tier, status, contact_name, contact_email, contact_phone) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+    [id, o.name, o.city || '', o.state || '', o.zip || '', o.tier || 'base', o.status || 'pending', o.contactName || '', o.contactEmail || '', o.contactPhone || ''],
+  );
+  forget(id);
+  return findOrg(id);
+}
+/** Changes a church's tier, status or details. */
+export async function updateOrg(id, fields) {
+  const cols = { name: 'name', city: 'city', state: 'state', zip: 'zip', tier: 'tier', status: 'status', listed: 'listed' };
+  const set = Object.entries(fields).filter(([k]) => cols[k]);
+  if (set.length) await q(`update organizations set ${set.map(([k], i) => `${cols[k]} = $${i + 2}`).join(', ')} where id = $1`, [id, ...set.map(([, v]) => v)]);
+  forget(id);
+  return findOrg(id);
+}
 const randomHex = (n) => [...crypto.getRandomValues(new Uint8Array(n))].map((b) => b.toString(16).padStart(2, '0')).join('');
 /** A church's public face: what someone searching for their church sees. */
 export const orgCard = (o) => ({ id: o.id, name: o.name, city: o.city || '', state: o.state || '', zip: o.zip || '' });
@@ -291,6 +277,8 @@ export function route(handler, { shared = false } = {}) {
       if (shared) return await forOrg(SHARED_SCOPE, () => handler(req, res, req.body || {}));
       const org = await findOrg(String(req.headers['x-org'] || FIRST_ORG.id));
       if (!org) return res.status(404).json({ error: 'That church isn\u2019t on Church Hub. Choose your church again.', noOrg: true });
+      // The first time the first church is used with the database, its files are copied across from Blob.
+      if (org.legacy && !(await importFromBlob(org.id))) return res.status(503).json({ error: 'Church Hub is moving to its new home. Try again in a minute.' });
       if (org.status === 'paused') return res.status(403).json({ error: `${org.name} isn\u2019t available on Church Hub right now. Ask a leader at your church.`, paused: true });
       await forOrg(org, () => handler(req, res, req.body || {}));
     } catch (e) {

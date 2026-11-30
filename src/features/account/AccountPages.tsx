@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/Button';
 import { ErrorText, Field, Input } from '@/components/ui/Field';
 import { ChurchIcon } from '@/components/ui/icons';
 import { cn } from '@/lib/cn';
-import { accountToken, currentOrg, leaderCode, memberToken } from '@/lib/storage';
+import { accountToken, currentOrg, leaderCode, memberToken, storage } from '@/lib/storage';
 import { parentToken } from '@/lib/session';
 import { AuthLayout } from '@/features/auth/AuthLayout';
 import { CodeStep, needsCode, type Verify } from '@/features/auth/CodeStep';
@@ -21,7 +21,7 @@ export function CreateProfilePage() {
   const [verify, setVerify] = useState<Verify | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const done = (r: Signed) => { accountToken.set(r.token); go('/churches'); };
+  const done = (r: Signed) => { accountToken.set(r.token); go(afterProfile()); };
 
   if (verify) return <CodeStep verify={verify} api={accountApi.code} onDone={done} onCancel={() => setVerify(null)} who="a leader at your church" />;
 
@@ -156,4 +156,11 @@ export function ChooseChurchPage() {
       <FindChurch onPick={(o) => { currentOrg.set(o); memberToken.clear(); go('/'); }} />
     </AuthLayout>
   );
+}
+
+/** Where to go once signed in to a profile: back to "Start your church" if that's where they came from, else their churches. */
+export function afterProfile() {
+  const next = storage.get('afterProfile', sessionStorage);
+  storage.remove('afterProfile', sessionStorage);
+  return next === '/start' ? '/start' : '/churches';
 }

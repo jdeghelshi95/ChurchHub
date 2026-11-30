@@ -34,6 +34,7 @@ export function PeoplePage() {
   return (
     <>
       <PageHeader title="People & member numbers" description={`${data.people.length} volunteers. Member numbers are how volunteers sign in until they choose a username.`} />
+      <JoinRequests />
       <Card title="Sign-in codes by text" aside={<span className={data.textCodes ? 'text-sm font-medium text-emerald-600' : 'text-sm font-medium text-amber-600'}>{data.textCodes ? 'On' : 'Off'}</span>}
         description={data.textCodes
           ? 'Everyone gets a 6-digit code by text each time they sign in. Volunteers without a mobile number below are asked for one the next time they sign in. If someone’s text doesn’t arrive, tap Sign-in code on their row and read them the code.'
@@ -109,5 +110,45 @@ function PhoneCell({ phone, name, onSave }: { phone?: string; name: string; onSa
       <Button size="sm" type="submit">Save</Button>
       <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>Cancel</Button>
     </form>
+  );
+}
+
+/**
+ * People who made a Church Hub profile and asked to join this church. A volunteer is linked to their existing
+ * record (or added as new); a parent is linked to their family by mobile number (or a new family is started).
+ */
+function JoinRequests() {
+  const { data, act } = useLeaderData();
+  const [links, setLinks] = useState<Record<string, string>>({});
+  const joins = data.joins || [];
+  if (!joins.length) return null;
+  const people = [...data.people].sort((a, b) => a.name.localeCompare(b.name));
+  // A likely match: someone with the same mobile number, or the same name.
+  const guess = (j: (typeof joins)[number]) => people.find((p) => p.phone === j.phone)?.id || people.find((p) => p.name.toLowerCase() === j.name.toLowerCase())?.id || '';
+  return (
+    <Card title="Join requests" aside={<span className="text-sm text-gray-500">{joins.length}</span>}
+      description="People who made a Church Hub profile and chose this church. Approve to give them access; they see nothing private until you do.">
+      <ul className="divide-y divide-gray-100 dark:divide-white/5">
+        {joins.map((j) => {
+          const link = links[j.id] ?? guess(j);
+          return (
+            <li key={j.id} className="flex flex-wrap items-center gap-3 py-3">
+              <div className="min-w-0 flex-1">
+                <p className="font-medium">{j.name}</p>
+                <p className="text-xs text-gray-500">{j.as === 'parent' ? 'Parent' : 'Volunteer or staff'} · {fmt(j.phone)} · asked {new Date(j.at).toLocaleDateString()}</p>
+              </div>
+              {j.as === 'volunteer' ? (
+                <Select aria-label={`Link ${j.name} to`} className="min-h-9 w-56 py-1.5" value={link} onChange={(e) => setLinks({ ...links, [j.id]: e.target.value })}>
+                  <option value="">Add as a new volunteer</option>
+                  {people.map((p) => <option key={p.id} value={p.id}>Same person as {p.name}</option>)}
+                </Select>
+              ) : <span className="text-xs text-gray-500">Linked to the family with this number, or a new family</span>}
+              <Button size="sm" variant="primary" onClick={() => act({ action: 'approveJoin', accountId: j.id, linkTo: j.as === 'volunteer' ? link : '' }, `${j.name} can now open this church.`)}>Approve</Button>
+              <ConfirmButton size="sm" variant="ghost" confirmLabel="Tap again to decline" onConfirm={() => act({ action: 'declineJoin', accountId: j.id }, 'Request declined.')}>Decline</ConfirmButton>
+            </li>
+          );
+        })}
+      </ul>
+    </Card>
   );
 }
