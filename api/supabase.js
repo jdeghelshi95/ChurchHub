@@ -9,6 +9,8 @@ import { join } from 'node:path';
 import pg from 'pg';
 import { copyChurch } from './_lib/supabaseCopy.js';
 import { neonOrgs } from './_lib/neonSource.js';
+import { userForEmail, setPassword, cleanEmail } from './_lib/emailAuth.js';
+import { accountFor, ensureOwnerAdmin } from './_lib/accounts.js';
 
 const DIR = join(process.cwd(), 'supabase', 'migrations');
 const SUPABASE_URL = () => process.env.POSTGRES_DATA_SUPABASE_URL;
@@ -62,6 +64,15 @@ export default async function handler(req, res) {
       await client.query(`select pg_advisory_unlock(7310071)`);
       out.copies = [];
       for (const org of await neonOrgs()) out.copies.push(await copyChurch(org));
+    }
+    // The owner's own sign-in: the OWNER_ADMIN_EMAIL user, with the password in OWNER_ADMIN_PASSWORD (a setting
+    // used once, then deleted), made an admin at the first church. Runs after the copy so the copy can't undo it.
+    const ownerEmail = cleanEmail(process.env.OWNER_ADMIN_EMAIL);
+    if (ownerEmail && process.env.OWNER_ADMIN_PASSWORD) {
+      const userId = await userForEmail(ownerEmail);
+      await setPassword(userId, process.env.OWNER_ADMIN_PASSWORD);
+      await ensureOwnerAdmin(await accountFor(userId, ownerEmail));
+      out.ownerAdmin = 'ready';
     }
     const tables = (await client.query(`select c.relname, c.relrowsecurity from pg_class c join pg_namespace n on n.oid = c.relnamespace
       where n.nspname = 'public' and c.relkind = 'r' order by 1`)).rows;
