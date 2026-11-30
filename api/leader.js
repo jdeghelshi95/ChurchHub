@@ -2,9 +2,11 @@ import { createHash, timingSafeEqual, randomInt, randomBytes } from 'node:crypto
 import { autoSwap } from './_lib/swap.js';
 import { otherBusy, asOff } from './_lib/busy.js';
 import { DAY_BIT } from '../shared/roles.js';
-import { load, read, write, readFolder, updateJson, route, answersPath, pinPath, offPath, onPath, isServiceDate, buildMonth, tally, pickFor, GROUP, tokenId, tokenValid, ytId, SHIRT_SIZES, hashPin, weakPassword, PASSWORD_RULE, makeToken, leaderCodeOk, nextPersonId, currentOrg, orgCard } from './_lib/store.js';
+import { load, read, write, readFolder, updateJson, route, answersPath, pinPath, offPath, onPath, isServiceDate, buildMonth, tally, pickFor, GROUP, tokenId, tokenValid, ytId, SHIRT_SIZES, hashPin, weakPassword, PASSWORD_RULE, makeToken, leaderCodeOk, nextPersonId, currentOrg, orgCard, updateOrg } from './_lib/store.js';
 import { codesOn, leaderCodeFor, tenDigits } from './_lib/textCode.js';
 import { pendingJoins, approveJoin, declineJoin } from './_lib/accounts.js';
+import { stateCode } from './_lib/places.js';
+import { TIERS } from '../shared/tiers.js';
 
 const sha = (s) => createHash('sha256').update(String(s)).digest();
 const allowed = (code) => leaderCodeOk(code);
@@ -141,6 +143,19 @@ export default route(async (req, res, body) => {
     people.splice(0, people.length, ...((await read('people.json')) || []));
   } else if (action === 'declineJoin') {
     await declineJoin(String(body.accountId || ''));
+  } else if (action === 'setChurch') {
+    // The church's name and location, which is how people find it when they sign up.
+    const name = String(body.name || '').trim().slice(0, 80);
+    const zip = String(body.zip || '').replace(/\D/g, '').slice(0, 5);
+    if (!name) return res.status(400).json({ error: 'Enter the church\u2019s name.' });
+    if (zip && zip.length !== 5) return res.status(400).json({ error: 'Enter a 5-digit zip code.' });
+    // The dashboard's reply below shows the church as it now is.
+    Object.assign(currentOrg(), await updateOrg(currentOrg().id, { name, city: String(body.city || '').trim().slice(0, 60), state: stateCode(body.state), zip }));
+  } else if (action === 'requestPlan') {
+    // Asks Church Hub to move the church to another plan; the owner confirms it on the owner page.
+    if (!TIERS.some((t) => t.id === body.tier)) return res.status(400).json({ error: 'Choose a plan.' });
+    const org = currentOrg();
+    Object.assign(org, await updateOrg(org.id, { requestedTier: body.tier === org.tier ? '' : body.tier }));
   } else if (action === 'signInCode') {
     // Someone's text didn't arrive: an admin gives them a one-time code to type in instead.
     const person = people.find((p) => p.id === personId);
@@ -241,5 +256,5 @@ export default route(async (req, res, body) => {
     kids: (kidsSchedule?.services || []).map((s) => ({ date: s.date, title: s.title || '', slots: s.slots.map((x) => ({ label: x.label, personId: x.personId })) })),
     band: (bandSets?.items || []).map((s) => ({ date: s.date, title: s.title || '', players: s.players, songs: s.songs.length })),
   };
-  res.json({ ...extra, org: { ...orgCard(currentOrg()), status: currentOrg().status }, joins: level === 'admin' ? await pendingJoins() : [], textCodes: codesOn(), level, busy, ministries, kidsRole: people.find((p) => p.id === tokenId(req.headers['x-member-token']))?.kids?.role || null, people: shown, months, answers, off, on, pinSet, attendance: attendance || {}, swaps: swaps?.items || [], guides: guides || {}, shirtsOff: !!settings?.shirtsOff, shirts: level === 'admin' ? shirts || {} : {} });
+  res.json({ ...extra, org: { ...orgCard(currentOrg()), status: currentOrg().status, tier: currentOrg().tier, requestedTier: currentOrg().requestedTier || '' }, joins: level === 'admin' ? await pendingJoins() : [], textCodes: codesOn(), level, busy, ministries, kidsRole: people.find((p) => p.id === tokenId(req.headers['x-member-token']))?.kids?.role || null, people: shown, months, answers, off, on, pinSet, attendance: attendance || {}, swaps: swaps?.items || [], guides: guides || {}, shirtsOff: !!settings?.shirtsOff, shirts: level === 'admin' ? shirts || {} : {} });
 });

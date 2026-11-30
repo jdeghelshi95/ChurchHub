@@ -28,6 +28,7 @@ export const NAV: NavSection[] = [
       { path: 'roles', label: 'Roles', adminOnly: true },
       { path: 'people', label: 'People & numbers', adminOnly: true },
       { path: 'shirts', label: 'Shirts', adminOnly: true },
+      { path: 'church', label: 'Church settings', adminOnly: true },
     ],
   },
 ];

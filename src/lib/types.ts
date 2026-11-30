@@ -55,7 +55,7 @@ export type LeaderData = {
   /** Whether sign-in needs a code sent by text (on once the text-message settings are added). */
   textCodes?: boolean;
   /** The church this dashboard is for. */
-  org?: { id: string; name: string; city: string; state: string; zip: string; status?: 'pending' | 'active' | 'paused' };
+  org?: { id: string; name: string; city: string; state: string; zip: string; status?: 'pending' | 'active' | 'paused'; tier?: string; requestedTier?: string };
   /** People asking to join with their Church Hub profile, waiting for an admin. */
   joins?: { id: string; name: string; phone: string; as: 'volunteer' | 'parent'; at: string }[];
 };

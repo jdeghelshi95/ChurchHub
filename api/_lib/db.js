@@ -125,6 +125,10 @@ export const MIGRATIONS = [
     `alter table organizations add column if not exists people_rev text not null default ''`,
     ...PEOPLE_FROM_DOCS,
   ],
+  // 3. A plan an admin asked to move to, for the owner to confirm.
+  [
+    `alter table organizations add column if not exists requested_tier text not null default ''`,
+  ],
 ];
 
 let client = null;

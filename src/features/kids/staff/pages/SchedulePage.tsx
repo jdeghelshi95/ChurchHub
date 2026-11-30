@@ -3,7 +3,8 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, Empty, PageHeader } from '@/components/ui/Card';
 import { ConfirmButton } from '@/components/ui/ConfirmButton';
-import { Input, Select } from '@/components/ui/Field';
+import { Input } from '@/components/ui/Field';
+import { PersonPicker } from '@/components/ui/PersonPicker';
 import { CheckIcon } from '@/components/ui/icons';
 import { dayName } from '@/lib/dates';
 import { cn } from '@/lib/cn';
@@ -77,13 +78,11 @@ function SlotPicker({ svc, slot }: { svc: KidsService; slot: KidsSlot }) {
   const free = data.team.filter((p) => !away[p.id] || p.id === slot.personId);
   const gone = data.team.filter((p) => away[p.id] && p.id !== slot.personId);
   return (
-    <Select aria-label={`${slot.label} on ${dayName(svc.date)}`} className="min-h-10 py-2" value={slot.personId}
-      onChange={(e) => act({ action: 'schedSlot', serviceId: svc.id, slotId: slot.id, personId: e.target.value }, 'Saved.')}>
-      <option value="">Open</option>
-      <optgroup label="Kids Team">
-        {free.map((p) => <option key={p.id} value={p.id} disabled={inService(p.id)}>{p.name} · {SHORT[p.role]}{inService(p.id) ? ' (already in this service)' : ''}</option>)}
-      </optgroup>
-      {gone.length > 0 && <optgroup label="Serving in another ministry that day">{gone.map((p) => <option key={p.id} disabled>{p.name} ({away[p.id]})</option>)}</optgroup>}
-    </Select>
+    <PersonPicker label={`${slot.label} on ${dayName(svc.date)}`} value={slot.personId}
+      onChange={(personId) => act({ action: 'schedSlot', serviceId: svc.id, slotId: slot.id, personId }, 'Saved.')}
+      groups={[
+        { label: 'Kids Team', options: free.map((p) => ({ id: p.id, name: p.name, note: inService(p.id) ? 'already in this service' : SHORT[p.role], fit: inService(p.id) ? 'off' as const : 'good' as const, disabled: inService(p.id) })) },
+        { label: 'Serving in another ministry that day', options: gone.map((p) => ({ id: p.id, name: p.name, note: away[p.id], fit: 'off' as const, disabled: true })) },
+      ]} />
   );
 }

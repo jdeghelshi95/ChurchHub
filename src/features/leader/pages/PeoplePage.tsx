@@ -5,6 +5,7 @@ import { ConfirmButton } from '@/components/ui/ConfirmButton';
 import { Checkbox, Input, Select } from '@/components/ui/Field';
 import { useToast } from '@/components/ui/Toast';
 import { GroupTag } from '@/components/RoleTag';
+import { PersonPicker } from '@/components/ui/PersonPicker';
 import { GROUPS, groupLabel } from '@/lib/roles';
 import { useLeaderData } from '../LeaderContext';
 
@@ -33,7 +34,7 @@ export function PeoplePage() {
 
   return (
     <>
-      <PageHeader title="People & member numbers" description={`${data.people.length} volunteers. Member numbers are how volunteers sign in until they choose a username.`} />
+      <PageHeader title="People & member numbers" description={`${data.people.length} volunteers. Member numbers are how volunteers sign in until they choose a username.`} actions={<a href="#add-volunteer" className="inline-flex min-h-10 items-center rounded-md bg-accent-600 px-3.5 text-sm font-semibold text-white shadow-xs hover:bg-accent-500 dark:bg-accent-500 dark:hover:bg-accent-400">Add volunteer</a>} />
       <JoinRequests />
       <Card title="Sign-in codes by text" aside={<span className={data.textCodes ? 'text-sm font-medium text-emerald-600' : 'text-sm font-medium text-amber-600'}>{data.textCodes ? 'On' : 'Off'}</span>}
         description={data.textCodes
@@ -53,33 +54,33 @@ export function PeoplePage() {
           <Button onClick={copy}>Copy full list</Button>
         </div>
         <div className="-mx-4 mt-4 overflow-x-auto sm:-mx-6">
-          <table className="w-full text-sm">
-            <thead><tr className="text-left text-xs text-gray-500">{['Name', 'Username', 'Number', 'Mobile', 'Password', 'Access', 'Roles', ''].map((h, i) => <th key={i} className="px-3 py-2 first:pl-4 last:pr-4 sm:first:pl-6 sm:last:pr-6">{h}</th>)}</tr></thead>
-            <tbody className="divide-y divide-gray-100 dark:divide-white/5">
+          <table className="relative min-w-full divide-y divide-gray-300 dark:divide-white/15">
+            <thead><tr className="text-left text-sm font-semibold text-gray-900 dark:text-white">{['Name', 'Username', 'Number', 'Mobile', 'Password', 'Access', 'Roles', ''].map((h, i) => <th key={i} scope="col" className="px-3 py-3.5 first:pl-4 last:pr-4 sm:first:pl-6 sm:last:pr-6">{h}</th>)}</tr></thead>
+            <tbody className="divide-y divide-gray-200 dark:divide-white/10">
               {rows.map((p) => (
                 <tr key={p.id} className="align-middle">
-                  <td className="px-3 py-2.5 pl-4 font-medium whitespace-nowrap sm:pl-6">{p.name}</td>
-                  <td className="px-3 py-2.5 whitespace-nowrap">{p.username ? <>{p.username} <Button variant="link" className="ml-1" onClick={() => act({ action: 'setPerson', personId: p.id, clearUsername: true }, 'Username cleared.')}>Clear</Button></> : <span className="text-gray-400">Not set</span>}</td>
-                  <td className="px-3 py-2.5 font-mono tracking-wider tabular-nums">{p.number}</td>
-                  <td className="px-3 py-2.5 whitespace-nowrap">
+                  <td className="py-4 pr-3 pl-4 text-sm font-medium whitespace-nowrap text-gray-900 sm:pl-6 dark:text-white">{p.name}</td>
+                  <td className="px-3 py-4 text-sm text-gray-500 dark:text-gray-400 whitespace-nowrap">{p.username ? <>{p.username} <Button variant="link" className="ml-1" onClick={() => act({ action: 'setPerson', personId: p.id, clearUsername: true }, 'Username cleared.')}>Clear</Button></> : <span className="text-gray-400">Not set</span>}</td>
+                  <td className="px-3 py-4 text-sm text-gray-500 dark:text-gray-400 font-mono tracking-wider tabular-nums">{p.number}</td>
+                  <td className="px-3 py-4 text-sm text-gray-500 dark:text-gray-400 whitespace-nowrap">
                     <PhoneCell phone={p.phone} name={p.name} onSave={(phone) => act({ action: 'setPerson', personId: p.id, phone }, phone ? 'Mobile number saved.' : 'Mobile number removed.')} />
                     {data.textCodes && <Button variant="link" className="ml-2" onClick={() => giveCode(p.id, p.name)}>Sign-in code</Button>}
                   </td>
-                  <td className="px-3 py-2.5 whitespace-nowrap">{data.pinSet[p.id] ? <ConfirmButton variant="link" onConfirm={() => act({ action: 'resetPin', personId: p.id }, 'Password reset. They create a new one at next sign-in by leaving the password blank.')}>Reset</ConfirmButton> : <span className="text-gray-400">Not set</span>}</td>
-                  <td className="px-3 py-2.5">
+                  <td className="px-3 py-4 text-sm text-gray-500 dark:text-gray-400 whitespace-nowrap">{data.pinSet[p.id] ? <ConfirmButton variant="link" onConfirm={() => act({ action: 'resetPin', personId: p.id }, 'Password reset. They create a new one at next sign-in by leaving the password blank.')}>Reset</ConfirmButton> : <span className="text-gray-400">Not set</span>}</td>
+                  <td className="px-3 py-4 text-sm text-gray-500 dark:text-gray-400">
                     <Select aria-label={`Access for ${p.name}`} className="min-h-9 w-36 py-1.5" value={p.access || ''} onChange={(e) => act({ action: 'setPerson', personId: p.id, access: e.target.value }, 'Access updated.')}>
                       <option value="">Volunteer</option><option value="supervisor">Supervisor</option><option value="admin">Admin</option>
                     </Select>
                   </td>
-                  <td className="px-3 py-2.5"><div className="flex min-w-48 flex-wrap gap-1">{Object.keys(p.roles).map((g) => <GroupTag key={g} group={g} />)}</div></td>
-                  <td className="px-3 py-2.5 pr-4 whitespace-nowrap sm:pr-6"><ConfirmButton variant="link" className="text-rose-600 dark:text-rose-400" confirmLabel="Tap again to remove" onConfirm={() => act({ action: 'removePerson', personId: p.id }, 'Removed. Their upcoming dates were reassigned.')}>Remove</ConfirmButton></td>
+                  <td className="px-3 py-4 text-sm text-gray-500 dark:text-gray-400"><div className="flex min-w-48 flex-wrap gap-1">{Object.keys(p.roles).map((g) => <GroupTag key={g} group={g} />)}</div></td>
+                  <td className="px-3 py-4 text-sm text-gray-500 dark:text-gray-400 pr-4 whitespace-nowrap sm:pr-6"><ConfirmButton variant="link" className="text-rose-600 dark:text-rose-400" confirmLabel="Tap again to remove" onConfirm={() => act({ action: 'removePerson', personId: p.id }, 'Removed. Their upcoming dates were reassigned.')}>Remove</ConfirmButton></td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       </Card>
-      <Card title="Add a volunteer" description="They start as available Friday through Monday and get a number automatically.">
+      <Card id="add-volunteer" className="scroll-mt-24" title="Add a volunteer" description="They start as available Friday through Monday and get a number automatically.">
         <form className="grid gap-4" onSubmit={add}>
           <Input placeholder="Full name" aria-label="Full name" required maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
           <div className="grid grid-cols-2 gap-x-4 sm:grid-cols-3">
@@ -138,10 +139,8 @@ function JoinRequests() {
                 <p className="text-xs text-gray-500">{j.as === 'parent' ? 'Parent' : 'Volunteer or staff'} · {fmt(j.phone)} · asked {new Date(j.at).toLocaleDateString()}</p>
               </div>
               {j.as === 'volunteer' ? (
-                <Select aria-label={`Link ${j.name} to`} className="min-h-9 w-56 py-1.5" value={link} onChange={(e) => setLinks({ ...links, [j.id]: e.target.value })}>
-                  <option value="">Add as a new volunteer</option>
-                  {people.map((p) => <option key={p.id} value={p.id}>Same person as {p.name}</option>)}
-                </Select>
+                <PersonPicker label={`Link ${j.name} to`} className="w-64" emptyLabel="Add as a new volunteer" value={link} onChange={(id) => setLinks({ ...links, [j.id]: id })}
+                  groups={[{ label: 'Same person as', options: people.map((p) => ({ id: p.id, name: p.name, note: p.phone === j.phone ? 'same number' : undefined })) }]} />
               ) : <span className="text-xs text-gray-500">Linked to the family with this number, or a new family</span>}
               <Button size="sm" variant="primary" onClick={() => act({ action: 'approveJoin', accountId: j.id, linkTo: j.as === 'volunteer' ? link : '' }, `${j.name} can now open this church.`)}>Approve</Button>
               <ConfirmButton size="sm" variant="ghost" confirmLabel="Tap again to decline" onConfirm={() => act({ action: 'declineJoin', accountId: j.id }, 'Request declined.')}>Decline</ConfirmButton>

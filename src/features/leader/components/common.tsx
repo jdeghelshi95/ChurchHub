@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Badge, type Tone } from '@/components/ui/Badge';
 import { Select } from '@/components/ui/Field';
+import { PersonPicker } from '@/components/ui/PersonPicker';
 import { CheckIcon, XIcon } from '@/components/ui/icons';
 import { RoleTag } from '@/components/RoleTag';
 import { dayName, monthName, weekday } from '@/lib/dates';
@@ -19,31 +20,23 @@ export function MonthSelect({ className, live }: { className?: string; live?: bo
   );
 }
 
-/** Chooses who fills a slot. People are grouped by how well they fit, best first. */
+/** Chooses who fills a slot, by typing part of a name. People are grouped by how well they fit, best first. */
 export function SlotSelect({ service, role }: { service: Service; role: string }) {
   const { sel, month, act } = useLeaderData();
-  const cur = service.slots[role];
   const { free, other, cant, busy, away, gone, counts } = sel.candidates(month, service, role);
-  const group = (label: string, list: Person[], mark: string, showCount = false) =>
-    list.length ? (
-      <optgroup label={label}>
-        {list.map((p) => <option key={p.id} value={p.id}>{mark} {p.name}{showCount ? ` (${counts[p.id] || 0} this month)` : ''}</option>)}
-      </optgroup>
-    ) : null;
   return (
-    <Select
-      aria-label={`${role} on ${dayName(service.date)}`}
-      className="min-h-10 py-2"
-      value={cur}
-      onChange={(e) => act({ action: 'setSlot', month, date: service.date, role, personId: e.target.value }, 'Saved. Only that slot changed.')}
-    >
-      <option value="">Open</option>
-      {group('Available this day', free, '✅', true)}
-      {group(`Didn’t pick ${weekday(service.date)}s (last resort)`, other, '⚠️')}
-      {group('Can’t serve this day', cant, '❌')}
-      {group('Already serving this day', busy, '➖')}
-      {away.length > 0 && <optgroup label="Serving in another ministry that day">{away.map((p) => <option key={p.id} disabled>⛔ {p.name} ({gone[p.id]})</option>)}</optgroup>}
-    </Select>
+    <PersonPicker
+      label={`${role} on ${dayName(service.date)}`}
+      value={service.slots[role]}
+      onChange={(personId) => act({ action: 'setSlot', month, date: service.date, role, personId }, 'Saved. Only that slot changed.')}
+      groups={[
+        { label: 'Available this day', options: free.map((p) => ({ id: p.id, name: p.name, note: `${counts[p.id] || 0} this month`, fit: 'good' as const })) },
+        { label: `Didn’t pick ${weekday(service.date)}s (last resort)`, options: other.map((p) => ({ id: p.id, name: p.name, fit: 'maybe' as const })) },
+        { label: 'Can’t serve this day', options: cant.map((p) => ({ id: p.id, name: p.name, fit: 'no' as const })) },
+        { label: 'Already serving this day', options: busy.map((p) => ({ id: p.id, name: p.name, fit: 'off' as const })) },
+        { label: 'Serving in another ministry that day', options: away.map((p) => ({ id: p.id, name: p.name, note: gone[p.id], fit: 'off' as const, disabled: true })) },
+      ]}
+    />
   );
 }
 

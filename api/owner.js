@@ -31,7 +31,7 @@ export default route(async (req, res, body) => {
   }
   if (body.action === 'update') {
     const f = {};
-    if (TIERS.some((t) => t.id === body.tier)) f.tier = body.tier;
+    if (TIERS.some((t) => t.id === body.tier)) { f.tier = body.tier; f.requestedTier = ''; }
     if (['pending', 'active', 'paused'].includes(body.status)) f.status = body.status;
     if (typeof body.listed === 'boolean') f.listed = body.listed;
     // Name and location, so people can find the church by zip code, city or state.

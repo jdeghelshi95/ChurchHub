@@ -11,6 +11,7 @@ import { today } from '@/lib/dates';
 import { key } from '@/lib/roles';
 import { MemberSignIn } from '@/features/auth/MemberSignIn';
 import { HomePage } from '@/features/home/HomePage';
+import { MonthAgenda } from './components/MonthAgenda';
 import { useMember } from './MemberContext';
 import { memberApi } from './memberApi';
 import { AvailabilityCalendar } from './components/AvailabilityCalendar';
@@ -85,6 +86,7 @@ export function MemberPage() {
                 <Card title="My dates" aside={upcoming.length ? <Badge tone={replied === upcoming.length ? 'g' : 'y'} dot>{replied} of {upcoming.length} answered</Badge> : null}>
                   {upcoming.length ? upcoming.map((x) => <MyDateCard key={key(x.date, x.role)} date={x.date} role={x.role} />) : <Empty>You have no upcoming dates.</Empty>}
                 </Card>
+                <MonthAgenda months={data.months} />
                 <Lineup months={data.months} />
               </>
             )}

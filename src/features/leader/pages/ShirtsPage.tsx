@@ -1,7 +1,7 @@
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, PageHeader } from '@/components/ui/Card';
-import { Select } from '@/components/ui/Field';
+import { Select, Switch } from '@/components/ui/Field';
 import { useToast } from '@/components/ui/Toast';
 import { SHIRT_SIZES } from '@/lib/roles';
 import { useLeaderData } from '../LeaderContext';
@@ -23,10 +23,9 @@ export function ShirtsPage() {
     <>
       <PageHeader title="Team shirts" description={shirtsOff ? 'Volunteers can’t see this right now. Saved sizes are kept.' : 'Volunteers see this on their schedule and pick one size.'} actions={<Badge tone={shirtsOff ? 'y' : 'g'} dot>{shirtsOff ? 'Off' : 'On'}</Badge>} />
       <Card>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="primary" onClick={() => act({ action: 'setShirtsOff', off: !shirtsOff }, shirtsOff ? 'Shirt sizes are on.' : 'Shirt sizes are off.')}>{shirtsOff ? 'Turn on for volunteers' : 'Turn off for volunteers'}</Button>
-          <Button onClick={copy}>Copy list</Button>
-        </div>
+        <Switch label="Ask volunteers for their shirt size" description="Volunteers see a size picker on their schedule. Turning it off keeps the sizes already saved."
+          checked={!shirtsOff} onChange={(e) => act({ action: 'setShirtsOff', off: !e.target.checked }, e.target.checked ? 'Shirt sizes are on.' : 'Shirt sizes are off.')} />
+        <Button className="mt-4" onClick={copy}>Copy list</Button>
       </Card>
       <Card title="Sizes" aside={<span className="text-sm text-gray-500">{people.length - need.length} of {people.length} picked</span>}>
         <div className="grid grid-cols-4 gap-2">

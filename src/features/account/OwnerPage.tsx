@@ -7,7 +7,7 @@ import { post } from '@/lib/api';
 import { storage } from '@/lib/storage';
 import { AuthLayout } from '@/features/auth/AuthLayout';
 
-type Org = { id: string; name: string; city: string; state: string; zip: string; tier: string; status: 'pending' | 'active' | 'paused'; legacy: boolean; contactName: string; contactEmail: string; contactPhone: string; createdAt: string; people: number; members: number; waiting: number };
+type Org = { id: string; name: string; city: string; state: string; zip: string; tier: string; status: 'pending' | 'active' | 'paused'; legacy: boolean; contactName: string; contactEmail: string; contactPhone: string; requestedTier?: string; createdAt: string; people: number; members: number; waiting: number };
 type Overview = { tiers: { id: string; name: string; price: number }[]; orgs: Org[] };
 
 const KEY = 'ownerCode';
@@ -63,6 +63,7 @@ export function OwnerPage() {
                     <Select aria-label={`Subscription for ${o.name}`} className="min-h-9 w-48 py-1.5" value={o.tier} onChange={(e) => update(o.id, { tier: e.target.value })}>
                       {data.tiers.map((t) => <option key={t.id} value={t.id}>{t.name} · ${t.price}/mo</option>)}
                     </Select>
+                    {o.requestedTier && <p className="mt-1 text-xs font-semibold text-amber-600 dark:text-amber-400">Asked to move to {data.tiers.find((t) => t.id === o.requestedTier)?.name}. Choose it above to confirm.</p>}
                   </td>
                   <td className="px-3 py-3">
                     <div className="grid justify-items-start gap-2">

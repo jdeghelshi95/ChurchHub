@@ -18,7 +18,7 @@ export function SignInConsent() {
 /** A tick box where someone gives their mobile number, agreeing to sign-in codes by text. */
 export function SmsOptIn({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
   return (
-    <Checkbox required className="items-start [&>input]:mt-1" checked={checked} onChange={(e) => onChange(e.target.checked)}
+    <Checkbox required className="items-start [&>span:first-child]:mt-1" checked={checked} onChange={(e) => onChange(e.target.checked)}
       label={<span className="text-xs leading-5 text-gray-600 dark:text-gray-300">I agree to the {terms} and {privacy}, and to receive one-time sign-in codes by text message from Church Hub at this number. {rates}</span>} />
   );
 }

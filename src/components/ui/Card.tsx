@@ -1,7 +1,8 @@
 import type { HTMLAttributes, ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 
-export const cardClass = 'rounded-2xl bg-white shadow-sm ring-1 ring-gray-900/5 dark:bg-gray-900 dark:ring-white/10';
+// The Tailwind UI panel: white with a soft shadow, and a fine outline in dark mode.
+export const cardClass = 'rounded-lg bg-white shadow-sm outline outline-gray-900/5 dark:bg-gray-800/50 dark:shadow-none dark:-outline-offset-1 dark:outline-white/10';
 
 type CardProps = Omit<HTMLAttributes<HTMLElement>, 'title'> & {
   title?: ReactNode;
@@ -13,12 +14,12 @@ type CardProps = Omit<HTMLAttributes<HTMLElement>, 'title'> & {
 /** A white panel with an optional title row. Most page sections are one card. */
 export function Card({ title, description, aside, className, children, ...rest }: CardProps) {
   return (
-    <section className={cn(cardClass, 'min-w-0 p-4 sm:p-6', className)} {...rest}>
+    <section className={cn(cardClass, 'min-w-0 px-4 py-5 sm:p-6', className)} {...rest}>
       {(title || aside) && (
         <div className="mb-4 flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
           <div className="min-w-0">
-            {title && <h2 className="text-lg font-semibold tracking-tight text-gray-900 dark:text-white">{title}</h2>}
-            {description && <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">{description}</p>}
+            {title && <h2 className="text-base font-semibold text-gray-900 dark:text-white">{title}</h2>}
+            {description && <p className="mt-2 max-w-2xl text-sm text-gray-500 dark:text-gray-400">{description}</p>}
           </div>
           {aside}
         </div>
@@ -33,7 +34,7 @@ export function PageHeader({ title, description, actions }: { title: ReactNode; 
   return (
     <div className="flex flex-wrap items-end justify-between gap-3 px-1">
       <div className="min-w-0">
-        <h1 className="text-2xl font-semibold tracking-tight text-gray-900 sm:text-3xl dark:text-white">{title}</h1>
+        <h1 className="text-2xl/7 font-bold text-gray-900 sm:truncate sm:text-3xl sm:tracking-tight dark:text-white">{title}</h1>
         {description && <p className="mt-1.5 max-w-2xl text-sm text-gray-500 dark:text-gray-400">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}

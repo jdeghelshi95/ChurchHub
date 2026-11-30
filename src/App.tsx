@@ -16,6 +16,7 @@ import { VolunteersPage } from '@/features/leader/pages/VolunteersPage';
 import { RolesPage } from '@/features/leader/pages/RolesPage';
 import { PeoplePage } from '@/features/leader/pages/PeoplePage';
 import { ShirtsPage } from '@/features/leader/pages/ShirtsPage';
+import { ChurchSettingsPage } from '@/features/leader/pages/ChurchSettingsPage';
 import { ParentPage } from '@/features/kids/parent/ParentPage';
 import { KidsLayout } from '@/features/kids/staff/KidsLayout';
 import { TodayPage } from '@/features/kids/staff/pages/TodayPage';
@@ -70,6 +71,7 @@ export function App() {
               <Route path="roles" element={<RolesPage />} />
               <Route path="people" element={<PeoplePage />} />
               <Route path="shirts" element={<ShirtsPage />} />
+              <Route path="church" element={<ChurchSettingsPage />} />
             </Route>
             <Route path="/parent" element={<ParentPage />} />
             <Route path="/kids" element={<KidsLayout />}>

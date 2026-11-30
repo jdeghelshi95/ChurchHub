@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { Checkbox } from '@/components/ui/Field';
+import { Switch } from '@/components/ui/Field';
 import { CheckIcon, PrinterIcon } from '@/components/ui/icons';
 import { useToast } from '@/components/ui/Toast';
 import { LABEL_SIZES } from '../../../../shared/labels.js';
@@ -84,7 +84,7 @@ export function PrinterCard({ design = BASIC_DESIGN, onUseRoll, compact }: { des
               {onUseRoll && <Button size="sm" onClick={() => onUseRoll(loaded)}>Match the design to this roll</Button>}
             </div>
           )}
-          <Checkbox label="Print labels straight to this printer (no print window)" checked={p.direct} onChange={(e) => setDirect(e.target.checked)} />
+          <Switch label="Print straight to this printer" description="Labels go to the printer with no print window." checked={p.direct} onChange={(e) => setDirect(e.target.checked)} />
           <div className="flex flex-wrap gap-2">
             <Button variant="primary" onClick={test} disabled={testing || p.working}><PrinterIcon className="size-4.5" />{testing ? 'Printing…' : 'Print a test label and pass'}</Button>
             <Button onClick={() => checkPrinter()} disabled={p.working}>Check printer</Button>

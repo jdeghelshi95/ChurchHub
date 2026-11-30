@@ -168,8 +168,8 @@ const sha = (s) => createHash('sha256').update(String(s)).digest();
 export const leaderCodeOk = (code) => !!code && currentOrg().legacy && !!process.env.LEADER_CODE && timingSafeEqual(sha(code), sha(process.env.LEADER_CODE));
 
 // ----- The list of churches -----
-const ORG_COLS = 'id, name, city, state, zip, tier, status, legacy, listed, contact_name, contact_email, contact_phone, created_at';
-const orgFrom = (r) => r && ({ id: r.id, name: r.name, city: r.city, state: r.state, zip: r.zip, tier: r.tier, status: r.status, legacy: r.legacy, listed: r.listed, contactName: r.contact_name, contactEmail: r.contact_email, contactPhone: r.contact_phone, createdAt: r.created_at });
+const ORG_COLS = 'id, name, city, state, zip, tier, status, legacy, listed, contact_name, contact_email, contact_phone, requested_tier, created_at';
+const orgFrom = (r) => r && ({ id: r.id, name: r.name, city: r.city, state: r.state, zip: r.zip, tier: r.tier, status: r.status, legacy: r.legacy, listed: r.listed, contactName: r.contact_name, contactEmail: r.contact_email, contactPhone: r.contact_phone, requestedTier: r.requested_tier, createdAt: r.created_at });
 // Every request looks its church up, so a short memory saves a query per request.
 const orgMemo = new Map();
 const forget = (id) => orgMemo.set(id, { at: 0, org: null });
@@ -210,7 +210,7 @@ export async function createOrg(o) {
 }
 /** Changes a church's tier, status or details. */
 export async function updateOrg(id, fields) {
-  const cols = { name: 'name', city: 'city', state: 'state', zip: 'zip', tier: 'tier', status: 'status', listed: 'listed' };
+  const cols = { name: 'name', city: 'city', state: 'state', zip: 'zip', tier: 'tier', status: 'status', listed: 'listed', requestedTier: 'requested_tier' };
   const set = Object.entries(fields).filter(([k]) => cols[k]);
   if (set.length) await q(`update organizations set ${set.map(([k], i) => `${cols[k]} = $${i + 2}`).join(', ')} where id = $1`, [id, ...set.map(([, v]) => v)]);
   forget(id);
