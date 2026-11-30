@@ -1,3 +1,4 @@
+import { orgHeader } from './storage';
 export class ApiError extends Error {
   status: number;
   constructor(message: string, status: number) {
@@ -10,7 +11,7 @@ export class ApiError extends Error {
 export async function post<T>(path: string, body: object, headers: Record<string, string> = {}): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) });
+    res = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json', ...orgHeader(), ...headers }, body: JSON.stringify(body) });
   } catch {
     throw new ApiError('Could not reach the site. Check your connection and try again.', 0);
   }
@@ -21,7 +22,7 @@ export async function post<T>(path: string, body: object, headers: Record<string
 
 /** The stamp that changes whenever anything is saved, or null when it can't be read. */
 export async function fetchVersion(): Promise<string | null> {
-  const res = await fetch('/api/ping', { cache: 'no-store' });
+  const res = await fetch('/api/ping', { cache: 'no-store', headers: orgHeader() });
   const { v } = await res.json();
   return v;
 }

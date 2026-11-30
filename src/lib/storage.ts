@@ -28,3 +28,20 @@ export const leaderCode = {
   set: (c: string) => safe(() => sessionStorage.setItem('leaderCode', c), undefined),
   clear: () => safe(() => sessionStorage.removeItem('leaderCode'), undefined),
 };
+
+/** The church this device is using: its internal id and name. None means the first church, as before there were many. */
+export type OrgRef = { id: string; name: string };
+export const currentOrg = {
+  get: (): OrgRef | null => safe(() => JSON.parse(storage.get('org') || 'null'), null),
+  set: (o: OrgRef) => storage.set('org', JSON.stringify({ id: o.id, name: o.name })),
+  clear: () => storage.remove('org'),
+};
+/** The header every request carries, naming the church it's for. */
+export const orgHeader = (): Record<string, string> => { const o = currentOrg.get(); return o ? { 'x-org': o.id } : {}; };
+
+/** A Church Hub profile's sign-in (shared by every church the person belongs to). */
+export const accountToken = {
+  get: () => storage.get('accountToken'),
+  set: (t: string) => storage.set('accountToken', t),
+  clear: () => storage.remove('accountToken'),
+};

@@ -1,5 +1,5 @@
 import { randomBytes, randomInt, createHash, timingSafeEqual } from 'node:crypto';
-import { load, read, write, updateJson, route, tokenId, tokenValid, pinPath, ytId } from './_lib/store.js';
+import { load, read, write, updateJson, route, tokenId, tokenValid, pinPath, ytId, leaderCodeOk, nextPersonId } from './_lib/store.js';
 import { otherBusy } from './_lib/busy.js';
 
 // Band: members, songs with charts and tabs, and a setlist for each service.
@@ -30,7 +30,7 @@ export default route(async (req, res, body) => {
   const { people } = await load();
   let me = null;
   const code = req.headers['x-leader-code'];
-  if (code && process.env.LEADER_CODE && timingSafeEqual(sha(code), sha(process.env.LEADER_CODE))) me = { level: 'admin', name: 'Leader' };
+  if (leaderCodeOk(code)) me = { level: 'admin', name: 'Leader' };
   if (!me) {
     const token = req.headers['x-member-token'];
     const member = people.find((p) => p.id === tokenId(token));
@@ -64,7 +64,7 @@ export default route(async (req, res, body) => {
     if (people.some((p) => p.name.toLowerCase() === name.toLowerCase())) return bad(res, 409, 'That name is already on the volunteer list. Pick them from the list instead.');
     let number;
     do number = String(randomInt(100000, 1000000)); while (people.some((p) => p.number === number));
-    const person = { id: 'p' + (Math.max(...people.map((p) => Number(p.id.slice(1)))) + 1), name, number, roles: {}, band: { role: 'member', part: text(body.part, 40) } };
+    const person = { id: nextPersonId(people), name, number, roles: {}, band: { role: 'member', part: text(body.part, 40) } };
     people.push(person);
     await updateJson('people.json', (list) => { if (!list.some((p) => p.id === person.id)) list.push(person); });
   } else if (action === 'saveSong') {

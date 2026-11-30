@@ -1,5 +1,6 @@
 import { get, put, list, head } from '@vercel/blob';
-import { scryptSync, createHmac, timingSafeEqual } from 'node:crypto';
+import { scryptSync, createHmac, timingSafeEqual, createHash } from 'node:crypto';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { PEOPLE, SCHEDULE } from './seed.js';
 
 import { ROLES, MONDAY_ROLES, GROUP, SHIRT_SIZES, DAY_BIT, SETUP_TIME } from '../../shared/roles.js';
@@ -19,7 +20,24 @@ export function addMissingRoles(months) {
   return added;
 }
 
+// ----- Organizations -----
+// Church Hub serves many churches ("organizations"). Each request runs for one of them, and every file it
+// reads or saves sits in that church's folder, so churches never see each other's data. The church that was
+// here first keeps the top-level folder it always had, so none of its files had to move.
+export const FIRST_ORG = { id: 'org_medes', name: 'Medes Church', city: '', state: '', zip: '', tier: 'base', status: 'active', prefix: '', legacy: true };
+/** Requests about Church Hub itself (profiles, finding a church, signing a church up) use the shared folder. */
+export const SHARED_SCOPE = { id: 'platform', name: 'Church Hub', prefix: 'platform/', legacy: false, status: 'active' };
+const orgContext = new AsyncLocalStorage();
+/** The church this request is for. */
+export const currentOrg = () => orgContext.getStore()?.org || FIRST_ORG;
+const inOrg = (path) => currentOrg().prefix + path;
+/** Runs fn for one church, so its reads and saves go to that church's folder. */
+export const forOrg = (org, fn) => orgContext.run({ org }, fn);
+
 export async function read(path) {
+  return readRaw(inOrg(path));
+}
+async function readRaw(path) {
   try {
     const r = await get(path, { access: 'private', useCache: false });
     if (!r || !r.stream) return null;
@@ -33,13 +51,18 @@ export async function read(path) {
 const opts = { access: 'private', allowOverwrite: true, addRandomSuffix: false, contentType: 'application/json' };
 
 // Open pages watch this one small file, so they refresh only when something changed.
-const bump = (path) => (path.startsWith('pins/') || path.startsWith('verify/') ? null : put('version.json', String(Date.now()), opts).catch(() => null));
+const bump = (path) => (path.startsWith('pins/') || path.startsWith('verify/') ? null : put(inOrg('version.json'), String(Date.now()), opts).catch(() => null));
 
 export async function write(path, data) {
-  const r = await put(path, JSON.stringify(data), opts);
+  const r = await put(inOrg(path), JSON.stringify(data), opts);
   await bump(path);
   return r;
 }
+
+// Files shared by every church (the list of churches, people's profiles). They live outside any church's folder.
+export const readShared = (path) => readRaw('platform/' + path);
+export const writeShared = (path, data) => put('platform/' + path, JSON.stringify(data), opts);
+export const updateShared = (path, change) => updateRaw('platform/' + path, change, false);
 
 // Reads every file in a folder. It skips empty files, and files unchanged since the last read, to keep storage use low.
 const folderCache = new Map();
@@ -47,10 +70,11 @@ export async function readFolder(prefix) {
   const out = {};
   const todo = [];
   let cursor;
+  const full = inOrg(prefix);
   do {
-    const page = await list({ prefix, cursor, limit: 1000 });
+    const page = await list({ prefix: full, cursor, limit: 1000 });
     for (const b of page.blobs) {
-      const id = b.pathname.slice(prefix.length, -'.json'.length);
+      const id = b.pathname.slice(full.length, -'.json'.length);
       if (b.size <= 2) { out[id] = {}; continue; }
       // The upload time to the millisecond, plus the size, so two saves in the same second still count as a change.
       const stamp = `${new Date(b.uploadedAt).getTime()}:${b.size}`;
@@ -61,7 +85,7 @@ export async function readFolder(prefix) {
     cursor = page.hasMore ? page.cursor : undefined;
   } while (cursor);
   await Promise.all(todo.map(async ({ id, path, stamp }) => {
-    const data = (await read(path)) || {};
+    const data = (await readRaw(path)) || {};
     folderCache.set(path, { stamp, data });
     out[id] = data;
   }));
@@ -69,7 +93,8 @@ export async function readFolder(prefix) {
 }
 
 // Reads, changes and saves one file. If someone else saved first, it starts over so neither change is lost.
-export async function updateJson(path, change) {
+export const updateJson = (path, change) => updateRaw(inOrg(path), change, path);
+async function updateRaw(path, change, bumpAs) {
   for (let i = 0; ; i++) {
     const missing = (e) => {
       if (e?.name === 'BlobNotFoundError' || e?.constructor?.name === 'BlobNotFoundError' || /not found|does not exist/i.test(e?.message || '')) return null;
@@ -83,7 +108,7 @@ export async function updateJson(path, change) {
     const etag = meta?.etag;
     try {
       await put(path, JSON.stringify(data), { ...opts, ...(etag ? { ifMatch: etag } : {}) });
-      await bump(path);
+      if (bumpAs) await bump(bumpAs);
       return data;
     } catch (e) {
       if (i >= 5 || !/precondition|etag|modified/i.test(`${e?.name} ${e?.message}`)) throw e;
@@ -115,8 +140,10 @@ function seedMonths() {
 
 export async function load() {
   let [people, months] = await Promise.all([read('people.json'), read('months.json')]);
-  if (!people) { people = seedPeople(); await write('people.json', people); }
-  if (!months) { months = seedMonths(); await write('months.json', months); }
+  // Only the first church starts with sample data (for testing); a new church starts empty.
+  const sample = currentOrg().legacy;
+  if (!people) { people = sample ? seedPeople() : []; await write('people.json', people); }
+  if (!months) { months = sample ? seedMonths() : {}; await write('months.json', months); }
   if (addMissingRoles(structuredClone(months))) months = await updateJson('months.json', addMissingRoles);
   return { people, months };
 }
@@ -125,6 +152,8 @@ export async function load() {
 export const ytId = (url) => String(url || '').match(/(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/|v\/))([\w-]{11})/)?.[1] || '';
 
 export const keyOf = (date, role) => date + '|' + role;
+/** The id for the next person added to a church: p1 for the first, then one more than the highest so far. */
+export const nextPersonId = (people) => 'p' + (people.length ? Math.max(...people.map((p) => Number(p.id.slice(1)) || 0)) + 1 : 1);
 export const answersPath = (id) => 'answers/' + id + '.json';
 export const pinPath = (id) => 'pins/' + id + '.json';
 export const offPath = (id) => 'off/' + id + '.json';
@@ -150,7 +179,45 @@ export const weakPassword = (s) => (/^\d{4,6}$/.test(s) ? weakPin(s) : !(s.lengt
 export const PASSWORD_RULE = 'Use a 4 to 6 digit PIN (not an easy one like 1234), or a password of at least 8 characters with a letter and a number.';
 
 const TOKEN_DAYS = 60;
-const sign = (id, salt, exp) => createHmac('sha256', process.env.SESSION_SECRET).update(`${id}.${salt}.${exp}`).digest('base64url');
+// A sign-in works only at the church it was made for. The first church's sign-ins keep their original form,
+// so nobody there was signed out by the move to many churches.
+const sign = (id, salt, exp) => {
+  const org = currentOrg();
+  return createHmac('sha256', process.env.SESSION_SECRET).update(`${org.legacy ? '' : org.id + ':'}${id}.${salt}.${exp}`).digest('base64url');
+};
+
+/** The shared leader code works only at the first church; other churches sign in with their own accounts. */
+const sha = (s) => createHash('sha256').update(String(s)).digest();
+export const leaderCodeOk = (code) => !!code && currentOrg().legacy && !!process.env.LEADER_CODE && timingSafeEqual(sha(code), sha(process.env.LEADER_CODE));
+
+// ----- The list of churches -----
+const ORGS = 'orgs.json';
+let orgCache = { at: 0, orgs: null };
+/** Every church, by id. The first church is always there, even before the list has been saved. */
+export async function allOrgs(fresh = false) {
+  if (fresh || !orgCache.orgs || Date.now() - orgCache.at > 15_000) {
+    const saved = (await readShared(ORGS))?.orgs || {};
+    orgCache = { at: Date.now(), orgs: { [FIRST_ORG.id]: { ...FIRST_ORG }, ...saved } };
+    orgCache.orgs[FIRST_ORG.id] = { ...FIRST_ORG, ...saved[FIRST_ORG.id], prefix: '', legacy: true };
+  }
+  return orgCache.orgs;
+}
+export const findOrg = async (id) => (await allOrgs())[id] || null;
+/** Saves changes to one church's entry in the list. */
+export async function saveOrg(id, change) {
+  const data = await updateShared(ORGS, (d) => {
+    d.orgs ||= {};
+    const base = d.orgs[id] || (id === FIRST_ORG.id ? { ...FIRST_ORG } : null);
+    if (base) d.orgs[id] = change({ ...base }) || base;
+  });
+  orgCache = { at: 0, orgs: null };
+  return data.orgs[id];
+}
+/** A new church's id and folder. */
+export const newOrgId = () => 'org_' + randomHex(5);
+const randomHex = (n) => [...crypto.getRandomValues(new Uint8Array(n))].map((b) => b.toString(16).padStart(2, '0')).join('');
+/** A church's public face: what someone searching for their church sees. */
+export const orgCard = (o) => ({ id: o.id, name: o.name, city: o.city || '', state: o.state || '', zip: o.zip || '' });
 export function makeToken(id, salt) {
   const exp = Date.now() + TOKEN_DAYS * 864e5;
   return `${id}.${exp}.${sign(id, salt, exp)}`;
@@ -211,12 +278,21 @@ export function buildMonth(month, people, months, off = {}, on = {}) {
   return { month, live: false, postedAt: null, services };
 }
 
-export function route(handler) {
+/**
+ * Wraps an API handler: POST only, JSON errors, and the church the request is for (the x-org header;
+ * pages from before there were many churches send none and mean the first church). A paused church's
+ * requests are refused. shared: true runs without a church, for the list of churches and profiles.
+ */
+export function route(handler, { shared = false } = {}) {
   return async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     if (req.method !== 'POST') return res.status(405).json({ error: 'Use POST.' });
     try {
-      await handler(req, res, req.body || {});
+      if (shared) return await forOrg(SHARED_SCOPE, () => handler(req, res, req.body || {}));
+      const org = await findOrg(String(req.headers['x-org'] || FIRST_ORG.id));
+      if (!org) return res.status(404).json({ error: 'That church isn\u2019t on Church Hub. Choose your church again.', noOrg: true });
+      if (org.status === 'paused') return res.status(403).json({ error: `${org.name} isn\u2019t available on Church Hub right now. Ask a leader at your church.`, paused: true });
+      await forOrg(org, () => handler(req, res, req.body || {}));
     } catch (e) {
       // Errors made for the person (like a wrong sign-in code) carry their own status and message.
       if (e?.status && e.status < 600) return res.status(e.status).json({ error: e.message });

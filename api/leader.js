@@ -2,11 +2,12 @@ import { createHash, timingSafeEqual, randomInt, randomBytes } from 'node:crypto
 import { autoSwap } from './_lib/swap.js';
 import { otherBusy, asOff } from './_lib/busy.js';
 import { DAY_BIT } from '../shared/roles.js';
-import { load, read, write, readFolder, updateJson, route, answersPath, pinPath, offPath, onPath, isServiceDate, buildMonth, tally, pickFor, GROUP, tokenId, tokenValid, ytId, SHIRT_SIZES, hashPin, weakPassword, PASSWORD_RULE, makeToken } from './_lib/store.js';
+import { load, read, write, readFolder, updateJson, route, answersPath, pinPath, offPath, onPath, isServiceDate, buildMonth, tally, pickFor, GROUP, tokenId, tokenValid, ytId, SHIRT_SIZES, hashPin, weakPassword, PASSWORD_RULE, makeToken, leaderCodeOk, nextPersonId, currentOrg, orgCard } from './_lib/store.js';
 import { codesOn, leaderCodeFor, tenDigits } from './_lib/textCode.js';
+import { pendingJoins, approveJoin, declineJoin } from './_lib/accounts.js';
 
 const sha = (s) => createHash('sha256').update(String(s)).digest();
-const allowed = (code) => !!process.env.LEADER_CODE && timingSafeEqual(sha(code), sha(process.env.LEADER_CODE));
+const allowed = (code) => leaderCodeOk(code);
 
 export default route(async (req, res, body) => {
   const { people, months } = await load();
@@ -93,7 +94,7 @@ export default route(async (req, res, body) => {
       if (people.some((p) => p.name.toLowerCase() === name.toLowerCase())) return res.status(409).json({ error: 'That name is already on the list. Pick it instead.' });
       let number;
       do number = String(randomInt(100000, 1000000)); while (people.some((p) => p.number === number));
-      person = { id: 'p' + (Math.max(...people.map((p) => Number(p.id.slice(1)))) + 1), name, number, roles: {} };
+      person = { id: nextPersonId(people), name, number, roles: {} };
       people.push(person);
     }
     if (people.some((p) => p.id !== person.id && p.username === username)) return res.status(409).json({ error: 'That username is taken. Try another.' });
@@ -112,7 +113,7 @@ export default route(async (req, res, body) => {
     if (people.some((p) => p.name.toLowerCase() === name.toLowerCase())) return res.status(409).json({ error: 'That name is already on the list.' });
     let number;
     do number = String(randomInt(100000, 1000000)); while (people.some((p) => p.number === number));
-    const nextId = 'p' + (Math.max(...people.map((p) => Number(p.id.slice(1)))) + 1);
+    const nextId = nextPersonId(people);
     people.push({ id: nextId, name, number, roles });
     await write('people.json', people);
   } else if (action === 'setPerson') {
@@ -134,6 +135,12 @@ export default route(async (req, res, body) => {
       if (phone) person.phone = phone; else delete person.phone;
     }
     await write('people.json', people);
+  } else if (action === 'approveJoin') {
+    // Someone asked to join with their Church Hub profile: link them to a volunteer (or add them), or their family.
+    await approveJoin(String(body.accountId || ''), { personId: String(body.linkTo || ''), by: 'an admin' });
+    people.splice(0, people.length, ...((await read('people.json')) || []));
+  } else if (action === 'declineJoin') {
+    await declineJoin(String(body.accountId || ''));
   } else if (action === 'signInCode') {
     // Someone's text didn't arrive: an admin gives them a one-time code to type in instead.
     const person = people.find((p) => p.id === personId);
@@ -234,5 +241,5 @@ export default route(async (req, res, body) => {
     kids: (kidsSchedule?.services || []).map((s) => ({ date: s.date, title: s.title || '', slots: s.slots.map((x) => ({ label: x.label, personId: x.personId })) })),
     band: (bandSets?.items || []).map((s) => ({ date: s.date, title: s.title || '', players: s.players, songs: s.songs.length })),
   };
-  res.json({ ...extra, textCodes: codesOn(), level, busy, ministries, kidsRole: people.find((p) => p.id === tokenId(req.headers['x-member-token']))?.kids?.role || null, people: shown, months, answers, off, on, pinSet, attendance: attendance || {}, swaps: swaps?.items || [], guides: guides || {}, shirtsOff: !!settings?.shirtsOff, shirts: level === 'admin' ? shirts || {} : {} });
+  res.json({ ...extra, org: orgCard(currentOrg()), joins: level === 'admin' ? await pendingJoins() : [], textCodes: codesOn(), level, busy, ministries, kidsRole: people.find((p) => p.id === tokenId(req.headers['x-member-token']))?.kids?.role || null, people: shown, months, answers, off, on, pinSet, attendance: attendance || {}, swaps: swaps?.items || [], guides: guides || {}, shirtsOff: !!settings?.shirtsOff, shirts: level === 'admin' ? shirts || {} : {} });
 });

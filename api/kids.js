@@ -1,5 +1,5 @@
 import { randomBytes, randomInt, createHash, timingSafeEqual } from 'node:crypto';
-import { load, read, write, updateJson, readFolder, route, hashPin, weakPin, makeToken, tokenId, tokenValid, pinPath, ytId } from './_lib/store.js';
+import { load, read, write, updateJson, readFolder, route, hashPin, weakPin, makeToken, tokenId, tokenValid, pinPath, ytId, leaderCodeOk, nextPersonId } from './_lib/store.js';
 import { otherBusy } from './_lib/busy.js';
 import { LABEL_SIZES, DEFAULT_LABEL_SIZE } from '../shared/labels.js';
 import { codesOn, startCheck, resend, checkCode, leaderCodeFor } from './_lib/textCode.js';
@@ -315,7 +315,7 @@ export default route(async (req, res, body) => {
   const { people } = await load();
   let staff = null;
   const code = req.headers['x-leader-code'];
-  if (code && process.env.LEADER_CODE && timingSafeEqual(sha(code), sha(process.env.LEADER_CODE))) staff = { level: 'admin', name: 'Leader' };
+  if (leaderCodeOk(code)) staff = { level: 'admin', name: 'Leader' };
   if (!staff) {
     const token = req.headers['x-member-token'];
     const member = people.find((p) => p.id === tokenId(token));
@@ -584,7 +584,7 @@ export default route(async (req, res, body) => {
     if (people.some((p) => p.name.toLowerCase() === name.toLowerCase())) return bad(res, 409, 'That name is already on the volunteer list. Pick them from the list instead.');
     let number;
     do number = String(randomInt(100000, 1000000)); while (people.some((p) => p.number === number));
-    const person = { id: 'p' + (Math.max(...people.map((p) => Number(p.id.slice(1)))) + 1), name, number, roles: {}, kids: { role: body.role } };
+    const person = { id: nextPersonId(people), name, number, roles: {}, kids: { role: body.role } };
     people.push(person);
     await updateJson('people.json', (list) => { if (!list.some((p) => p.id === person.id)) list.push(person); });
   } else if (action === 'setStaff') {
