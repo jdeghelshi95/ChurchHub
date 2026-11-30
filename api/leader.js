@@ -4,7 +4,8 @@ import { otherBusy, asOff } from './_lib/busy.js';
 import { DAY_BIT } from '../shared/roles.js';
 import { load, read, write, readFolder, updateJson, route, answersPath, pinPath, offPath, onPath, isServiceDate, buildMonth, tally, pickFor, GROUP, tokenId, tokenValid, ytId, SHIRT_SIZES, hashPin, weakPassword, PASSWORD_RULE, makeToken, leaderCodeOk, nextPersonId, currentOrg, orgCard, updateOrg } from './_lib/store.js';
 import { codesOn, leaderCodeFor, tenDigits } from './_lib/textCode.js';
-import { pendingJoins, approveJoin, declineJoin } from './_lib/accounts.js';
+import { pendingJoins, approveJoin, declineJoin, setRecordEmail, recordEmails } from './_lib/accounts.js';
+import { cleanEmail } from './_lib/emailAuth.js';
 import { stateCode } from './_lib/places.js';
 import { TIERS } from '../shared/tiers.js';
 
@@ -24,7 +25,7 @@ export default route(async (req, res, body) => {
   }
   if (!level) {
     await new Promise((r) => setTimeout(r, 500));
-    return res.status(401).json({ error: req.headers['x-leader-code'] ? 'That leader code is not right.' : 'This account doesn’t have dashboard access. Ask an admin to set your access on People & numbers.' });
+    return res.status(401).json({ error: req.headers['x-member-token'] ? 'This account doesn’t have dashboard access. Ask an admin to set your access on People.' : 'Please sign in.' });
   }
   if (level !== 'admin' && !['load', 'setAttendance'].includes(body.action)) {
     return res.status(403).json({ error: 'Only an admin can make changes.' });
@@ -137,6 +138,14 @@ export default route(async (req, res, body) => {
       if (phone) person.phone = phone; else delete person.phone;
     }
     await write('people.json', people);
+  } else if (action === 'setEmail') {
+    // The email someone signs in with. Signing in with it opens their record here.
+    const person = people.find((p) => p.id === personId);
+    if (!person) return res.status(404).json({ error: 'Volunteer not found.' });
+    const email = cleanEmail(body.email);
+    if (body.email && !email) return res.status(400).json({ error: 'Enter a valid email address.' });
+    await setRecordEmail({ kind: 'person', id: person.id, email, name: person.name });
+    people.splice(0, people.length, ...((await read('people.json')) || []));
   } else if (action === 'approveJoin') {
     // Someone asked to join with their Church Hub profile: link them to a volunteer (or add them), or their family.
     await approveJoin(String(body.accountId || ''), { personId: String(body.linkTo || ''), by: 'an admin' });
@@ -256,5 +265,5 @@ export default route(async (req, res, body) => {
     kids: (kidsSchedule?.services || []).map((s) => ({ date: s.date, title: s.title || '', slots: s.slots.map((x) => ({ label: x.label, personId: x.personId })) })),
     band: (bandSets?.items || []).map((s) => ({ date: s.date, title: s.title || '', players: s.players, songs: s.songs.length })),
   };
-  res.json({ ...extra, org: { ...orgCard(currentOrg()), status: currentOrg().status, tier: currentOrg().tier, requestedTier: currentOrg().requestedTier || '' }, joins: level === 'admin' ? await pendingJoins() : [], textCodes: codesOn(), level, busy, ministries, kidsRole: people.find((p) => p.id === tokenId(req.headers['x-member-token']))?.kids?.role || null, people: shown, months, answers, off, on, pinSet, attendance: attendance || {}, swaps: swaps?.items || [], guides: guides || {}, shirtsOff: !!settings?.shirtsOff, shirts: level === 'admin' ? shirts || {} : {} });
+  res.json({ ...extra, org: { ...orgCard(currentOrg()), status: currentOrg().status, tier: currentOrg().tier, requestedTier: currentOrg().requestedTier || '' }, joins: level === 'admin' ? await pendingJoins() : [], emails: level === 'admin' ? (await recordEmails()).people : {}, textCodes: codesOn(), level, busy, ministries, kidsRole: people.find((p) => p.id === tokenId(req.headers['x-member-token']))?.kids?.role || null, people: shown, months, answers, off, on, pinSet, attendance: attendance || {}, swaps: swaps?.items || [], guides: guides || {}, shirtsOff: !!settings?.shirtsOff, shirts: level === 'admin' ? shirts || {} : {} });
 });

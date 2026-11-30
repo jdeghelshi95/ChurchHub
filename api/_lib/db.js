@@ -134,6 +134,13 @@ export const MIGRATIONS = [
     `alter table organizations add column if not exists address text not null default ''`,
     `update organizations set address = '718 Central Ave', city = 'Plainfield', state = 'NJ', zip = '07060' where id = 'org_medes'`,
   ],
+  // 5. Profiles sign in with an email code (Supabase Auth) instead of a phone number and password.
+  [
+    `alter table accounts add column if not exists email text`,
+    `alter table accounts add column if not exists auth_user_id text`,
+    `create unique index if not exists accounts_email on accounts (lower(email))`,
+    `alter table accounts alter column phone drop not null`,
+  ],
 ];
 
 let client = null;

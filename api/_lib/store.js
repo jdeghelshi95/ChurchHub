@@ -163,9 +163,9 @@ const sign = (id, salt, exp) => {
   return createHmac('sha256', process.env.SESSION_SECRET).update(`${org.legacy ? '' : org.id + ':'}${id}.${salt}.${exp}`).digest('base64url');
 };
 
-/** The shared leader code works only at the first church; other churches sign in with their own accounts. */
+/** The old shared leader code. Switched off: everyone signs in with their email. LEGACY_SIGNIN=1 turns it back on (local tests). */
 const sha = (s) => createHash('sha256').update(String(s)).digest();
-export const leaderCodeOk = (code) => !!code && currentOrg().legacy && !!process.env.LEADER_CODE && timingSafeEqual(sha(code), sha(process.env.LEADER_CODE));
+export const leaderCodeOk = (code) => !!code && process.env.LEGACY_SIGNIN === '1' && currentOrg().legacy && !!process.env.LEADER_CODE && timingSafeEqual(sha(code), sha(process.env.LEADER_CODE));
 
 // ----- The list of churches -----
 const ORG_COLS = 'id, name, address, city, state, zip, tier, status, legacy, listed, contact_name, contact_email, contact_phone, requested_tier, created_at';

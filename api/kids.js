@@ -3,6 +3,8 @@ import { load, read, write, updateJson, readFolder, route, hashPin, weakPin, mak
 import { otherBusy } from './_lib/busy.js';
 import { LABEL_SIZES, DEFAULT_LABEL_SIZE } from '../shared/labels.js';
 import { codesOn, startCheck, resend, checkCode, leaderCodeFor } from './_lib/textCode.js';
+import { setRecordEmail, recordEmails } from './_lib/accounts.js';
+import { cleanEmail } from './_lib/emailAuth.js';
 
 // Kids Ministry: families register and check in their children, staff run the rooms.
 // Children's details live only in the site's private storage, never in the code.
@@ -167,11 +169,12 @@ async function staffView(staff, people) {
     for (const e of list) { const r = perKid[e.kidId] = perKid[e.kidId] || { n: 0, last: '', name: e.name }; r.n++; if (d > r.last) r.last = d; }
   }
   const manager = staff.level === 'admin' || staff.level === 'lead';
+  const emails = manager ? (await recordEmails()).families : {};
   return {
     me: staff, date, rooms, label,
     entries: Object.values(day.entries || {}).map((e) => ({ ...e, info: kidInfo[e.kidId] || null })),
     reminders: day.reminders || {},
-    families: fams.map((f) => ({ id: f.id, parent: f.parent, phone: f.phone, hasPin: !!f.hash, adults: f.adults || [], code: day.codes?.[f.id] || '', kids: f.kids.map((k) => ({ ...k, age: ageOn(k.birth, date), roomId: roomFor(k, rooms, date).id })) })).sort((a, b) => a.parent.localeCompare(b.parent)),
+    families: fams.map((f) => ({ id: f.id, parent: f.parent, phone: f.phone, email: emails[f.id] || '', hasPin: !!f.hash, adults: f.adults || [], code: day.codes?.[f.id] || '', kids: f.kids.map((k) => ({ ...k, age: ageOn(k.birth, date), roomId: roomFor(k, rooms, date).id })) })).sort((a, b) => a.parent.localeCompare(b.parent)),
     chats: fams.map((f) => { const c = chats[f.id] || {}; const m = c.messages || []; return { fid: f.id, parent: f.parent, kids: f.kids.map((k) => k.name).join(', '), messages: m, unread: m.some((x) => x.from === 'parent' && x.at > (c.staffSeen || '')), last: m[m.length - 1]?.at || '' }; }).filter((c) => c.messages.length || day.codes?.[c.fid]),
     materials: materials || {},
     schedule: (sched?.services || []).sort((a, b) => a.date.localeCompare(b.date)),
@@ -231,6 +234,10 @@ export default route(async (req, res, body) => {
   const date = today();
 
   // ----- Parents -----
+  // Parents sign in with an email code now; the old phone-and-PIN sign-in is switched off (LEGACY_SIGNIN=1 for tests).
+  if (['register', 'plogin', 'presendCode', 'pcheckCode'].includes(action) && process.env.LEGACY_SIGNIN !== '1') {
+    return bad(res, 410, 'Church Hub now signs you in with an email code. Go to Sign in.');
+  }
   if (action === 'register') {
     const parent = text(body.parent, 60);
     const phone = phoneOf(body.phone);
@@ -380,7 +387,7 @@ export default route(async (req, res, body) => {
   }
 
   const manager = staff.level === 'admin' || staff.level === 'lead';
-  const managerOnly = ['setRooms', 'setStaff', 'addStaff', 'setLabel', 'famDelete', 'schedMonth', 'schedService', 'schedRemove', 'schedSlot', 'schedFill'];
+  const managerOnly = ['setRooms', 'setStaff', 'addStaff', 'setLabel', 'famDelete', 'famEmail', 'schedMonth', 'schedService', 'schedRemove', 'schedSlot', 'schedFill'];
   if (managerOnly.includes(action) && !manager) return bad(res, 403, 'Only a Kids Ministry leader can change this.');
 
   // A parent's text didn't arrive: a leader gives them a one-time code to type in instead.
@@ -587,6 +594,13 @@ export default route(async (req, res, body) => {
     const person = { id: nextPersonId(people), name, number, roles: {}, kids: { role: body.role } };
     people.push(person);
     await updateJson('people.json', (list) => { if (!list.some((p) => p.id === person.id)) list.push(person); });
+  } else if (action === 'famEmail') {
+    // The parent's sign-in email: signing in with it opens this family's check-in.
+    const fam = /^[0-9a-f]{12}$/.test(body.fid || '') ? await read(famPath(body.fid)) : null;
+    if (!fam?.id) return bad(res, 404, 'Family not found.');
+    const email = cleanEmail(body.email);
+    if (body.email && !email) return bad(res, 400, 'Enter a valid email address.');
+    await setRecordEmail({ kind: 'family', id: fam.id, email, name: fam.parent });
   } else if (action === 'setStaff') {
     const person = people.find((p) => p.id === body.personId);
     if (!person) return bad(res, 404, 'Volunteer not found.');
