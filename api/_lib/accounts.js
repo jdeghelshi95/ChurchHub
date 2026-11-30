@@ -1,176 +1,165 @@
-// Church Hub profiles. A profile is one person's sign-in, by email (a code from Supabase Auth). A person asks to
-// join a church, or a leader adds their email to their record; either way the profile is linked to their volunteer
-// record and/or their family, and from then on signing in opens that church. One church per person.
+// Church Hub profiles and who belongs where, in Supabase.
 //
-// Profiles live in the accounts table, and who belongs where in memberships (a waiting request is a membership
-// with status 'pending').
+// A person is a Supabase Auth user (signed in with an emailed code, or a password they chose). Their profile row
+// holds their name. Their membership row says which church they belong to (one church per person), their role
+// there, and links them to their volunteer record (member) and/or their family. A request to join is a
+// membership with status 'pending' until a leader approves it, or a leader adds their email to their record.
 import { randomBytes } from 'node:crypto';
-import { q } from './db.js';
-import { read, write, updateJson, currentOrg, forOrg, findOrg, orgCard, load, pinPath, makeToken, nextPersonId, FIRST_ORG } from './store.js';
-import { importFromBlob } from './blobImport.js';
+import { sq } from './sb.js';
+import { read, write, updateJson, currentOrg, forOrg, findOrg, orgCard, load, makeToken, nextPersonId, FIRST_ORG } from './store.js';
+import { userForEmail } from './emailAuth.js';
 
 const famPath = (id) => `kids/families/${id}.json`;
 const err = (status, message) => Object.assign(new Error(message), { status });
-const accountFrom = (r) => r && ({ id: r.id, name: r.name, phone: r.phone, email: r.email || '', salt: r.salt, hash: r.hash, fails: r.fails, lockUntil: Number(r.lock_until) });
+const isUuid = (v) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(v || ''));
 
-export const readAccount = async (id) => (/^[0-9a-f]{12}$/.test(id || '') ? accountFrom((await q('select * from accounts where id = $1', [id]))[0]) : null);
-export const accountByPhone = async (phone) => (phone ? accountFrom((await q('select * from accounts where phone = $1', [phone]))[0]) : null);
+// ----- Profiles -----
 
-export const accountByEmail = async (email) => (email ? accountFrom((await q('select * from accounts where lower(email) = lower($1)', [email]))[0]) : null);
-
-/** The profile for an email address, made the first time the address is used. */
-export async function accountForEmail(email, { name = '', userId = null } = {}) {
-  const found = await accountByEmail(email);
-  if (found) {
-    if (userId) await q('update accounts set auth_user_id = $2 where id = $1 and auth_user_id is null', [found.id, userId]);
-    return found;
-  }
-  const rows = await q(
-    `insert into accounts (id, name, email, auth_user_id, salt, hash) values ($1, $2, $3, $4, $5, '') on conflict do nothing returning *`,
-    [randomBytes(6).toString('hex'), name, email, userId, randomBytes(16).toString('hex')],
-  );
-  return accountFrom(rows[0]) || accountByEmail(email);
+/** A signed-in person: { id (Supabase user id), name, email, salt }. Made the first time they sign in. */
+export async function accountFor(userId, email) {
+  await sq(`insert into profiles (user_id, email) values ($1, $2) on conflict (user_id) do update set email = excluded.email`, [userId, email]);
+  return readAccount(userId);
 }
-export const setAccountName = (id, name) => q('update accounts set name = $2 where id = $1', [id, name]);
-
-/** The church (other than this one) a profile already belongs to, if any. One church per person. */
-async function otherChurch(accountId, orgId) {
-  return (await q(
-    `select o.name from memberships m join organizations o on o.id = m.org_id where m.account_id = $1 and m.org_id <> $2 and m.status = 'approved' limit 1`,
-    [accountId, orgId],
-  ))[0]?.name || '';
+export async function readAccount(userId) {
+  if (!isUuid(userId)) return null;
+  const [r] = await sq('select user_id, name, email, session_salt from profiles where user_id = $1', [userId]);
+  return r ? { id: r.user_id, name: r.name || '', email: r.email || '', salt: r.session_salt } : null;
 }
+export const setAccountName = (id, name) => sq('update profiles set name = $2 where user_id = $1', [id, name]);
+/** Church Hub's own sign-in for a profile on this device. */
+export const accountToken = (a) => makeToken('acct-' + a.id, a.salt);
 
-/** Makes a profile. Returns null if the number already has one. */
-export async function createAccount({ name, phone, salt, hash }) {
-  const id = randomBytes(6).toString('hex');
-  const rows = await q('insert into accounts (id, name, phone, salt, hash) values ($1, $2, $3, $4, $5) on conflict (phone) do nothing returning *', [id, name, phone, salt, hash]);
-  return accountFrom(rows[0]) || null;
-}
-/** Records a wrong password (locking the profile for 15 minutes after five), or clears the count after a right one. */
-export const setFails = (id, fails, lockUntil = 0) => q('update accounts set fails = $2, lock_until = $3 where id = $1', [id, fails, lockUntil]);
-
-/** What the profile screen shows: who you are, and each church with where your request stands. */
+/** What the profile screen shows: who you are, and your church with where your request stands. */
 export async function accountView(account) {
-  const rows = await q(
-    `select m.kind, m.status, o.id, o.name, o.city, o.state, o.zip, o.status as org_status
-     from memberships m join organizations o on o.id = m.org_id where m.account_id = $1 order by o.name`,
+  const rows = await sq(
+    `select m.status, m.requested_as, m.member_id, c.legacy_id as id, c.name, c.address, c.city, c.state, c.zip, c.status as church_status
+     from memberships m join churches c on c.id = m.church_id where m.user_id = $1`,
     [account.id],
   );
   return {
-    account: { id: account.id, name: account.name, email: account.email || '' },
-    churches: rows.map((r) => ({ ...orgCard(r), as: r.kind, status: r.org_status === 'paused' ? 'paused' : r.status })),
+    account: { id: account.id, name: account.name, email: account.email },
+    churches: rows.map((r) => ({
+      ...orgCard(r), as: r.member_id ? 'volunteer' : r.requested_as,
+      status: r.church_status === 'paused' ? 'paused' : r.status === 'active' ? 'approved' : r.status,
+    })),
   };
 }
 
-// ----- Inside one church (these run for that church) -----
+// ----- Joining a church -----
 
-/** Asks to join the current church as a volunteer (or staff) or as a parent. */
+const churchUuid = () => {
+  const o = currentOrg();
+  if (!o.uuid) throw err(404, 'Choose your church again.');
+  return o.uuid;
+};
+
+/** Asks to join the current church as a volunteer (or staff) or as a parent. One church per person. */
 export async function requestJoin(account, as) {
-  const other = await otherChurch(account.id, currentOrg().id);
-  if (other) throw err(409, `You’re part of ${other} on Church Hub. Each person belongs to one church.`);
-  await q(
-    `insert into memberships (account_id, org_id, kind, status) values ($1, $2, $3, 'pending')
-     on conflict (account_id, org_id) do update set kind = excluded.kind, status = 'pending', requested_at = now(), decided_at = null
-     where memberships.status <> 'approved'`,
-    [account.id, currentOrg().id, as],
+  const C = churchUuid();
+  const [m] = await sq('select m.status, m.church_id, c.name from memberships m join churches c on c.id = m.church_id where m.user_id = $1', [account.id]);
+  if (m?.status === 'active') throw err(409, m.church_id === C ? `You’re already part of ${m.name}.` : `You’re part of ${m.name} on Church Hub. Each person belongs to one church.`);
+  if (m?.status === 'declined' && m.church_id === C) throw err(409, 'A leader at this church didn’t approve your request. Ask them about it.');
+  await sq(
+    `insert into memberships (user_id, church_id, role, status, requested_as) values ($1, $2, 'member', 'pending', $3)
+     on conflict (user_id) do update set church_id = excluded.church_id, status = 'pending', requested_as = excluded.requested_as,
+       member_id = null, family_id = null, created_at = now()`,
+    [account.id, C, as],
   );
 }
 
-export const cancelJoin = (account) => q(`delete from memberships where account_id = $1 and org_id = $2 and status = 'pending'`, [account.id, currentOrg().id]);
+export const cancelJoin = (account) => sq(`delete from memberships where user_id = $1 and church_id = $2 and status = 'pending'`, [account.id, churchUuid()]);
 
 /** Waiting requests, for the church's admins. */
 export async function pendingJoins() {
-  const rows = await q(
-    `select a.id, a.name, a.phone, a.email, m.kind, m.requested_at from memberships m join accounts a on a.id = m.account_id
-     where m.org_id = $1 and m.status = 'pending' order by m.requested_at`,
-    [currentOrg().id],
+  const rows = await sq(
+    `select m.user_id, m.requested_as, m.created_at, p.name, p.email from memberships m left join profiles p on p.user_id = m.user_id
+     where m.church_id = $1 and m.status = 'pending' order by m.created_at`,
+    [churchUuid()],
   );
-  return rows.map((r) => ({ id: r.id, name: r.name, phone: r.phone || '', email: r.email || '', as: r.kind, at: new Date(r.requested_at).toISOString() }));
+  return rows.map((r) => ({ id: r.user_id, name: r.name || r.email || 'Someone', phone: '', email: r.email || '', as: r.requested_as, at: new Date(r.created_at).toISOString() }));
 }
+
+/** The member row for a volunteer's app id at the current church. */
+const memberRow = async (pid) => (await sq('select id, app_role from members where church_id = $1 and legacy_id = $2', [churchUuid(), pid]))[0] || null;
+const familyUuid = async (fid) => (await sq('select id from families where church_id = $1 and legacy_id = $2', [churchUuid(), fid]))[0]?.id || null;
 
 /**
  * Approves a request. A volunteer is linked to the person chosen (or added as someone new); a parent is linked
- * to the family already on file with their number (or a new family is started for them).
+ * to a new family, which they fill in themselves.
  */
-export async function approveJoin(accountId, { personId = '', by = '' } = {}) {
-  const org = currentOrg();
-  const req = (await q(
-    `select a.id, a.name, a.phone, m.kind from memberships m join accounts a on a.id = m.account_id where m.account_id = $1 and m.org_id = $2 and m.status = 'pending'`,
-    [accountId, org.id],
-  ))[0];
+export async function approveJoin(userId, { personId = '', by = '' } = {}) {
+  const C = churchUuid();
+  const [req] = await sq(
+    `select m.user_id, m.requested_as, p.name, p.email from memberships m left join profiles p on p.user_id = m.user_id
+     where m.user_id = $1 and m.church_id = $2 and m.status = 'pending'`, [userId, C]);
   if (!req) throw err(404, 'That request was already handled.');
-  let link;
-  if (req.kind === 'parent') {
-    let fid = req.phone ? ((await read('kids/index.json')) || {})[req.phone] : '';
-    if (fid && (await read(famPath(fid)))?.id) {
-      await updateJson(famPath(fid), (f) => { f.accountId = accountId; });
-    } else {
-      fid = randomBytes(6).toString('hex');
-      if (req.phone) await updateJson('kids/index.json', (ix) => { ix[req.phone] = fid; });
-      await write(famPath(fid), { id: fid, parent: req.name, phone: req.phone || '', adults: [], kids: [], createdAt: new Date().toISOString(), madeBy: by, accountId });
-    }
-    link = { family: fid, person: null };
-  } else {
-    await load();
-    let pid = '';
-    await updateJson('people.json', (list) => {
-      for (const p of list) if (p.accountId === accountId && p.id !== personId) delete p.accountId;
-      let p = personId ? list.find((x) => x.id === personId) : null;
-      if (personId && !p) return;
-      if (!p) {
-        let number;
-        do number = String(100000 + Math.floor(Math.random() * 900000)); while (list.some((x) => x.number === number));
-        p = { id: nextPersonId(list), name: req.name, number, roles: {} };
-        list.push(p);
-      }
-      p.accountId = accountId;
-      if (!p.phone) p.phone = req.phone;
-      pid = p.id;
-    });
-    if (!pid) throw err(404, 'That volunteer isn’t on the list any more.');
-    link = { family: null, person: pid };
+  const name = req.name || (req.email || 'New person').split('@')[0];
+  if (req.requested_as === 'parent') {
+    const fid = randomBytes(6).toString('hex');
+    await write(famPath(fid), { id: fid, parent: name, phone: '', adults: [], kids: [], createdAt: new Date().toISOString(), madeBy: by });
+    await sq(`update memberships set status = 'active', role = 'member', family_id = $3 where user_id = $1 and church_id = $2`, [userId, C, await familyUuid(fid)]);
+    return;
   }
-  await q(
-    `update memberships set status = 'approved', person_id = $3, family_id = $4, decided_at = now() where account_id = $1 and org_id = $2`,
-    [accountId, org.id, link.person, link.family],
+  await load();
+  let pid = personId;
+  if (pid) {
+    if (!(await memberRow(pid))) throw err(404, 'That volunteer isn’t on the list any more.');
+  } else {
+    await updateJson('people.json', (list) => {
+      pid = nextPersonId(list);
+      list.push({ id: pid, name, number: String(100000 + Math.floor(Math.random() * 900000)), roles: {} });
+    });
+  }
+  await linkMember(userId, C, pid, req.email);
+}
+
+/** Links a signed-in person to a volunteer record: their membership, the member's sign-in, and the role it has. */
+async function linkMember(userId, C, pid, email) {
+  const [m] = await sq('select id, app_role from members where church_id = $1 and legacy_id = $2', [C, pid]);
+  if (!m) throw err(404, 'That person isn’t on the list any more.');
+  // Whoever had this record before loses it.
+  await sq(`update memberships set member_id = null where member_id = $1 and user_id <> $2`, [m.id, userId]);
+  await sq(`delete from memberships where church_id = $1 and member_id is null and family_id is null and status = 'active'`, [C]);
+  await sq(`update members set user_id = null, email = null where user_id = $1 and church_id = $2 and id <> $3`, [userId, C, m.id]);
+  await sq(`update members set user_id = $2, email = coalesce($3, email) where id = $1`, [m.id, userId, email || null]);
+  await sq(
+    `insert into memberships (user_id, church_id, member_id, role, status, requested_as) values ($1, $2, $3, $4, 'active', 'volunteer')
+     on conflict (user_id) do update set member_id = excluded.member_id, role = excluded.role, status = 'active', church_id = excluded.church_id`,
+    [userId, C, m.id, m.app_role],
   );
 }
 
-export const declineJoin = (accountId) => q(`update memberships set status = 'declined', decided_at = now() where account_id = $1 and org_id = $2 and status = 'pending'`, [accountId, currentOrg().id]);
+export const declineJoin = (userId) => sq(`update memberships set status = 'declined' where user_id = $1 and church_id = $2 and status = 'pending'`, [userId, churchUuid()]);
 
 /**
  * Opens a church for a signed-in profile: hands back that church's sign-in for the volunteer record and/or the
  * family the profile is linked to, and where to go first (admins and supervisors to the leader dashboard,
- * parents who don't serve to check-in, everyone else to their schedule). Refused if not approved or unlinked.
+ * parents who don't serve to check-in, Kids or Band only people to those, everyone else to their schedule).
  */
 export async function enterOrg(account, orgId) {
   const org = await findOrg(orgId);
-  const m = (await q('select * from memberships where account_id = $1 and org_id = $2', [account.id, String(orgId)]))[0];
   if (!org) throw err(404, 'That church isn’t on Church Hub any more.');
+  const [m] = await sq('select * from memberships where user_id = $1 and church_id = $2', [account.id, org.uuid]);
   if (org.status === 'paused') throw err(403, `${org.name} isn’t available on Church Hub right now.`);
-  if (m?.status !== 'approved') throw err(403, m?.status === 'pending' ? 'Your request is waiting for a leader to approve it.' : 'Ask to join this church first.');
-  if (org.legacy && !(await importFromBlob(org.id))) throw err(503, 'Church Hub is moving to its new home. Try again in a minute.');
+  if (m?.status !== 'active') throw err(403, m?.status === 'pending' ? 'Your request is waiting for a leader to approve it.' : 'Ask to join this church first.');
   return forOrg(org, async () => {
     const out = { org: orgCard(org), kind: '', token: '', parentToken: '', dest: '/' };
     if (m.family_id) {
-      const fam = await read(famPath(m.family_id));
-      if (fam?.id && fam.accountId === account.id) {
-        if (!fam.salt) { fam.salt = randomBytes(16).toString('hex'); await write(famPath(fam.id), fam); }
-        out.parentToken = makeToken('fam-' + fam.id, fam.salt);
-      }
+      const [f] = await sq('select legacy_id from families where id = $1', [m.family_id]);
+      const fam = f && (await read(famPath(f.legacy_id)));
+      if (fam?.id) out.parentToken = makeToken('fam-' + fam.id, fam.salt);
     }
-    if (m.person_id) {
+    if (m.member_id) {
+      const [row] = await sq('select legacy_id from members where id = $1', [m.member_id]);
       const { people } = await load();
-      const me = people.find((p) => p.id === m.person_id && p.accountId === account.id);
+      const me = row && people.find((p) => p.id === row.legacy_id);
       if (me) {
-        let rec = await read(pinPath(me.id));
-        // Their profile signs them in; this is only the key their church sign-in is made with.
-        if (!rec?.salt) { rec = { ...(rec || {}), salt: randomBytes(16).toString('hex') }; await write(pinPath(me.id), rec); }
-        out.token = makeToken(me.id, rec.salt);
+        const pin = await read(`pins/${me.id}.json`);
+        out.token = makeToken(me.id, pin.salt);
+        const serves = Object.keys(me.roles || {}).length > 0;
         if (me.access) out.dest = '/leader';
-        else if (me.kids && !Object.keys(me.roles || {}).length) out.dest = '/kids';
-        else if (me.band && !Object.keys(me.roles || {}).length) out.dest = '/band';
+        else if (me.kids && !serves) out.dest = '/kids';
+        else if (me.band && !serves) out.dest = '/band';
       }
     }
     if (!out.token && !out.parentToken) throw err(410, 'Your link to this church was removed. Ask a leader there.');
@@ -180,83 +169,67 @@ export async function enterOrg(account, orgId) {
   });
 }
 
+// ----- Leaders adding someone's email -----
+
 /**
  * Adds, changes or removes the email someone signs in with, from their record at the current church:
- * a volunteer (kind 'person') or a family's parent (kind 'family'). Signing in with that email then opens
- * their record directly. Pass an empty email to remove it.
+ * a volunteer (kind 'person', id like p12) or a family's parent (kind 'family'). Signing in with that email then
+ * opens their record directly. An empty email removes it and signs them out.
  */
 export async function setRecordEmail({ kind, id, email, name = '' }) {
-  const org = currentOrg();
-  const col = kind === 'family' ? 'family_id' : 'person_id';
-  const path = kind === 'family' ? famPath(id) : 'people.json';
-  // Who has it now.
-  let current = '';
-  if (kind === 'family') {
-    const fam = await read(famPath(id));
-    if (!fam?.id) throw err(404, 'That family isn’t here any more.');
-    current = fam.accountId || '';
+  const C = churchUuid();
+  const family = kind === 'family';
+  const target = family ? await familyUuid(id) : (await memberRow(id))?.id;
+  if (!target) throw err(404, family ? 'That family isn’t here any more.' : 'That person isn’t on the list any more.');
+  const col = family ? 'family_id' : 'member_id';
+  const userId = email ? await userForEmail(email) : null;
+  if (userId) {
+    const [other] = await sq(`select c.name from memberships m join churches c on c.id = m.church_id where m.user_id = $1 and m.church_id <> $2 and m.status = 'active'`, [userId, C]);
+    if (other) throw err(409, `That email already belongs to someone at ${other.name}. Each person belongs to one church.`);
+  }
+  // Unlink whoever has this record now, and sign them out of it.
+  await sq(`update memberships set ${col} = null where ${col} = $1 and ($2::uuid is null or user_id <> $2)`, [target, userId]);
+  await sq(`delete from memberships where church_id = $1 and member_id is null and family_id is null and status = 'active'`, [C]);
+  if (family) await sq(`update families set session_salt = md5(random()::text || clock_timestamp()::text) where id = $1`, [target]);
+  else await sq(`update members set user_id = null, email = null, session_salt = md5(random()::text || clock_timestamp()::text) where id = $1 and ($2::uuid is null or user_id is distinct from $2)`, [target, userId]);
+  if (!userId) return;
+  // Their profile takes the name on their record, so they aren't asked for it.
+  await sq(`insert into profiles (user_id, email, name) values ($1, $2, $3)
+    on conflict (user_id) do update set name = case when profiles.name = '' then excluded.name else profiles.name end`, [userId, email, name]);
+  if (family) {
+    await sq(
+      `insert into memberships (user_id, church_id, family_id, role, status, requested_as) values ($1, $2, $3, 'member', 'active', 'parent')
+       on conflict (user_id) do update set family_id = excluded.family_id, status = 'active', church_id = excluded.church_id`,
+      [userId, C, target]);
   } else {
-    const { people } = await load();
-    const p = people.find((x) => x.id === id);
-    if (!p) throw err(404, 'That person isn’t on the list any more.');
-    current = p.accountId || '';
+    await linkMember(userId, C, id, email);
   }
-  const account = email ? await accountForEmail(email, { name }) : null;
-  if (account && account.id === current) return;
-  if (account) {
-    const other = await otherChurch(account.id, org.id);
-    if (other) throw err(409, `That email already belongs to someone at ${other}. Each person belongs to one church.`);
-  }
-  // Unlink the old profile from this record.
-  if (current) {
-    await q(`update memberships set ${col} = null where account_id = $1 and org_id = $2`, [current, org.id]);
-    await q(`delete from memberships where account_id = $1 and org_id = $2 and person_id is null and family_id is null`, [current, org.id]);
-  }
-  if (kind === 'family') {
-    await updateJson(path, (f) => { if (account) f.accountId = account.id; else delete f.accountId; });
-  } else {
-    await updateJson(path, (list) => {
-      for (const p of list) {
-        if (p.id === id) { if (account) p.accountId = account.id; else delete p.accountId; }
-        else if (account && p.accountId === account.id) delete p.accountId;
-      }
-    });
-  }
-  if (!account) return;
-  await q(
-    `insert into memberships (account_id, org_id, kind, status, ${col}, decided_at) values ($1, $2, $3, 'approved', $4, now())
-     on conflict (account_id, org_id) do update set status = 'approved', ${col} = excluded.${col}, decided_at = now(),
-       kind = case when memberships.person_id is not null or excluded.kind = 'volunteer' then 'volunteer' else 'parent' end`,
-    [account.id, org.id, kind === 'family' ? 'parent' : 'volunteer', id],
-  );
 }
 
 /** The sign-in email on each record at the current church, for leaders: { people: {id: email}, families: {id: email} }. */
 export async function recordEmails() {
-  const rows = await q(
-    `select a.email, m.person_id, m.family_id from memberships m join accounts a on a.id = m.account_id
-     where m.org_id = $1 and m.status = 'approved' and a.email is not null`,
-    [currentOrg().id],
+  const rows = await sq(
+    `select u.email, mb.legacy_id as pid, f.legacy_id as fid from memberships m join auth.users u on u.id = m.user_id
+     left join members mb on mb.id = m.member_id left join families f on f.id = m.family_id
+     where m.church_id = $1 and m.status = 'active'`,
+    [churchUuid()],
   );
   const out = { people: {}, families: {} };
-  for (const r of rows) { if (r.person_id) out.people[r.person_id] = r.email; if (r.family_id) out.families[r.family_id] = r.email; }
+  for (const r of rows) { if (r.pid) out.people[r.pid] = r.email; if (r.fid) out.families[r.fid] = r.email; }
   return out;
 }
 
 /**
  * The church owner's own sign-in: the email in OWNER_ADMIN_EMAIL (a Vercel setting) is made an admin at the first
- * church the first time it signs in, with a record of its own. After that it's an ordinary admin record that
- * leaders can rename, or move to the owner's existing record by putting this email on it.
+ * church the first time it signs in, with a record of its own, unless it already belongs somewhere.
  */
 export async function ensureOwnerAdmin(account) {
   const want = String(process.env.OWNER_ADMIN_EMAIL || '').trim().toLowerCase();
-  if (!want || String(account.email || '').toLowerCase() !== want) return;
+  if (!want || account.email.toLowerCase() !== want) return;
+  const [m] = await sq(`select 1 from memberships where user_id = $1 and status = 'active'`, [account.id]);
+  if (m) return;
   const org = await findOrg(FIRST_ORG.id);
   if (!org) return;
-  const m = (await q('select * from memberships where account_id = $1 and org_id = $2', [account.id, org.id]))[0];
-  if (m?.status === 'approved' && m.person_id) return;
-  if (await otherChurch(account.id, org.id)) return;
-  if (org.legacy && !(await importFromBlob(org.id))) return;
   await forOrg(org, async () => {
     await load();
     let pid = '';
@@ -264,6 +237,6 @@ export async function ensureOwnerAdmin(account) {
       pid = nextPersonId(list);
       list.push({ id: pid, name: account.name || 'Church Hub admin', number: String(100000 + Math.floor(Math.random() * 900000)), roles: {}, access: 'admin' });
     });
-    await setRecordEmail({ kind: 'person', id: pid, email: account.email, name: account.name });
+    await linkMember(account.id, org.uuid, pid, account.email);
   });
 }

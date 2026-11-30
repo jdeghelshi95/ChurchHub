@@ -1,9 +1,8 @@
 import { scryptSync, createHmac, timingSafeEqual, createHash } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { PEOPLE, SCHEDULE } from './seed.js';
-import { q } from './db.js';
-import { importFromBlob } from './blobImport.js';
-import { readPeople, savePeople } from './peopleTable.js';
+import { sq, tx } from './sb.js';
+import { getDoc, putDoc, getFolder } from './records.js';
 
 import { ROLES, MONDAY_ROLES, GROUP, SHIRT_SIZES, DAY_BIT, SETUP_TIME } from '../../shared/roles.js';
 
@@ -35,63 +34,47 @@ export const currentOrg = () => orgContext.getStore()?.org || FIRST_ORG;
 export const forOrg = (org, fn) => orgContext.run({ org }, fn);
 
 // ----- Records -----
-// Each church's records are rows in Postgres (org_docs), one per record, named by a path like 'people.json'
-// or 'answers/p12.json'. They move into their own tables area by area; the names stay the same meanwhile.
-// Saving {} is how a record is cleared, as before.
+// Each church's records live in their own Supabase tables (see records.js for how each one maps). The API code
+// reads and saves them by name, like 'people.json' or 'answers/p12.json'. Saving {} clears a record, as before.
 
-// The people list lives in its own tables; the rest of the server still reads and saves it as 'people.json'.
-const PEOPLE_DOC = 'people.json';
+/** The church a request is for, in the shape the tables need. */
+const church = () => {
+  const o = currentOrg();
+  if (!o.uuid) throw Object.assign(new Error('Choose your church again.'), { status: 404 });
+  return { uuid: o.uuid, id: o.id, timezone: o.timezone || 'America/New_York' };
+};
 
 export async function read(path) {
-  if (path === PEOPLE_DOC) { const { list } = await readPeople(currentOrg().id); return list.length ? list : null; }
-  const rows = await q('select data from org_docs where org_id = $1 and path = $2', [currentOrg().id, path]);
-  return rows[0]?.data ?? null;
+  const ch = church();
+  return tx((c) => getDoc(c, ch, path));
 }
 
-// Open pages watch one small record per church, so they refresh only when something there changed.
+// Open pages watch one small stamp per church, so they refresh only when something there changed.
 const QUIET = ['pins/', 'verify/'];
-const bump = (path) => (QUIET.some((p) => path.startsWith(p)) ? null : saveDoc('version.json', String(Date.now())).catch(() => null));
-const saveDoc = (path, data) => q(
-  `insert into org_docs (org_id, path, data) values ($1, $2, $3::jsonb)
-   on conflict (org_id, path) do update set data = excluded.data, version = org_docs.version + 1, updated_at = now()`,
-  [currentOrg().id, path, JSON.stringify(data)],
-);
+const bump = (c, ch, path) => (QUIET.some((p) => path.startsWith(p)) ? null : c.q('update churches set version = $2 where id = $1', [ch.uuid, Date.now()]));
 
 export async function write(path, data) {
-  if (path === PEOPLE_DOC) await savePeople(currentOrg().id, Array.isArray(data) ? data : []);
-  else await saveDoc(path, data);
-  await bump(path);
+  const ch = church();
+  await tx(async (c) => { await putDoc(c, ch, path, data); await bump(c, ch, path); });
 }
 
 /** Every record in a folder, by the rest of its name: readFolder('answers/') gives { p12: {...}, ... }. */
 export async function readFolder(prefix) {
-  const rows = await q('select path, data from org_docs where org_id = $1 and left(path, $3) = $2', [currentOrg().id, prefix, prefix.length]);
-  return Object.fromEntries(rows.map((r) => [r.path.slice(prefix.length, -'.json'.length), r.data ?? {}]));
+  const ch = church();
+  return tx((c) => getFolder(c, ch, prefix));
 }
 
-/** Reads, changes and saves one record. If someone else saved it first, it starts over so neither change is lost. */
+/** Reads, changes and saves one record in one transaction. Two saves of the same record wait their turn. */
 export async function updateJson(path, change) {
-  const org = currentOrg().id;
-  if (path === PEOPLE_DOC) {
-    for (let i = 0; ; i++) {
-      const { list, rev } = await readPeople(org);
-      change(list);
-      if (await savePeople(org, list, rev)) { await bump(path); return list; }
-      if (i >= 8) throw new Error('Too many people saved this at once. Try again.');
-      await new Promise((res) => setTimeout(res, 30 + Math.random() * 120));
-    }
-  }
-  for (let i = 0; ; i++) {
-    const row = (await q('select data, version from org_docs where org_id = $1 and path = $2', [org, path]))[0];
-    const data = row?.data ?? {};
+  const ch = church();
+  return tx(async (c) => {
+    await c.q('select pg_advisory_xact_lock(hashtext($1))', [ch.uuid + ':' + path]);
+    const data = (await getDoc(c, ch, path)) ?? (path === 'people.json' ? [] : {});
     change(data);
-    const saved = row
-      ? await q('update org_docs set data = $3::jsonb, version = version + 1, updated_at = now() where org_id = $1 and path = $2 and version = $4 returning 1', [org, path, JSON.stringify(data), row.version])
-      : await q('insert into org_docs (org_id, path, data) values ($1, $2, $3::jsonb) on conflict do nothing returning 1', [org, path, JSON.stringify(data)]);
-    if (saved.length) { await bump(path); return data; }
-    if (i >= 8) throw new Error('Too many people saved this at once. Try again.');
-    await new Promise((res) => setTimeout(res, 30 + Math.random() * 120));
-  }
+    await putDoc(c, ch, path, data);
+    await bump(c, ch, path);
+    return data;
+  });
 }
 
 function seedPeople() {
@@ -168,26 +151,32 @@ const sha = (s) => createHash('sha256').update(String(s)).digest();
 export const leaderCodeOk = (code) => !!code && process.env.LEGACY_SIGNIN === '1' && currentOrg().legacy && !!process.env.LEADER_CODE && timingSafeEqual(sha(code), sha(process.env.LEADER_CODE));
 
 // ----- The list of churches -----
-const ORG_COLS = 'id, name, address, city, state, zip, tier, status, legacy, listed, contact_name, contact_email, contact_phone, requested_tier, created_at';
-const orgFrom = (r) => r && ({ id: r.id, name: r.name, address: r.address || '', city: r.city, state: r.state, zip: r.zip, tier: r.tier, status: r.status, legacy: r.legacy, listed: r.listed, contactName: r.contact_name, contactEmail: r.contact_email, contactPhone: r.contact_phone, requestedTier: r.requested_tier, createdAt: r.created_at });
+const ORG_COLS = 'id, legacy_id, name, address, city, state, zip, timezone, tier, status, listed, contact_name, contact_email, contact_phone, requested_tier, created_at, version';
+const orgFrom = (r) => r && ({
+  id: r.legacy_id, uuid: r.id, name: r.name, address: r.address || '', city: r.city, state: r.state, zip: r.zip, timezone: r.timezone,
+  tier: r.tier, status: r.status, legacy: r.legacy_id === FIRST_ORG.id, listed: r.listed, contactName: r.contact_name, contactEmail: r.contact_email,
+  contactPhone: r.contact_phone, requestedTier: r.requested_tier, createdAt: r.created_at, version: String(r.version || 0),
+});
 // Every request looks its church up, so a short memory saves a query per request.
 const orgMemo = new Map();
 const forget = (id) => orgMemo.set(id, { at: 0, org: null });
-/** One church, or null. */
+/** One church by its app id (like org_medes), or null. */
 export async function findOrg(id) {
   const hit = orgMemo.get(id);
   if (hit && Date.now() - hit.at < 10_000) return hit.org;
-  const org = orgFrom((await q(`select ${ORG_COLS} from organizations where id = $1`, [String(id)]))[0]) || null;
+  const org = orgFrom((await sq(`select ${ORG_COLS} from churches where legacy_id = $1`, [String(id)]))[0]) || null;
   orgMemo.set(id, { at: Date.now(), org });
   return org;
 }
+/** The stamp that changes whenever anything at the church is saved. */
+export const churchVersion = async (id) => String((await sq('select version from churches where legacy_id = $1', [String(id)]))[0]?.version ?? '');
 /** Every church, oldest first. */
-export const allOrgs = async () => (await q(`select ${ORG_COLS} from organizations order by created_at`)).map(orgFrom);
+export const allOrgs = async () => (await sq(`select ${ORG_COLS} from churches order by created_at`)).map(orgFrom);
 /** Churches matching a search, for someone finding theirs. Paused and unlisted churches are left out. */
 export async function searchOrgs({ zip = '', city = '', state = '', name = '' }) {
   const clean = (s) => s.toLowerCase().replace(/[%_]/g, '');
-  const rows = await q(
-    `select ${ORG_COLS} from organizations
+  const rows = await sq(
+    `select ${ORG_COLS} from churches
      where status <> 'paused' and listed
        and ($1 = '' or left(zip, length($1)) = $1)
        and ($2 = '' or lower(city) like '%' || $2 || '%')
@@ -201,8 +190,8 @@ export async function searchOrgs({ zip = '', city = '', state = '', name = '' })
 /** Adds a church. */
 export async function createOrg(o) {
   const id = 'org_' + randomHex(5);
-  await q(
-    `insert into organizations (id, name, city, state, zip, tier, status, contact_name, contact_email, contact_phone, address) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+  await sq(
+    `insert into churches (legacy_id, name, city, state, zip, tier, status, contact_name, contact_email, contact_phone, address) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
     [id, o.name, o.city || '', o.state || '', o.zip || '', o.tier || 'base', o.status || 'pending', o.contactName || '', o.contactEmail || '', o.contactPhone || '', o.address || ''],
   );
   forget(id);
@@ -212,7 +201,7 @@ export async function createOrg(o) {
 export async function updateOrg(id, fields) {
   const cols = { name: 'name', address: 'address', city: 'city', state: 'state', zip: 'zip', tier: 'tier', status: 'status', listed: 'listed', requestedTier: 'requested_tier' };
   const set = Object.entries(fields).filter(([k]) => cols[k]);
-  if (set.length) await q(`update organizations set ${set.map(([k], i) => `${cols[k]} = $${i + 2}`).join(', ')} where id = $1`, [id, ...set.map(([, v]) => v)]);
+  if (set.length) await sq(`update churches set ${set.map(([k], i) => `${cols[k]} = $${i + 2}`).join(', ')} where legacy_id = $1`, [id, ...set.map(([, v]) => v)]);
   forget(id);
   return findOrg(id);
 }
@@ -292,8 +281,6 @@ export function route(handler, { shared = false } = {}) {
       if (shared) return await forOrg(SHARED_SCOPE, () => handler(req, res, req.body || {}));
       const org = await findOrg(String(req.headers['x-org'] || FIRST_ORG.id));
       if (!org) return res.status(404).json({ error: 'That church isn\u2019t on Church Hub. Choose your church again.', noOrg: true });
-      // The first time the first church is used with the database, its files are copied across from Blob.
-      if (org.legacy && !(await importFromBlob(org.id))) return res.status(503).json({ error: 'Church Hub is moving to its new home. Try again in a minute.' });
       if (org.status === 'paused') return res.status(403).json({ error: `${org.name} isn\u2019t available on Church Hub right now. Ask a leader at your church.`, paused: true });
       await forOrg(org, () => handler(req, res, req.body || {}));
     } catch (e) {

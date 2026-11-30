@@ -1,18 +1,17 @@
 // Church Hub's move to Supabase.
 //  /api/supabase          applies any new migrations (supabase/migrations/*.sql, each once, in order) and reports
 //                         the tables, any without Row-Level Security, and which sign-in methods are turned on.
-//  /api/supabase?copy=1   also copies every church from the current database into the Supabase tables and
-//                         returns the counts from both sides. A church is replaced each time until someone has
-//                         signed in to it on Supabase; after that it is left alone.
+//  /api/supabase?copy=1   also copies every church from the old database (Neon) into the Supabase tables and
+//                         returns the counts from both sides. Safe to run again until someone has signed in to a
+//                         church on Supabase; after that the church is left alone.
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import pg from 'pg';
-import { allOrgs } from './_lib/store.js';
 import { copyChurch } from './_lib/supabaseCopy.js';
+import { neonOrgs } from './_lib/neonSource.js';
 
 const DIR = join(process.cwd(), 'supabase', 'migrations');
 const SUPABASE_URL = () => process.env.POSTGRES_DATA_SUPABASE_URL;
-const SERVICE_KEY = () => process.env.POSTGRES_DATA_SUPABASE_SERVICE_ROLE_KEY;
 
 async function migrate(client) {
   // Kept out of the public schema, so Supabase's API never exposes it.
@@ -47,18 +46,6 @@ async function signIn() {
   }
 }
 
-// Puts a band chart in the private "charts" bucket, in the church's own folder.
-async function uploadChart(churchId, name, file) {
-  const path = `${churchId}/${name.replace(/[^\w.\- ]/g, '_')}`;
-  const r = await fetch(`${SUPABASE_URL()}/storage/v1/object/charts/${encodeURIComponent(churchId)}/${encodeURIComponent(path.split('/')[1])}`, {
-    method: 'POST',
-    headers: { authorization: `Bearer ${SERVICE_KEY()}`, apikey: SERVICE_KEY(), 'content-type': file.type || 'application/octet-stream', 'x-upsert': 'true' },
-    body: Buffer.from(file.data, 'base64'),
-  });
-  if (!r.ok) throw new Error(`Chart upload failed (${r.status}): ${await r.text()}`);
-  return path;
-}
-
 export default async function handler(req, res) {
   res.setHeader('cache-control', 'no-store');
   const url = process.env.POSTGRES_DATA_POSTGRES_URL_NON_POOLING;
@@ -71,8 +58,10 @@ export default async function handler(req, res) {
     await client.query(`select pg_advisory_lock(7310071)`);
     const out = await migrate(client);
     if (req.query?.copy === '1') {
+      // The copy writes through the app's own connection, so this one lets go of its lock first.
+      await client.query(`select pg_advisory_unlock(7310071)`);
       out.copies = [];
-      for (const org of await allOrgs()) out.copies.push(await copyChurch(org, client, { uploadChart }));
+      for (const org of await neonOrgs()) out.copies.push(await copyChurch(org));
     }
     const tables = (await client.query(`select c.relname, c.relrowsecurity from pg_class c join pg_namespace n on n.oid = c.relnamespace
       where n.nspname = 'public' and c.relkind = 'r' order by 1`)).rows;

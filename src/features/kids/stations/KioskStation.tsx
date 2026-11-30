@@ -120,8 +120,8 @@ export function KioskStation() {
           <h2 className="text-3xl font-semibold tracking-tight">You’re checked in!</h2>
           <p className="text-lg text-gray-600 dark:text-gray-300">{printsHere && !sentAway ? 'Your labels are printing below.' : 'Pick up your labels at the print station.'} Keep the pickup pass for the end of service.</p>
           <div className="rounded-2xl bg-gray-50 px-8 py-4 dark:bg-white/5">
-            <p className="text-sm font-medium text-gray-500">Today’s pickup code</p>
-            <p className="text-6xl font-bold tracking-[.15em] tabular-nums">{done.code}</p>
+            <p className="text-sm font-medium text-gray-500">Today’s pickup codes</p>
+            <p className="font-mono text-5xl font-bold tracking-[.12em]">{done.code}</p>
           </div>
           <ul className="grid gap-1 text-lg">{done.entries.filter((e) => done.checkedIn.includes(e.kidId)).map((e) => <li key={e.kidId}><b>{e.name.split(' ')[0]}</b> · {done.rooms.find((r) => r.id === e.roomId)?.name}</li>)}</ul>
           <Button variant="primary" size="lg" className="mt-2 px-12" onClick={reset}>Done</Button>

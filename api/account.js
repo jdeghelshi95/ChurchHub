@@ -1,14 +1,20 @@
-// Church Hub profiles: sign in with an email code, find a church by zip code, city or state, ask to join it,
-// and open a church once a leader there has approved the request (or has added your email to your record).
-import { route, makeToken, tokenId, tokenValid, searchOrgs, findOrg, forOrg, orgCard, createOrg, load, updateJson, nextPersonId } from './_lib/store.js';
-import { q } from './_lib/db.js';
+// Church Hub profiles: sign in with an emailed code (or a password you chose), find a church by zip code, city or
+// state, ask to join it, and open your church once a leader there has approved you or added your email.
+import { route, tokenId, tokenValid, searchOrgs, findOrg, forOrg, orgCard, createOrg, load, updateJson, nextPersonId } from './_lib/store.js';
 import { TIERS } from '../shared/tiers.js';
 import { stateCode } from './_lib/places.js';
-import { cleanEmail, sendCode, checkCode } from './_lib/emailAuth.js';
-import { readAccount, accountForEmail, setAccountName, accountView, requestJoin, cancelJoin, enterOrg, ensureOwnerAdmin } from './_lib/accounts.js';
+import { cleanEmail, sendCode, checkCode, checkPassword, setPassword } from './_lib/emailAuth.js';
+import { readAccount, accountFor, accountToken, setAccountName, accountView, requestJoin, cancelJoin, enterOrg, ensureOwnerAdmin, setRecordEmail } from './_lib/accounts.js';
 
 const bad = (res, status, error) => res.status(status).json({ error });
 const text = (v, max) => String(v ?? '').trim().slice(0, max);
+
+/** Signed in: the profile's own sign-in on this device, and its church. */
+async function signedIn(user) {
+  const a = await accountFor(user.userId, user.email);
+  await ensureOwnerAdmin(a);
+  return { token: accountToken(a), ...(await accountView(a)) };
+}
 
 export default route(async (req, res, body) => {
   const { action } = body;
@@ -25,7 +31,7 @@ export default route(async (req, res, body) => {
     return res.json({ orgs: found.sort((x, y) => Number(y.zip === zip) - Number(x.zip === zip)).map(orgCard) });
   }
 
-  // ----- Signing in: an email, then the 6-digit code Supabase emails to it -----
+  // ----- Signing in: an email, then the 6-digit code Supabase emails to it, or a password -----
   if (action === 'emailStart') {
     const email = cleanEmail(body.email);
     if (!email) return bad(res, 400, 'Enter your email address.');
@@ -35,13 +41,16 @@ export default route(async (req, res, body) => {
   if (action === 'emailVerify') {
     const email = cleanEmail(body.email);
     if (!email) return bad(res, 400, 'Enter your email address.');
-    const user = await checkCode(email, body.code);
-    const a = await accountForEmail(user.email, { userId: user.userId });
-    await ensureOwnerAdmin(a);
-    return res.json({ token: makeToken('acct-' + a.id, a.salt), ...(await accountView(a)) });
+    return res.json(await signedIn(await checkCode(email, body.code)));
   }
-  // The old ways in (phone and password, member numbers, PINs) are gone.
-  if (['signup', 'login', 'checkCode', 'resendCode'].includes(action)) return bad(res, 410, 'Church Hub now signs you in with an email code. Go to Sign in.');
+  if (action === 'passwordLogin') {
+    const email = cleanEmail(body.email);
+    if (!email) return bad(res, 400, 'Enter your email address.');
+    if (!body.password) return bad(res, 400, 'Enter your password.');
+    return res.json(await signedIn(await checkPassword(email, String(body.password))));
+  }
+  // The old ways in (phone and password profiles) are gone.
+  if (['signup', 'login', 'checkCode', 'resendCode'].includes(action)) return bad(res, 410, 'Church Hub now signs you in with your email. Go to Sign in.');
 
   // ----- Everything else needs a signed-in profile -----
   const a = await readAccount(tokenId(body.token).replace(/^acct-/, ''));
@@ -54,18 +63,17 @@ export default route(async (req, res, body) => {
     await setAccountName(a.id, name);
     return res.json(await accountView(await readAccount(a.id)));
   }
+  if (action === 'setPassword') {
+    await setPassword(a.id, String(body.password || ''));
+    return res.json({ saved: true });
+  }
 
   if (action === 'requestJoin' || action === 'cancelJoin') {
     const org = await findOrg(String(body.org || ''));
     if (!org || org.status === 'paused') return bad(res, 404, 'That church isn’t available. Search again.');
-    if (action === 'requestJoin') {
-      const as = body.as === 'parent' ? 'parent' : 'volunteer';
-      if ((await accountView(a)).churches.some((c) => c.id === org.id && c.status === 'approved')) return bad(res, 409, `You’re already part of ${org.name}.`);
-      await forOrg(org, () => requestJoin(a, as));
-    } else {
-      await forOrg(org, () => cancelJoin(a));
-    }
-    return res.json(await accountView(await readAccount(a.id)));
+    if (action === 'requestJoin') await forOrg(org, () => requestJoin(a, body.as === 'parent' ? 'parent' : 'volunteer'));
+    else await forOrg(org, () => cancelJoin(a));
+    return res.json(await accountView(a));
   }
 
   if (action === 'enter') return res.json(await enterOrg(a, String(body.org || '')));
@@ -81,21 +89,20 @@ export default route(async (req, res, body) => {
     const email = text(body.email, 120);
     const tier = TIERS.some((t) => t.id === body.tier) ? body.tier : '';
     if (!tier) return bad(res, 400, 'Choose a subscription.');
-    if (!name) return bad(res, 400, 'Enter the church\u2019s name.');
-    if (!city || !state || zip.length !== 5) return bad(res, 400, 'Enter the church\u2019s city, state and 5-digit zip code.');
+    if (!name) return bad(res, 400, 'Enter the church’s name.');
+    if (!city || !state || zip.length !== 5) return bad(res, 400, 'Enter the church’s city, state and 5-digit zip code.');
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return bad(res, 400, 'Enter an email address for billing.');
     if ((await accountView(a)).churches.some((c) => c.status === 'approved')) return bad(res, 409, 'You’re already part of a church on Church Hub. Each person belongs to one church.');
-    const org = await createOrg({ name, address, city, state, zip, tier, status: 'pending', contactName: a.name, contactEmail: email, contactPhone: a.phone || '' });
-    const personId = await forOrg(org, async () => {
+    const org = await createOrg({ name, address, city, state, zip, tier, status: 'pending', contactName: a.name, contactEmail: email, contactPhone: '' });
+    await forOrg(org, async () => {
       await load();
       let pid = '';
       await updateJson('people.json', (list) => {
         pid = nextPersonId(list);
-        list.push({ id: pid, name: a.name, number: String(100000 + Math.floor(Math.random() * 900000)), roles: {}, access: 'admin', accountId: a.id, ...(a.phone ? { phone: a.phone } : {}) });
+        list.push({ id: pid, name: a.name || a.email.split('@')[0], number: String(100000 + Math.floor(Math.random() * 900000)), roles: {}, access: 'admin' });
       });
-      return pid;
+      await setRecordEmail({ kind: 'person', id: pid, email: a.email, name: a.name });
     });
-    await q(`insert into memberships (account_id, org_id, kind, status, person_id, decided_at) values ($1, $2, 'volunteer', 'approved', $3, now())`, [a.id, org.id, personId]);
     return res.json({ org: orgCard(org), ...(await accountView(a)) });
   }
 

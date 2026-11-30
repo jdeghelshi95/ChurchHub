@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { ApiError } from '@/lib/api';
 import { memberToken } from '@/lib/storage';
+import { signOutEverywhere } from '@/lib/session';
 import type { MemberData } from '@/lib/types';
 import { useLiveRefresh } from '@/hooks/useLiveRefresh';
 import { memberApi } from './memberApi';
@@ -31,7 +32,7 @@ export function MemberProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(!!token);
 
   const signOut = useCallback((msg = '') => {
-    memberToken.clear();
+    signOutEverywhere();
     setToken(null);
     setData(null);
     setMessage(msg);

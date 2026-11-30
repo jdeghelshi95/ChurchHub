@@ -1,11 +1,13 @@
 import qrcode from 'qrcode-generator';
 
-/** What a pickup pass's QR code holds: the day and the family's code. */
-export const passText = (date: string, code: string) => `CHURCHHUB:${date}:${code}`;
-/** Reads a scanned pass back into its day and code. */
+/** Pickup codes: 4 characters, with no look-alikes (0, O, 1, I, L). */
+export const CODE_CHARS = /[^2-9A-HJKMNP-Z]/g;
+/** What a QR code holds: the day and one or more pickup codes ("K7QX, R2DM" on a family's pass). */
+export const passText = (date: string, codes: string) => `CHURCHHUB:${date}:${codes.toUpperCase().split(/[^0-9A-Z]+/).filter(Boolean).join(',')}`;
+/** Reads a scanned pass or label back into its day and codes. */
 export const readPass = (raw: string) => {
-  const m = raw.match(/^CHURCHHUB:(\d{4}-\d\d-\d\d):(\d{4})$/);
-  return m ? { date: m[1], code: m[2] } : null;
+  const m = raw.match(/^CHURCHHUB:(\d{4}-\d\d-\d\d):([0-9A-Z]{4}(?:,[0-9A-Z]{4})*)$/);
+  return m ? { date: m[1], codes: m[2].split(',') } : null;
 };
 
 /** A QR code as an SVG string, which printing and the page both use. */

@@ -90,26 +90,22 @@ function editFamily(action, fam, body, date) {
   return '';
 }
 
-// Checks kids in for a date. Everyone in one family shares one pickup code for the day.
+// The pickup codes of a family's children still checked in, as shown on the parent's pass ("K7QX, R2DM").
+const familyCodes = (day, fid) => Object.values(day?.entries || {}).filter((e) => e.fid === fid && !e.outAt && e.code).map((e) => e.code).join(', ');
+
+// Checks kids in for a date. Every check-in gets its own new pickup code (made by the database: 4 characters,
+// no look-alikes like 0/O or 1/I/L, never live twice at once), which goes on the child's label and the parent's pass.
 async function checkIn(date, fam, kidIds, rooms, by) {
-  let code = '';
-  await updateJson(dayPath(date), (day) => {
-    day.codes = day.codes || {};
-    day.entries = day.entries || {};
-    if (!day.codes[fam.id]) {
-      const used = new Set(Object.values(day.codes));
-      do code = String(randomInt(1000, 10000)); while (used.has(code));
-      day.codes[fam.id] = code;
-    }
-    code = day.codes[fam.id];
+  const day = await updateJson(dayPath(date), (d) => {
+    d.entries = d.entries || {};
     for (const kid of fam.kids) {
       if (!kidIds.includes(kid.id)) continue;
-      const was = day.entries[kid.id];
+      const was = d.entries[kid.id];
       if (was && !was.outAt) continue;
-      day.entries[kid.id] = { fid: fam.id, kidId: kid.id, name: kid.name, roomId: roomFor(kid, rooms, date).id, code, inAt: new Date().toISOString(), by };
+      d.entries[kid.id] = { fid: fam.id, kidId: kid.id, name: kid.name, roomId: roomFor(kid, rooms, date).id, inAt: new Date().toISOString(), by };
     }
   });
-  return code;
+  return familyCodes(day, fam.id);
 }
 
 // The slots one Kids service needs: a teacher and an assistant for each room, plus the check-in desk.
@@ -145,7 +141,7 @@ async function parentView(fam) {
   for (const d of Object.values(all)) for (const e of Object.values(d.entries || {})) if (e.fid === fam.id) history[e.kidId] = (history[e.kidId] || 0) + 1;
   return {
     family: publicFamily(fam), date, rooms, entries,
-    code: day?.codes?.[fam.id] || '',
+    code: familyCodes(day, fam.id),
     reminder: day?.reminders?.[fam.id] || null,
     chat: chat.messages,
     unread: chat.messages.some((m) => m.from === 'staff' && m.at > (chat.parentSeen || '')),
@@ -174,8 +170,8 @@ async function staffView(staff, people) {
     me: staff, date, rooms, label,
     entries: Object.values(day.entries || {}).map((e) => ({ ...e, info: kidInfo[e.kidId] || null })),
     reminders: day.reminders || {},
-    families: fams.map((f) => ({ id: f.id, parent: f.parent, phone: f.phone, email: emails[f.id] || '', hasPin: !!f.hash, adults: f.adults || [], code: day.codes?.[f.id] || '', kids: f.kids.map((k) => ({ ...k, age: ageOn(k.birth, date), roomId: roomFor(k, rooms, date).id })) })).sort((a, b) => a.parent.localeCompare(b.parent)),
-    chats: fams.map((f) => { const c = chats[f.id] || {}; const m = c.messages || []; return { fid: f.id, parent: f.parent, kids: f.kids.map((k) => k.name).join(', '), messages: m, unread: m.some((x) => x.from === 'parent' && x.at > (c.staffSeen || '')), last: m[m.length - 1]?.at || '' }; }).filter((c) => c.messages.length || day.codes?.[c.fid]),
+    families: fams.map((f) => ({ id: f.id, parent: f.parent, phone: f.phone, email: emails[f.id] || '', hasPin: !!f.hash, adults: f.adults || [], code: familyCodes(day, f.id), kids: f.kids.map((k) => ({ ...k, age: ageOn(k.birth, date), roomId: roomFor(k, rooms, date).id })) })).sort((a, b) => a.parent.localeCompare(b.parent)),
+    chats: fams.map((f) => { const c = chats[f.id] || {}; const m = c.messages || []; return { fid: f.id, parent: f.parent, kids: f.kids.map((k) => k.name).join(', '), messages: m, unread: m.some((x) => x.from === 'parent' && x.at > (c.staffSeen || '')), last: m[m.length - 1]?.at || '' }; }).filter((c) => c.messages.length || familyCodes(day, c.fid)),
     materials: materials || {},
     schedule: (sched?.services || []).sort((a, b) => a.date.localeCompare(b.date)),
     busy,
@@ -443,7 +439,7 @@ export default route(async (req, res, body) => {
     await updateJson(dayPath(date), (day) => {
       const e = day.entries?.[body.kidId];
       if (!e || e.outAt) return;
-      if (e.code !== String(body.code || '').trim()) { result = 'mismatch'; return; }
+      if (e.code !== String(body.code || '').trim().toUpperCase()) { result = 'mismatch'; return; }
       e.outAt = new Date().toISOString();
       e.outBy = staff.name;
       result = 'ok';

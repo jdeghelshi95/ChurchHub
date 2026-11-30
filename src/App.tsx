@@ -40,7 +40,7 @@ import { DeskStation, PickupStation, PrintStation } from '@/features/kids/statio
 import { BoardStation, LivePage } from '@/features/kids/stations/BoardStation';
 import { PrivacyPage, TermsPage } from '@/features/legal/LegalPages';
 import { SmsPage } from '@/features/legal/SmsPage';
-import { ChooseChurchPage, CreateProfilePage, MyChurchesPage } from '@/features/account/AccountPages';
+import { MyChurchesPage } from '@/features/account/AccountPages';
 import { StartChurchPage } from '@/features/account/StartChurchPage';
 import { OwnerPage } from '@/features/account/OwnerPage';
 import { SiteFooter } from '@/components/SiteFooter';
@@ -108,9 +108,9 @@ export function App() {
             <Route path="/terms" element={<TermsPage />} />
             <Route path="/privacy" element={<PrivacyPage />} />
             <Route path="/sms" element={<SmsPage />} />
-            <Route path="/join" element={<CreateProfilePage />} />
+            <Route path="/join" element={<Navigate to="/signin" replace />} />
             <Route path="/churches" element={<MyChurchesPage />} />
-            <Route path="/find-church" element={<ChooseChurchPage />} />
+            <Route path="/find-church" element={<Navigate to="/churches" replace />} />
             <Route path="/start" element={<StartChurchPage />} />
             <Route path="/owner" element={<OwnerPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />

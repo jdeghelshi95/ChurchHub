@@ -1,15 +1,14 @@
 import { useState } from 'react';
 import { Link, Navigate } from 'react-router';
 import { Badge } from '@/components/ui/Badge';
-import { Button } from '@/components/ui/Button';
 import { Card, Empty } from '@/components/ui/Card';
 import { Segmented } from '@/components/ui/Segmented';
-import { AlertIcon, ChurchIcon, SignOutIcon, TeamIcon } from '@/components/ui/icons';
+import { ChurchIcon, SignOutIcon, TeamIcon } from '@/components/ui/icons';
 import { ThemePicker } from '@/components/ThemePicker';
 import { dayName } from '@/lib/dates';
 import { today } from '@/lib/dates';
 import { key } from '@/lib/roles';
-import { MemberSignIn } from '@/features/auth/MemberSignIn';
+import { EmailSignIn } from '@/features/auth/EmailSignIn';
 import { HomePage } from '@/features/home/HomePage';
 import { MonthAgenda } from './components/MonthAgenda';
 import { useMember } from './MemberContext';
@@ -17,26 +16,20 @@ import { memberApi } from './memberApi';
 import { AvailabilityCalendar } from './components/AvailabilityCalendar';
 import { Lineup } from './components/Lineup';
 import { MyDateCard } from './components/MyDateCard';
-import { MyGuides, PasswordCard, ShirtPicker, UsernameCard } from './components/ProfileCards';
+import { MyGuides, PasswordCard, ShirtPicker } from './components/ProfileCards';
 
 /** The volunteer's home: their dates, the lineup, days they can serve, and guides. */
 export function MemberPage() {
   const { data, token, loading, signOut, message } = useMember();
   const [tab, setTab] = useState<'schedule' | 'guides'>('schedule');
   // Signed out, the home page explains Church Hub; a sign-in that just expired goes straight back to signing in.
-  if (!token || (!data && !loading)) return message ? <MemberSignIn /> : <HomePage />;
+  if (!token || (!data && !loading)) return message ? <EmailSignIn message={message} /> : <HomePage />;
   if (!data) return <Loading />;
 
   const mine = data.months.flatMap((m) => m.services.flatMap((s) => Object.entries(s.slots).filter(([, v]) => v.me).map(([role]) => ({ date: s.date, role }))));
   const upcoming = mine.filter((x) => x.date >= today()).sort((a, b) => a.date.localeCompare(b.date));
   const replied = upcoming.filter((x) => data.answers[key(x.date, x.role)] || data.off[x.date]).length;
-  const goToUsername = () => {
-    setTab('schedule');
-    requestAnimationFrame(() => {
-      document.getElementById('username')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      document.getElementById('username-input')?.focus({ preventScroll: true });
-    });
-  };
+
 
   return (
     <div className="mx-auto grid max-w-3xl gap-5 px-4 pt-4 pb-16">
@@ -58,13 +51,6 @@ export function MemberPage() {
         </nav>
       )}
 
-      {!data.username && (
-        <div role="alert" className="sticky top-2 z-20 flex flex-wrap items-center gap-3 rounded-2xl bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900 shadow-lg ring-1 ring-amber-600/20 dark:bg-amber-400/15 dark:text-amber-100">
-          <AlertIcon className="size-5 shrink-0" />
-          <span className="min-w-40 flex-1">You don’t have a username yet. Create one to sign in more easily.</span>
-          <Button size="sm" variant="primary" className="bg-amber-600 hover:bg-amber-500" onClick={goToUsername}>Create username</Button>
-        </div>
-      )}
 
       <Segmented label="View" value={tab} onChange={setTab} options={[{ value: 'schedule', label: 'My schedule' }, { value: 'guides', label: 'Guides' }]} />
 
@@ -92,7 +78,6 @@ export function MemberPage() {
             )}
             <AvailabilityCalendar />
             {data.shirt && <ShirtPicker />}
-            <UsernameCard id="username" />
             <PasswordCard />
           </>
         )}
@@ -109,9 +94,9 @@ export function Loading() {
   );
 }
 
-/** The sign-in page. Once signed in, it goes to the volunteer's home. */
+/** The sign-in page, for everyone. Someone already signed in goes to their home. */
 export function SignInPage() {
   const { data, token } = useMember();
   if (token && data) return <Navigate to="/" replace />;
-  return <MemberSignIn />;
+  return <EmailSignIn />;
 }

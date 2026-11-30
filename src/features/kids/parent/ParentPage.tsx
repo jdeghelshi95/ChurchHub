@@ -13,7 +13,7 @@ import { dayName } from '@/lib/dates';
 import { parentToken } from '@/lib/session';
 import { applyTheme } from '@/lib/theme';
 import { parentApi } from '../kidsApi';
-import { ParentSignIn } from './ParentSignIn';
+import { EmailSignIn } from '@/features/auth/EmailSignIn';
 import { ChatBox } from '../shared/ChatBox';
 import { AdultsPanel, KidBadges, KidForm } from '../shared/FamilyForms';
 import { Qr, passText } from '../shared/qr';
@@ -57,7 +57,7 @@ export function ParentPage() {
     return () => clearInterval(t);
   }, [data, edit, act]);
 
-  if (!token) return <ParentSignIn message={message} onSignedIn={(r) => { parentToken.set(r.token); setToken(r.token); receive(r); setTab(r.family.kids.length ? 'checkin' : 'kids'); }} />;
+  if (!token) return <EmailSignIn message={message} next="/parent" />;
   if (!data) return <Loading />;
 
   const { family, entries, rooms, reminder, unread } = data;
@@ -135,11 +135,11 @@ function CheckInTab({ data, act }: { data: ParentData; act: (b: { action: string
       {here.length > 0 && (
         <Card className="text-center ring-2 ring-emerald-500">
           <h2 className="text-lg font-semibold">Your pickup pass</h2>
-          <p className="mt-1 text-sm text-gray-500">Show this at the check-in desk to get your labels, and again at pickup. The code is for today only.</p>
+          <p className="mt-1 text-sm text-gray-500">Show this at the check-in desk to get your labels, and again at pickup. Each child has their own code, for today only.</p>
           <Qr text={passText(date, code)} className="mx-auto mt-4 block w-44 rounded-2xl bg-white p-3 shadow-md [&_svg]:h-auto [&_svg]:w-full" />
-          <p className="mt-3 text-5xl font-bold tracking-[.12em] tabular-nums">{code}</p>
+          <p className="mt-3 font-mono text-4xl font-bold tracking-[.12em]">{code}</p>
           <ul className="mt-4 grid gap-2 text-left">
-            {here.map((e) => <li key={e.kidId} className="flex items-center justify-between gap-2"><b>{e.name}</b><Badge tone="g" icon={<CheckIcon className="size-3" />}>{roomName(rooms, e.roomId)} · in at {timeOf(e.inAt)}</Badge></li>)}
+            {here.map((e) => <li key={e.kidId} className="flex items-center justify-between gap-2"><b>{e.name} <span className="font-mono text-gray-500">{e.code}</span></b><Badge tone="g" icon={<CheckIcon className="size-3" />}>{roomName(rooms, e.roomId)} · in at {timeOf(e.inAt)}</Badge></li>)}
           </ul>
         </Card>
       )}

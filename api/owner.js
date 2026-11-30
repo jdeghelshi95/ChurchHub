@@ -2,8 +2,7 @@
 // Signed with the owner code (OWNER_CODE in Vercel), which only the owner of Church Hub has.
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { route, allOrgs, updateOrg } from './_lib/store.js';
-import { q } from './_lib/db.js';
-import { peopleCounts } from './_lib/peopleTable.js';
+import { sq } from './_lib/sb.js';
 import { TIERS } from '../shared/tiers.js';
 import { stateCode } from './_lib/places.js';
 
@@ -13,8 +12,9 @@ const ownerOk = (code) => !!code && !!process.env.OWNER_CODE && timingSafeEqual(
 async function overview() {
   const [orgs, counts, people] = await Promise.all([
     allOrgs(),
-    q(`select org_id, count(*) filter (where status = 'approved')::int as members, count(*) filter (where status = 'pending')::int as waiting from memberships group by org_id`),
-    peopleCounts(),
+    sq(`select c.legacy_id as org_id, count(*) filter (where m.status = 'active')::int as members, count(*) filter (where m.status = 'pending')::int as waiting
+        from memberships m join churches c on c.id = m.church_id group by c.legacy_id`),
+    sq(`select c.legacy_id as org_id, count(*)::int as people from members m join churches c on c.id = m.church_id where m.legacy_id is not null group by c.legacy_id`),
   ]);
   const by = (rows) => Object.fromEntries(rows.map((r) => [r.org_id, r]));
   const c = by(counts), p = by(people);

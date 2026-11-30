@@ -57,7 +57,7 @@ export function drawLabel(item: LabelItem, design: LabelDesign, media: Media): {
   drawQr(c, item.qr, qrX, qrY, qrSize);
   c.font = `800 ${codeH}px ${FONT}`;
   c.textAlign = 'center';
-  c.fillText(item.code.split('').join(' '), qrX + qrSize / 2, qrY + qrSize + mm(0.4));
+  c.fillText(item.code.includes(' ') ? item.code : item.code.split('').join(' '), qrX + qrSize / 2, qrY + qrSize + mm(0.4));
   c.textAlign = 'left';
   for (const p of fitted) {
     c.font = `${p.weight} ${p.px}px ${FONT}`;

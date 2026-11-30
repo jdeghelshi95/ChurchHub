@@ -1,0 +1,130 @@
+import { useState, type FormEvent } from 'react';
+import { Link } from 'react-router';
+import { Button } from '@/components/ui/Button';
+import { ErrorText, Field, Input } from '@/components/ui/Field';
+import { accountToken, storage } from '@/lib/storage';
+import { openChurch } from '@/lib/session';
+import { accountApi, type Signed } from '@/features/account/accountApi';
+import { AuthLayout } from './AuthLayout';
+
+/** After signing in: the church page that fits the person (their own choice of where to go, if they had one). */
+async function goOn(r: Signed, back = '') {
+  accountToken.set(r.token);
+  const next = back || storage.get('afterProfile', sessionStorage);
+  storage.remove('afterProfile', sessionStorage);
+  if (next === '/start') return location.assign('/start');
+  const church = r.churches.find((c) => c.status === 'approved');
+  if (!church) return location.assign('/churches');
+  const e = await accountApi.enter(church.id);
+  openChurch(e);
+  location.assign(next && next.startsWith('/') ? next : e.dest);
+}
+
+/**
+ * The one way into Church Hub, for everyone: admins, staff, volunteers and parents. Enter your email, then the
+ * 6-digit code Supabase emails you (or your password, if you made one). What you see next depends on your role
+ * at your church.
+ */
+export function EmailSignIn({ message = '', next = '' }: { message?: string; next?: string }) {
+  const [step, setStep] = useState<'email' | 'code' | 'password' | 'name'>('email');
+  const [email, setEmail] = useState('');
+  const [code, setCode] = useState('');
+  const [password, setPassword] = useState('');
+  const [name, setName] = useState('');
+  const [signed, setSigned] = useState<Signed | null>(null);
+  const [error, setError] = useState(message);
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const run = async (e: FormEvent | null, fn: () => Promise<void>) => {
+    e?.preventDefault();
+    setBusy(true);
+    setError('');
+    try { await fn(); } catch (er) { setError((er as Error).message); setBusy(false); }
+  };
+  const done = async (r: Signed) => {
+    if (!r.account.name) { accountToken.set(r.token); setSigned(r); setStep('name'); setBusy(false); return; }
+    await goOn(r, next);
+  };
+  const send = () => run(null, async () => { await accountApi.emailStart(email); setStep('code'); setCode(''); setNote(`We sent a 6-digit code to ${email}. It may take a minute to arrive.`); setBusy(false); });
+
+  const back = <Button variant="link" onClick={() => { setStep('email'); setError(''); setNote(''); }}>Use a different email</Button>;
+
+  if (step === 'name') {
+    return (
+      <AuthLayout title="What’s your name?" subtitle="So your church knows who you are.">
+        <form className="grid gap-4" onSubmit={(e) => run(e, async () => { await accountApi.setName(name); await goOn({ ...signed!, account: { ...signed!.account, name } }, next); })}>
+          <Field label="Full name" htmlFor="si-name"><Input id="si-name" autoComplete="name" maxLength={60} required autoFocus value={name} onChange={(e) => setName(e.target.value)} /></Field>
+          <ErrorText>{error}</ErrorText>
+          <Button variant="primary" type="submit" disabled={busy}>Continue</Button>
+        </form>
+      </AuthLayout>
+    );
+  }
+
+  if (step === 'code') {
+    return (
+      <AuthLayout title="Check your email" subtitle={note} footer={<>{back}<Button variant="link" disabled={busy} onClick={send}>Send a new code</Button></>}>
+        <form className="grid gap-4" onSubmit={(e) => run(e, async () => done(await accountApi.emailVerify(email, code)))}>
+          <Field label="6-digit code" htmlFor="si-code">
+            <Input id="si-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} required autoFocus placeholder="123456"
+              className="text-center font-mono text-2xl tracking-[.4em]" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} />
+          </Field>
+          <ErrorText>{error}</ErrorText>
+          <Button variant="primary" type="submit" disabled={busy || code.length !== 6}>Sign in</Button>
+        </form>
+      </AuthLayout>
+    );
+  }
+
+  if (step === 'password') {
+    return (
+      <AuthLayout title="Sign in with your password" subtitle={email} footer={<>{back}<Button variant="link" disabled={busy} onClick={send}>Email me a code instead</Button></>}>
+        <form className="grid gap-4" onSubmit={(e) => run(e, async () => done(await accountApi.passwordLogin(email, password)))}>
+          <Field label="Password" htmlFor="si-pass"><Input id="si-pass" type="password" autoComplete="current-password" required autoFocus value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
+          <ErrorText>{error}</ErrorText>
+          <Button variant="primary" type="submit" disabled={busy}>Sign in</Button>
+        </form>
+      </AuthLayout>
+    );
+  }
+
+  return (
+    <AuthLayout title="Sign in to Church Hub" subtitle="Admins, staff, volunteers and parents all sign in here. We’ll email you a code; no password needed."
+      footer={<Link to="/start" className="text-xs font-medium text-gray-500 hover:underline">Church not on Church Hub? Bring it here</Link>}>
+      <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); send(); }}>
+        <Field label="Email" htmlFor="si-email"><Input id="si-email" type="email" autoComplete="email" required autoFocus value={email} onChange={(e) => setEmail(e.target.value.trim())} /></Field>
+        <ErrorText>{error}</ErrorText>
+        <Button variant="primary" type="submit" disabled={busy}>Email me a code</Button>
+        <Button variant="ghost" disabled={busy || !email} onClick={() => { setError(''); setStep('password'); }}>I have a password</Button>
+      </form>
+    </AuthLayout>
+  );
+}
+
+/** Sets or changes the password someone can sign in with instead of an emailed code. */
+export function PasswordSetting() {
+  const [f, setF] = useState({ next: '', again: '' });
+  const [msg, setMsg] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  if (!accountToken.get()) return null;
+  const save = async (e: FormEvent) => {
+    e.preventDefault();
+    setError(''); setMsg('');
+    if (f.next !== f.again) return setError('Those passwords don’t match.');
+    setBusy(true);
+    try { await accountApi.setPassword(f.next); setMsg('Saved. You can sign in with this password or with an emailed code.'); setF({ next: '', again: '' }); }
+    catch (er) { setError((er as Error).message); } finally { setBusy(false); }
+  };
+  return (
+    <form className="grid gap-3" onSubmit={save}>
+      <p className="text-sm text-gray-500 dark:text-gray-400">Optional. Make a password to sign in without waiting for an email code. At least 8 characters with a letter and a number.</p>
+      <Field label="New password" htmlFor="pw-new"><Input id="pw-new" type="password" autoComplete="new-password" required maxLength={72} value={f.next} onChange={(e) => setF({ ...f, next: e.target.value })} /></Field>
+      <Field label="Password again" htmlFor="pw-again"><Input id="pw-again" type="password" autoComplete="new-password" required maxLength={72} value={f.again} onChange={(e) => setF({ ...f, again: e.target.value })} /></Field>
+      <ErrorText>{error}</ErrorText>
+      {msg && <p className="text-sm font-medium text-emerald-700 dark:text-emerald-400">{msg}</p>}
+      <Button variant="primary" type="submit" disabled={busy} className="justify-self-start">Save password</Button>
+    </form>
+  );
+}

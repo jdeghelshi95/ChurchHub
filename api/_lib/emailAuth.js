@@ -1,27 +1,31 @@
-// Email sign-in codes, sent and checked by Supabase Auth. Church Hub never sees or stores the code;
-// Supabase emails it and tells us whether the one typed in is right.
-// AUTH_TEST=1 (local tests only) skips Supabase: any address gets the code 123456.
-import { createHash } from 'node:crypto';
+// Signing in with Supabase Auth: a 6-digit code emailed by Supabase, or a password the person chose.
+// Church Hub never sees the code; Supabase sends it and says whether the one typed in is right.
+// AUTH_TEST=1 (local tests only) skips Supabase: any address gets the code 123456, and passwords are kept here.
+import { createHash, randomUUID, scryptSync } from 'node:crypto';
+import { sq } from './sb.js';
 
 const err = (status, message) => Object.assign(new Error(message), { status });
 const base = () => process.env.POSTGRES_DATA_SUPABASE_URL || process.env.SUPABASE_URL;
-const key = () => process.env.POSTGRES_DATA_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY;
+const anon = () => process.env.POSTGRES_DATA_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY;
+const service = () => process.env.POSTGRES_DATA_SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
 export const testMode = () => process.env.AUTH_TEST === '1';
+const testPasswords = new Map();
 
 export const cleanEmail = (v) => {
   const e = String(v ?? '').trim().toLowerCase().slice(0, 120);
   return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e) ? e : '';
 };
+export const PASSWORD_RULE = 'Use at least 8 characters, with a letter and a number.';
+export const weakPassword = (p) => !(typeof p === 'string' && p.length >= 8 && p.length <= 72 && /[a-z]/i.test(p) && /\d/.test(p));
 
-async function call(path, body) {
-  if (!base() || !key()) throw err(503, 'Email sign-in isn’t set up yet. Connect Supabase in Vercel.');
+async function call(path, body, { key = anon(), method = 'POST', bearer = null } = {}) {
+  if (!base() || !key) throw err(503, 'Sign-in isn’t set up yet. Connect Supabase in Vercel.');
   const r = await fetch(`${base()}/auth/v1/${path}`, {
-    method: 'POST',
-    headers: { apikey: key(), 'content-type': 'application/json' },
-    body: JSON.stringify(body),
+    method,
+    headers: { apikey: key, 'content-type': 'application/json', ...(bearer ? { authorization: `Bearer ${bearer}` } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
   });
-  const json = await r.json().catch(() => ({}));
-  return { ok: r.ok, status: r.status, json };
+  return { ok: r.ok, status: r.status, json: await r.json().catch(() => ({})) };
 }
 
 /** Emails a 6-digit sign-in code (making the Supabase user the first time). */
@@ -34,14 +38,22 @@ export async function sendCode(email) {
   throw err(502, 'We couldn’t send the code. Check the email address and try again.');
 }
 
-/** Checks the code. Returns the Supabase user id and the verified email, or throws. */
+const testUser = async (email) => {
+  const [u] = await sq('select id from auth.users where lower(email) = $1', [email]);
+  if (u) return u.id;
+  const h = createHash('sha256').update(email).digest('hex');
+  const id = `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
+  await sq('insert into auth.users (id, email) values ($1, $2) on conflict do nothing', [id, email]);
+  return id;
+};
+
+/** Checks an emailed code. Returns { userId, email }, or throws. */
 export async function checkCode(email, code) {
   const token = String(code ?? '').replace(/\D/g, '');
   if (token.length < 6) throw err(400, 'Enter the 6-digit code from the email.');
   if (testMode()) {
     if (token !== '123456') throw err(401, 'That code isn’t right, or it has expired. Check the newest email, or send a new code.');
-    const h = createHash('sha256').update(email).digest('hex');
-    return { userId: `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`, email };
+    return { userId: await testUser(email), email };
   }
   const r = await call('verify', { type: 'email', email, token });
   if (!r.ok || !r.json?.user?.id) {
@@ -50,3 +62,45 @@ export async function checkCode(email, code) {
   }
   return { userId: r.json.user.id, email: cleanEmail(r.json.user.email) || email };
 }
+
+/** Signs in with a password. Returns { userId, email }, or throws. */
+export async function checkPassword(email, password) {
+  if (testMode()) {
+    const id = (await sq('select id from auth.users where lower(email) = $1', [email]))[0]?.id;
+    const want = id && testPasswords.get(id);
+    if (!want || want !== scryptSync(String(password), id, 32).toString('hex')) throw err(401, 'That email and password don’t match. Try again, or sign in with a code instead.');
+    return { userId: id, email };
+  }
+  const r = await call('token?grant_type=password', { email, password });
+  if (!r.ok || !r.json?.user?.id) {
+    if (r.status === 429) throw err(429, 'Too many tries. Wait a few minutes and try again.');
+    throw err(401, 'That email and password don’t match. Try again, or sign in with a code instead.');
+  }
+  return { userId: r.json.user.id, email: cleanEmail(r.json.user.email) || email };
+}
+
+/** Sets (or changes) a signed-in person's password. */
+export async function setPassword(userId, password) {
+  if (weakPassword(password)) throw err(400, PASSWORD_RULE);
+  if (testMode()) { testPasswords.set(userId, scryptSync(String(password), userId, 32).toString('hex')); return; }
+  const r = await call(`admin/users/${encodeURIComponent(userId)}`, { password }, { key: service(), method: 'PUT', bearer: service() });
+  if (!r.ok) { console.error('Supabase set password', r.status, r.json); throw err(502, 'We couldn’t save that password. Try again.'); }
+}
+
+/**
+ * The Supabase user for an email, made if there isn't one yet (when a leader adds someone's email before they've
+ * ever signed in). They sign in later with a code sent to that address.
+ */
+export async function userForEmail(email) {
+  const [u] = await sq('select id from auth.users where lower(email) = $1', [email]);
+  if (u) return u.id;
+  if (testMode()) return testUser(email);
+  const r = await call('admin/users', { email, email_confirm: true }, { key: service(), bearer: service() });
+  if (r.ok && r.json?.id) return r.json.id;
+  const [again] = await sq('select id from auth.users where lower(email) = $1', [email]);
+  if (again) return again.id;
+  console.error('Supabase create user', r.status, r.json);
+  throw err(502, 'We couldn’t add that email. Try again.');
+}
+
+export const newId = () => randomUUID();

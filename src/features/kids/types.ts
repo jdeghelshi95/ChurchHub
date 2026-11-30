@@ -50,7 +50,7 @@ export type ParentData = {
   kidRooms: Record<string, string>;
 };
 
-export type StaffFamily = { id: string; parent: string; phone: string; hasPin: boolean; adults: Adult[]; code: string; kids: (Kid & { age: number; roomId: string })[] };
+export type StaffFamily = { id: string; parent: string; phone: string; email?: string; hasPin: boolean; adults: Adult[]; code: string; kids: (Kid & { age: number; roomId: string })[] };
 export type Material = { id: string; title: string; video: string; link: string; note: string; by: string; at: string };
 export type KidsSlot = { id: string; roomId: string; role: 'teacher' | 'assistant' | 'checkin'; label: string; personId: string };
 export type KidsService = { id: string; date: string; title: string; slots: KidsSlot[] };

@@ -78,11 +78,10 @@ export function StartChurchPage() {
 
       {!signedIn ? (
         <div className="mx-auto grid w-full max-w-md gap-3 rounded-2xl bg-white p-6 text-center shadow-sm ring-1 ring-gray-900/5 dark:bg-gray-900 dark:ring-white/10">
-          <p className="font-semibold">First, your Church Hub profile</p>
-          <p className="text-sm text-gray-500">You’ll be your church’s first admin, so start with your own profile.</p>
+          <p className="font-semibold">First, sign in</p>
+          <p className="text-sm text-gray-500">You’ll be your church’s first admin. We’ll email you a code; no password needed.</p>
           <div className="flex flex-wrap justify-center gap-2">
-            <Link to="/join" onClick={() => storage.set(AFTER_PROFILE, '/start', sessionStorage)} className="rounded-xl bg-accent-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-accent-700">Create your profile</Link>
-            <Link to="/signin" onClick={() => storage.set(AFTER_PROFILE, '/start', sessionStorage)} className="rounded-xl px-4 py-2.5 text-sm font-semibold text-accent-600 ring-1 ring-gray-300 hover:bg-gray-50 dark:ring-white/10 dark:hover:bg-white/5">I have one: sign in</Link>
+            <Link to="/signin" onClick={() => storage.set(AFTER_PROFILE, '/start', sessionStorage)} className="rounded-xl bg-accent-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-accent-700">Sign in with your email</Link>
           </div>
         </div>
       ) : (

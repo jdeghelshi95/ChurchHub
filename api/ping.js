@@ -1,24 +1,20 @@
-import { findOrg, FIRST_ORG } from './_lib/store.js';
-import { importFromBlob } from './_lib/blobImport.js';
-import { q } from './_lib/db.js';
+import { findOrg, FIRST_ORG, churchVersion } from './_lib/store.js';
+import { sq } from './_lib/sb.js';
 
 // Tells open pages whether anything changed at their church, so they only reload when they need to.
-// With ?health=1 it also says whether the church's data is in the database (counts only, nothing personal).
+// With ?health=1 it also says how much the church has in the database (counts only, nothing personal).
 export default async function ping(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   try {
     const org = await findOrg(String(req.headers['x-org'] || FIRST_ORG.id));
     if (!org) return res.status(200).json({ v: null });
-    if (org.legacy) await importFromBlob(org.id).catch(() => false);
-    const row = (await q(`select data from org_docs where org_id = $1 and path = 'version.json'`, [org.id]))[0];
-    const out = { v: row ? String(row.data) : '0' };
+    const out = { v: await churchVersion(org.id) };
     if (String(req.query?.health || '') === '1') {
-      const [imp, people, docs] = await Promise.all([
-        q('select status, files, finished_at from blob_imports where org_id = $1', [org.id]),
-        q('select count(*)::int as n from people where org_id = $1', [org.id]),
-        q(`select count(*)::int as n from org_docs where org_id = $1`, [org.id]),
-      ]);
-      Object.assign(out, { copy: imp[0] || null, people: people[0].n, records: docs[0].n });
+      const [r] = await sq(`select
+          (select count(*)::int from members where church_id = $1 and legacy_id is not null) as people,
+          (select count(*)::int from families where church_id = $1) as families,
+          (select count(*)::int from serving_schedules where church_id = $1) as scheduled`, [org.uuid]);
+      Object.assign(out, { database: 'supabase', ...r });
     }
     res.status(200).json(out);
   } catch {

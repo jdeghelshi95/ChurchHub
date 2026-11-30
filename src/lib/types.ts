@@ -57,7 +57,9 @@ export type LeaderData = {
   /** The church this dashboard is for. */
   org?: { id: string; name: string; address?: string; city: string; state: string; zip: string; status?: 'pending' | 'active' | 'paused'; tier?: string; requestedTier?: string };
   /** People asking to join with their Church Hub profile, waiting for an admin. */
-  joins?: { id: string; name: string; phone: string; as: 'volunteer' | 'parent'; at: string }[];
+  joins?: { id: string; name: string; phone: string; email?: string; as: 'volunteer' | 'parent'; at: string }[];
+  /** Each person's sign-in email (admins only). */
+  emails?: Record<string, string>;
 };
 
 export type MemberSlot = { name: string; me: boolean };

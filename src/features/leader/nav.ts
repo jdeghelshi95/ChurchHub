@@ -26,7 +26,7 @@ export const NAV: NavSection[] = [
     label: 'Admin tools', icon: CogIcon, pages: [
       { path: 'volunteers', label: 'Volunteers', adminOnly: true },
       { path: 'roles', label: 'Roles', adminOnly: true },
-      { path: 'people', label: 'People & numbers', adminOnly: true },
+      { path: 'people', label: 'People', adminOnly: true },
       { path: 'shirts', label: 'Shirts', adminOnly: true },
       { path: 'church', label: 'Church settings', adminOnly: true },
     ],

@@ -1,6 +1,7 @@
-import { leaderCode, memberToken, storage } from './storage';
+import { accountToken, currentOrg, leaderCode, memberToken, storage } from './storage';
+import type { Entered } from '@/features/account/accountApi';
 
-/** Headers that sign a staff request: the leader code if one was entered in this tab, else the volunteer's sign-in. */
+/** Headers that sign a staff request: the person's sign-in at their church. */
 export const staffHeaders = (): Record<string, string> => {
   const code = leaderCode.get();
   return code ? { 'x-leader-code': code } : { 'x-member-token': memberToken.get() || '' };
@@ -14,8 +15,18 @@ export const parentToken = {
   clear: () => storage.remove('parentToken'),
 };
 
-/** Signs out of everything on this device: leader code, volunteer and parent. */
+/** Keeps a church's sign-ins on this device after signing in: the volunteer record and/or the family. */
+export function openChurch(e: Entered) {
+  leaderCode.clear();
+  currentOrg.set(e.org);
+  if (e.token) memberToken.set(e.token); else memberToken.clear();
+  if (e.parentToken) parentToken.set(e.parentToken); else parentToken.clear();
+}
+
+/** Signs out of everything on this device. */
 export function signOutEverywhere() {
   leaderCode.clear();
   memberToken.clear();
+  parentToken.clear();
+  accountToken.clear();
 }
