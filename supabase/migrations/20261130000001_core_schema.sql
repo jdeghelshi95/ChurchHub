@@ -1,6 +1,6 @@
 -- Church Hub on Supabase: the core schema.
 -- One shared database; every church's data carries church_id and is fenced off by Row-Level Security.
--- DRAFT for review: not applied to any database yet.
+-- DRAFT for review: not applied to any database yet. Ministry data (availability, band, kids extras) is in the next file.
 
 create extension if not exists pgcrypto;
 
@@ -62,6 +62,8 @@ create table families (
   church_id uuid not null references churches (id) on delete cascade,
   name text not null,
   primary_contact_id uuid,                     -- a member; foreign key added below
+  chat_staff_seen_at timestamptz,              -- the kids team last read this family's messages
+  chat_parent_seen_at timestamptz,
   legacy_id text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
@@ -80,7 +82,7 @@ create table members (
   family_id uuid,
   stripe_customer_id text,                     -- on the church's connected Stripe account
   theme text,
-  extra jsonb not null default '{}'::jsonb,    -- small per-person settings carried over (shirt size and so on)
+  shirt_size text not null default '',
   legacy_id text,                              -- old person id (p12), for the one-time copy
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
@@ -123,7 +125,7 @@ create table children (
   food text not null default '',               -- food restrictions / bottle
   pickup_notes text not null default '',
   notes text not null default '',
-  extra jsonb not null default '{}'::jsonb,    -- diapers and the like
+  diapers text not null default 'no',
   legacy_id text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
@@ -189,12 +191,26 @@ create table events (
   starts_at timestamptz not null,
   ends_at timestamptz not null,
   published boolean not null default false,    -- the month's schedule is posted for volunteers
+  published_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   unique (church_id, id),
   check (ends_at > starts_at)
 );
 create index events_church_start on events (church_id, starts_at);
+
+create table kids_rooms (
+  id uuid primary key default gen_random_uuid(),
+  church_id uuid not null references churches (id) on delete cascade,
+  name text not null,
+  min_age int not null default 0,              -- years, as today
+  max_age int not null default 17,
+  capacity int not null default 0,             -- 0 means no limit
+  position int not null default 0,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (church_id, id)
+);
 
 create table serving_schedules (
   id uuid primary key default gen_random_uuid(),
@@ -203,31 +219,23 @@ create table serving_schedules (
   event_id uuid not null,
   member_id uuid not null,
   position text not null default '',
+  room_id uuid,                                -- kids slots belong to a room
   status schedule_status not null default 'scheduled',
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  unique (event_id, team_id, position),
+  unique nulls not distinct (event_id, team_id, position, room_id),
   foreign key (church_id, event_id) references events (church_id, id) on delete cascade,
+  foreign key (church_id, room_id) references kids_rooms (church_id, id) on delete cascade,
   -- Only people on the team can be scheduled for it.
   foreign key (team_id, member_id) references team_members (team_id, member_id) on delete cascade
 );
 create index serving_church_event on serving_schedules (church_id, event_id);
+create unique index serving_once_per_service on serving_schedules (event_id, team_id, member_id);
 create index serving_church_member on serving_schedules (church_id, member_id);
 
 -- ---------------------------------------------------------------------------
 -- Kids check-in
 -- ---------------------------------------------------------------------------
-create table kids_rooms (
-  id uuid primary key default gen_random_uuid(),
-  church_id uuid not null references churches (id) on delete cascade,
-  name text not null,
-  min_age_months int,
-  max_age_months int,
-  position int not null default 0,
-  created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now(),
-  unique (church_id, id)
-);
 
 create table checkins (
   id uuid primary key default gen_random_uuid(),
@@ -346,26 +354,12 @@ create table invites (
 create index invites_email on invites (lower(email)) where accepted_at is null;
 create index invites_church on invites (church_id);
 
--- ---------------------------------------------------------------------------
--- Everything not yet in its own table (band songs and sets, guides, availability answers, swaps,
--- attendance, kids chat and materials). Same shape as today's org_docs, fenced by church_id.
--- ---------------------------------------------------------------------------
-create table church_docs (
-  church_id uuid not null references churches (id) on delete cascade,
-  path text not null,
-  data jsonb not null,
-  version int not null default 1,
-  created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now(),
-  primary key (church_id, path)
-);
-
 -- updated_at on every table
 do $$
 declare t text;
 begin
   foreach t in array array['churches','families','members','memberships','children','guardians','teams','team_members',
-    'events','serving_schedules','kids_rooms','checkins','donations','invites','church_docs'] loop
+    'events','serving_schedules','kids_rooms','checkins','donations','invites'] loop
     execute format('create trigger %I_updated before update on %I for each row execute function set_updated_at()', t, t);
   end loop;
 end $$;
@@ -396,6 +390,11 @@ create or replace function leads_team(p_team uuid) returns boolean language sql 
                    and member_id in (select id from members where user_id = auth.uid()))
 $$;
 
+create or replace function leads_any_team(p_church uuid) returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from team_members where church_id = p_church and team_role = 'leader'
+                   and member_id in (select id from members where user_id = auth.uid()))
+$$;
+
 -- ---------------------------------------------------------------------------
 -- Row-Level Security: nobody ever sees another church's rows.
 -- ---------------------------------------------------------------------------
@@ -414,7 +413,6 @@ alter table checkins enable row level security;
 alter table donations enable row level security;
 alter table stripe_events enable row level security;  -- no policies: the server's service key only
 alter table invites enable row level security;
-alter table church_docs enable row level security;
 
 -- Churches: members read their own; admins edit it. Church search goes through the server.
 create policy churches_read on churches for select using (id in (select my_church_ids()));
@@ -466,10 +464,8 @@ create policy checkins_parent_in on checkins for insert with check (status = 'ac
 create policy donations_own on donations for select using (member_id in (select my_member_ids()));
 create policy donations_admin on donations for select using (has_role(church_id, 'admin'));
 
--- Invites and other church data.
+-- Invites.
 create policy invites_admin on invites for all using (has_role(church_id, 'admin')) with check (has_role(church_id, 'admin'));
-create policy docs_read on church_docs for select using (church_id in (select my_church_ids()));
-create policy docs_write on church_docs for all using (has_role(church_id, 'admin', 'staff', 'volunteer')) with check (has_role(church_id, 'admin', 'staff', 'volunteer'));
 
 -- ---------------------------------------------------------------------------
 -- New sign-ins: someone invited by email is linked to their existing member record (no duplicate).

@@ -47,7 +47,16 @@ const church = async (name) => {
   const team = await one(`insert into teams (church_id, name) values ($1, 'Worship') returning id`, [c.id]);
   await db.query(`insert into team_members (church_id, team_id, member_id) values ($1, $2, $3)`, [c.id, team.id, users.volunteer.member]);
   await db.query(`insert into donations (church_id, member_id, amount_cents, payment_method_type, status) values ($1, $2, 5000, 'card', 'succeeded')`, [c.id, users.member.member]);
-  return { id: c.id, users, fam: fam.id, kid: kid.id, ev: ev.id, team: team.id };
+  await db.query(`insert into songs (church_id, team_id, title) values ($1, $2, 'Song')`, [c.id, team.id]);
+  await db.query(`insert into training_guides (church_id, team_id, title) values ($1, $2, 'How to run FOH')`, [c.id, team.id]);
+  await db.query(`insert into member_availability (church_id, member_id, day, available) values ($1, $2, current_date + 7, false)`, [c.id, users.volunteer.member]);
+  await db.query(`insert into availability_answers (church_id, member_id, event_id, team_id, position, answer) values ($1, $2, $3, $4, 'FOH', 'yes')`, [c.id, users.volunteer.member, ev.id, team.id]);
+  await db.query(`insert into kids_messages (church_id, family_id, sender, body) values ($1, $2, 'staff', 'Hi')`, [c.id, fam.id]);
+  const room = await one(`insert into kids_rooms (church_id, name, capacity) values ($1, 'Nursery', 12) returning id`, [c.id]);
+  await db.query(`insert into kids_materials (church_id, room_id, title) values ($1, $2, 'Lesson')`, [c.id, room.id]);
+  await db.query(`insert into church_settings (church_id) values ($1)`, [c.id]);
+  await db.query(`insert into kids_label_settings (church_id) values ($1)`, [c.id]);
+  return { id: c.id, users, fam: fam.id, kid: kid.id, ev: ev.id, team: team.id, room: room.id };
 };
 const A = await church('Church A');
 const B = await church('Church B');
@@ -58,7 +67,9 @@ await test('a church admin sees only their own church', async () => {
 });
 
 await test('no table leaks another church\'s rows', async () => {
-  for (const t of ['members', 'families', 'children', 'teams', 'team_members', 'events', 'donations', 'memberships']) {
+  const { rows } = await db.query(`select table_name from information_schema.columns where table_schema = 'public' and column_name = 'church_id'`);
+  assert.ok(rows.length >= 25, 'expected every church table');
+  for (const { table_name: t } of rows) {
     const r = await as(A.users.admin.user, () => db.query(`select count(*)::int n from ${t} where church_id = $1`, [B.id]));
     assert.equal(r.rows[0].n, 0, t);
   }
@@ -138,6 +149,50 @@ await test('an invited member who signs in is linked to their existing record', 
   const ms = await one(`select role, status from memberships where user_id = $1`, [u.id]);
   assert.deepEqual(ms, { role: 'volunteer', status: 'active' });
   assert.equal((await one(`select count(*)::int n from members where church_id = $1 and lower(email) = 'new@person.test'`, [A.id])).n, 1);
+});
+
+await test('every church table has Row-Level Security on', async () => {
+  const { rows } = await db.query(`select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity`);
+  assert.deepEqual(rows, []);
+});
+
+await test('availability is private to the person, but leaders can read it', async () => {
+  const own = await as(A.users.volunteer.user, () => db.query(`select * from member_availability`));
+  assert.equal(own.rows.length, 1);
+  const parent = await as(A.users.member.user, () => db.query(`select * from member_availability`));
+  assert.equal(parent.rows.length, 0);
+  const admin = await as(A.users.admin.user, () => db.query(`select * from availability_answers`));
+  assert.equal(admin.rows.length, 1);
+  await assert.rejects(as(A.users.member.user, () => db.query(`insert into member_availability (church_id, member_id, day, available) values ($1, $2, current_date, false)`, [A.id, A.users.volunteer.member])));
+});
+
+await test('parents read and write only their own family chat, and only as the parent', async () => {
+  const seen = await as(A.users.member.user, () => db.query(`select body from kids_messages`));
+  assert.deepEqual(seen.rows.map((r) => r.body), ['Hi']);
+  await as(A.users.member.user, () => db.query(`insert into kids_messages (church_id, family_id, sender, sent_by, body) values ($1, $2, 'parent', $3, 'Thanks')`, [A.id, A.fam, A.users.member.user]));
+  await assert.rejects(as(A.users.member.user, () => db.query(`insert into kids_messages (church_id, family_id, sender, sent_by, body) values ($1, $2, 'staff', $3, 'Fake')`, [A.id, A.fam, A.users.member.user])));
+  const other = await one(`select id from families where church_id = $1 and name = 'Other'`, [A.id]);
+  await assert.rejects(as(A.users.member.user, () => db.query(`insert into kids_messages (church_id, family_id, sender, sent_by, body) values ($1, $2, 'parent', $3, 'Hi')`, [A.id, other.id, A.users.member.user])));
+  const team = await as(A.users.volunteer.user, () => db.query(`select count(*)::int n from kids_messages`));
+  assert.equal(team.rows[0].n, 2);
+});
+
+await test('only staff and the band leader edit songs', async () => {
+  await assert.rejects(as(A.users.volunteer.user, () => db.query(`insert into songs (church_id, team_id, title) values ($1, $2, 'Nope')`, [A.id, A.team])));
+  await db.query(`update team_members set team_role = 'leader' where member_id = $1`, [A.users.volunteer.member]);
+  await as(A.users.volunteer.user, () => db.query(`insert into songs (church_id, team_id, title) values ($1, $2, 'Leader song')`, [A.id, A.team]));
+  await db.query(`update team_members set team_role = 'member' where member_id = $1`, [A.users.volunteer.member]);
+});
+
+await test('kids slots are per room, and a person fills one slot per service', async () => {
+  const kids = await one(`insert into teams (church_id, name) values ($1, 'Kids') returning id`, [A.id]);
+  await db.query(`insert into team_members (church_id, team_id, member_id) values ($1, $2, $3), ($1, $2, $4)`, [A.id, kids.id, A.users.volunteer.member, A.users.admin.member]);
+  const room2 = await one(`insert into kids_rooms (church_id, name) values ($1, 'Toddlers') returning id`, [A.id]);
+  const slot = `insert into serving_schedules (church_id, team_id, event_id, member_id, position, room_id) values ($1, $2, $3, $4, 'Lead', $5)`;
+  await db.query(slot, [A.id, kids.id, A.ev, A.users.volunteer.member, A.room]);
+  await db.query(slot, [A.id, kids.id, A.ev, A.users.admin.member, room2.id]);
+  await assert.rejects(db.query(slot, [A.id, kids.id, A.ev, A.users.admin.member, A.room]));
 });
 
 console.log(`\n${passed} passed`);
