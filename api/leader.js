@@ -8,6 +8,7 @@ import { pendingJoins, approveJoin, declineJoin, setRecordEmail, recordEmails } 
 import { cleanEmail } from './_lib/emailAuth.js';
 import { careBoard, assignLeader, addNote, setRules, setExpected } from './_lib/attendance.js';
 import { cellsBoard, saveCell, removeCell, setCellMember, saveSermon } from './_lib/cells.js';
+import { audit, auditTrail } from './_lib/giving.js';
 import { extraRoles, setExtraRoles, growthBoard, setMilestone, saveEncounter, removeEncounter, joinEncounter, encounterAttended } from './_lib/care.js';
 import { pending as pendingTeams, decide as decideTeam, isTeam, serving as servesOn, TEAM_LIST } from './_lib/teamRequests.js';
 import { stateCode } from './_lib/places.js';
@@ -297,11 +298,17 @@ export default route(async (req, res, body) => {
 
   const [answers, off, on, pins, attendance, swaps, guides, settings, shirts, busy, kidsSchedule, bandSets] = await Promise.all([readFolder('answers/'), readFolder('off/'), readFolder('on/'), readFolder('pins/'), read('attendance.json'), read('swaps.json'), read('guides.json'), read('settings.json'), read('shirts.json'), otherBusy('production'), read('kids/schedule.json'), read('band/sets.json')]);
   const pinSet = Object.fromEntries(people.map((p) => [p.id, !!pins[p.id]?.hash]));
+  // Every change an admin makes goes in the activity log: who, what, and to whom.
+  if (action && action !== 'load' && level === 'admin') {
+    const actor = people.find((p) => p.id === tokenId(req.headers['x-member-token']))?.name || 'Admin';
+    const { token: _t, action: _a, password: _p, pin: _n, ...detail } = body;
+    await audit(actor, action, personId ? 'person' : 'church', personId || '', Object.fromEntries(Object.entries(detail).filter(([, v]) => typeof v !== 'object' && String(v).length < 80)));
+  }
   const shown = level === 'admin' ? people : people.map(({ number, username, phone, ...p }) => p);
   // Kids and Band schedules feed the pastoral view, so it can show every ministry together.
   const ministries = {
     kids: (kidsSchedule?.services || []).map((s) => ({ date: s.date, title: s.title || '', slots: s.slots.map((x) => ({ label: x.label, personId: x.personId })) })),
     band: (bandSets?.items || []).map((s) => ({ date: s.date, title: s.title || '', players: s.players, songs: s.songs.length })),
   };
-  res.json({ ...extra, org: { ...orgCard(currentOrg()), status: currentOrg().status, tier: currentOrg().tier, requestedTier: currentOrg().requestedTier || '' }, joins: level === 'admin' ? await pendingJoins() : [], emails: level === 'admin' ? (await recordEmails()).people : {}, teamRequests: level === 'admin' ? await pendingTeams() : [], extraRoles: level === 'admin' ? await extraRoles() : {}, care: level === 'admin' ? await careBoard() : null, cells: level === 'admin' ? await cellsBoard() : null, growth: level === 'admin' ? { ...(await growthBoard()), serving: people.filter((p) => TEAM_LIST.some((t) => servesOn(p, t.id).length)).map((p) => p.id) } : null, textCodes: codesOn(), level, busy, ministries, kidsRole: people.find((p) => p.id === tokenId(req.headers['x-member-token']))?.kids?.role || null, people: shown, months, answers, off, on, pinSet, attendance: attendance || {}, swaps: swaps?.items || [], guides: guides || {}, shirtsOff: !!settings?.shirtsOff, shirts: level === 'admin' ? shirts || {} : {} });
+  res.json({ ...extra, org: { ...orgCard(currentOrg()), status: currentOrg().status, tier: currentOrg().tier, requestedTier: currentOrg().requestedTier || '' }, joins: level === 'admin' ? await pendingJoins() : [], emails: level === 'admin' ? (await recordEmails()).people : {}, teamRequests: level === 'admin' ? await pendingTeams() : [], extraRoles: level === 'admin' ? await extraRoles() : {}, care: level === 'admin' ? await careBoard() : null, cells: level === 'admin' ? await cellsBoard() : null, audit: level === 'admin' ? await auditTrail(100) : [], growth: level === 'admin' ? { ...(await growthBoard()), serving: people.filter((p) => TEAM_LIST.some((t) => servesOn(p, t.id).length)).map((p) => p.id) } : null, textCodes: codesOn(), level, busy, ministries, kidsRole: people.find((p) => p.id === tokenId(req.headers['x-member-token']))?.kids?.role || null, people: shown, months, answers, off, on, pinSet, attendance: attendance || {}, swaps: swaps?.items || [], guides: guides || {}, shirtsOff: !!settings?.shirtsOff, shirts: level === 'admin' ? shirts || {} : {} });
 });

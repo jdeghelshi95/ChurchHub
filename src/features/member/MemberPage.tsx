@@ -175,11 +175,18 @@ function HomeTab({ next, onTeam, go }: { next?: { date: string; role: string }; 
             <span className="block text-sm text-gray-500 dark:text-gray-400">{data.teams?.some((t) => t.requested) ? 'Your request is waiting for a leader.' : 'Ask to join a team. Your schedule and guides appear once you’re on one.'}</span></span>
         </button>
       )}
-      <div className={`${tile} opacity-80`}>
+      <Link to="/giving" className={tile}>
         <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-emerald-100 text-xl dark:bg-emerald-400/15">💝</span>
         <span className="min-w-0 flex-1"><span className="block font-semibold text-gray-900 dark:text-white">Giving</span>
-          <span className="block text-sm text-gray-500 dark:text-gray-400">Coming soon: give online and see your giving history.</span></span>
-      </div>
+          <span className="block text-sm text-gray-500 dark:text-gray-400">Your giving history and yearly statement.</span></span>
+      </Link>
+      {data.home?.finance && (
+        <Link to="/finance" className={tile}>
+          <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-emerald-100 text-xl dark:bg-emerald-400/15">📒</span>
+          <span className="min-w-0 flex-1"><span className="block font-semibold text-gray-900 dark:text-white">Finance</span>
+            <span className="block text-sm text-gray-500 dark:text-gray-400">Record gifts and see the church’s giving.</span></span>
+        </Link>
+      )}
       <button type="button" onClick={() => go('profile')} className={tile}>
         <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-gray-100 text-gray-600 dark:bg-white/10 dark:text-gray-300"><UserIcon className="size-6" /></span>
         <span className="min-w-0 flex-1"><span className="block font-semibold text-gray-900 dark:text-white">My profile</span>

@@ -1,5 +1,5 @@
 import { post } from '@/lib/api';
-import type { Answer, LeaderPanel, MemberData, Roster } from '@/lib/types';
+import type { Answer, FinanceBoard, LeaderPanel, MemberData, MyGiving, Roster } from '@/lib/types';
 
 const call = <T,>(body: object) => post<T>('/api/member', body);
 
@@ -22,5 +22,12 @@ export const memberApi = {
   panel: (token: string) => call<LeaderPanel>({ action: 'panel', token }),
   cellReport: (token: string, r: { cellId: string; guests: number; offering: number; notes: string; present: string[] }) => call<LeaderPanel>({ action: 'cellReport', token, ...r }),
   cellNote: (token: string, personId: string, method: string, note: string) => call<LeaderPanel>({ action: 'cellNote', token, personId, method, note }),
+  giving: (token: string) => call<MyGiving>({ action: 'giving', token }),
+  giveOnline: (token: string, amount: number, fund: string) => call<{ url: string }>({ action: 'giveOnline', token, amount, fund }),
+  finance: (token: string) => call<FinanceBoard>({ action: 'finance', token }),
+  recordGift: (token: string, g: { personId: string; amount: number; fund: string; method: string; date: string; note: string }) => call<FinanceBoard>({ action: 'recordGift', token, ...g }),
+  voidGift: (token: string, id: string) => call<FinanceBoard>({ action: 'voidGift', token, id }),
+  connectStart: (token: string) => call<{ url: string }>({ action: 'connectStart', token }),
+  connectCheck: (token: string) => call<FinanceBoard>({ action: 'connectCheck', token }),
   cancelTeam: (token: string, team: string) => call<MemberData>({ action: 'cancelTeam', token, team }),
 };

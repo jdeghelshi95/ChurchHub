@@ -32,6 +32,7 @@ export const NAV: NavSection[] = [
       { path: 'cells', label: 'Cells & sermons', adminOnly: true },
       { path: 'growth', label: 'Growth & Encounter', adminOnly: true },
       { path: 'shirts', label: 'Shirts', adminOnly: true },
+      { path: 'activity', label: 'Activity log', adminOnly: true },
       { path: 'church', label: 'Church settings', adminOnly: true },
     ],
   },

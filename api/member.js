@@ -6,6 +6,7 @@ import { load, read, write, updateJson, route, keyOf, answersPath, pinPath, offP
 import { requestedBy, request as requestTeam, cancel as cancelTeamRequest, onTeam, isTeam, serving, TEAM_LIST } from './_lib/teamRequests.js';
 import { markableDates, roster, mark, finish, notificationsFor, readNotifications } from './_lib/attendance.js';
 import { panel, saveReport, leaderNote } from './_lib/cells.js';
+import { givingFor, giveOnline, financeBoard, recordGift, voidGift, connectStart, connectCheck, audit } from './_lib/giving.js';
 import { myRoles, profileOf, saveProfile, joinEncounter } from './_lib/care.js';
 import { codesOn, startCheck, startNeedingPhone, sendToNew, resend, checkCode } from './_lib/textCode.js';
 
@@ -229,6 +230,18 @@ export default route(async (req, res, body) => {
     if (action === 'attFinish') await finish(date, body.done !== false);
     return res.json({ dates, ...(await roster(date)) });
   }
+  const origin = `https://${String(req.headers['x-forwarded-host'] || req.headers.host || '')}`;
+  if (action === 'giving') return res.json(await givingFor(me.id));
+  if (action === 'giveOnline') return res.json(await giveOnline(me.id, body, origin));
+  if (['finance', 'recordGift', 'voidGift', 'connectStart', 'connectCheck'].includes(action)) {
+    // The ledger is for Finance Admins and admins only.
+    if (me.access !== 'admin' && !(await myRoles(me.id)).finance) return res.status(403).json({ error: 'Giving records are for Finance Admins.' });
+    if (action === 'recordGift') await recordGift(body, me.name);
+    if (action === 'voidGift') await voidGift(body.id, me.name);
+    if (action === 'connectStart') { await audit(me.name, 'started connecting Stripe', 'church'); return res.json(await connectStart(origin)); }
+    if (action === 'connectCheck') await connectCheck();
+    return res.json(await financeBoard());
+  }
   if (['panel', 'cellReport', 'cellNote'].includes(action)) {
     if (action === 'cellReport') await saveReport(me.id, body);
     if (action === 'cellNote') await leaderNote(me.id, String(body.personId || ''), String(body.method || ''), body.note);
@@ -243,6 +256,7 @@ export default route(async (req, res, body) => {
   const out = schedule(me, people, months, answers, off, await readOn(me.id), await read('guides.json'), await shirtInfo(me), await myOtherDates(me.id));
   out.teams = teamsFor(me, await requestedBy(me.id));
   out.home = await myRoles(me.id);
+  out.home.finance = out.home.finance || me.access === 'admin';
   out.home.canMark = (await markableDates(me, out.home)).length > 0;
   out.notifications = await notificationsFor(me.id);
   out.profile = await profileOf(me.id, out.teams.some((t) => t.joined));

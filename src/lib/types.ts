@@ -66,6 +66,8 @@ export type LeaderData = {
   emails?: Record<string, string>;
   /** Volunteers asking to join a team (admins only). */
   teamRequests?: TeamRequest[];
+  /** The most recent changes made by admins (admins only). */
+  audit?: { by: string; action: string; entity: string; id: string; detail: Record<string, unknown>; at: string }[];
   /** Cells, their weekly reports and the sermons (admins only). */
   cells?: CellsBoard | null;
   /** Attendance standing, follow-up notes and assigned leaders (admins only). */
@@ -149,3 +151,9 @@ export type LeaderPanel = {
     stats: { members: number; average: number | null; guests: number; offering: number; needCare: number };
   })[];
 };
+
+export type Gift = { id: string; date: string; amount: number; fund: string; method: string; status: string; note: string; person: string; name: string; by: string };
+/** 'off': no payment keys yet. 'connect': the church still has to connect its account. 'on': members can give online. */
+export type OnlineGiving = 'off' | 'connect' | 'on';
+export type MyGiving = { online: OnlineGiving; funds: string[]; gifts: Gift[]; years: Record<string, number>; church: string };
+export type FinanceBoard = { online: OnlineGiving; funds: string[]; gifts: Gift[]; people: { id: string; name: string }[]; totals: { fund: string; month: number; year: number }[] };
