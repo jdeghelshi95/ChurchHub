@@ -95,6 +95,13 @@ export async function checkPassword(email, password) {
   return { userId: r.json.user.id, email: cleanEmail(r.json.user.email) || email };
 }
 
+/** Whether the person has made a password yet. */
+export async function hasPassword(userId) {
+  if (testMode()) return testPasswords.has(userId);
+  const [u] = await sq(`select coalesce(encrypted_password, '') <> '' as has from auth.users where id = $1`, [userId]);
+  return !!u?.has;
+}
+
 /** Sets (or changes) a signed-in person's password. */
 export async function setPassword(userId, password) {
   if (weakPassword(password)) throw err(400, PASSWORD_RULE);

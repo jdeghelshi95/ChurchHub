@@ -5,7 +5,7 @@ import { accountToken } from '@/lib/storage';
 export type OrgCard = { id: string; name: string; address?: string; city: string; state: string; zip: string };
 /** The church on a profile, and where the request to join it stands. */
 export type MyChurch = OrgCard & { as: 'volunteer' | 'parent'; status: 'pending' | 'approved' | 'declined' | 'paused' };
-export type AccountView = { account: { id: string; name: string; email: string }; churches: MyChurch[] };
+export type AccountView = { account: { id: string; name: string; email: string; hasPassword: boolean }; churches: MyChurch[] };
 export type Signed = AccountView & { token: string };
 /** Opening a church: its sign-ins for the volunteer record and/or the family, and where to go first. */
 export type Entered = { kind: 'member' | 'parent'; token: string; parentToken: string; dest: string; org: OrgCard };

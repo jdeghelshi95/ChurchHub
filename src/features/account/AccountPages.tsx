@@ -72,7 +72,7 @@ export function MyChurchesPage() {
   const first = view.account.name.split(' ')[0];
   return (
     <AuthLayout title={first ? `Hi, ${first}` : 'Welcome'} subtitle={mine ? 'Your church on Church Hub.' : 'Find your church to get started. Ask a leader there to add your email if they’ve already got you on file.'}
-      footer={<><Button variant="link" onClick={() => setPassword(!password)}>{password ? 'Hide password' : 'Make a password'}</Button><Button variant="link" onClick={signOut}>Sign out</Button></>}>
+      footer={<><Button variant="link" onClick={() => setPassword(!password)}>{password ? 'Hide' : 'Change password'}</Button><Button variant="link" onClick={signOut}>Sign out</Button></>}>
       <div className="grid gap-4">
         {password && <PasswordSetting />}
         <p className="text-xs text-gray-500">Signed in as {view.account.email}</p>

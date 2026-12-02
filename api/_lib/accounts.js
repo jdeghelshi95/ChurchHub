@@ -7,7 +7,7 @@
 import { randomBytes } from 'node:crypto';
 import { sq } from './sb.js';
 import { read, write, updateJson, currentOrg, forOrg, findOrg, orgCard, load, makeToken, nextPersonId, FIRST_ORG } from './store.js';
-import { userForEmail } from './emailAuth.js';
+import { userForEmail, hasPassword } from './emailAuth.js';
 
 const famPath = (id) => `kids/families/${id}.json`;
 const err = (status, message) => Object.assign(new Error(message), { status });
@@ -37,7 +37,7 @@ export async function accountView(account) {
     [account.id],
   );
   return {
-    account: { id: account.id, name: account.name, email: account.email },
+    account: { id: account.id, name: account.name, email: account.email, hasPassword: await hasPassword(account.id) },
     churches: rows.map((r) => ({
       ...orgCard(r), as: r.member_id ? 'volunteer' : r.requested_as,
       status: r.church_status === 'paused' ? 'paused' : r.status === 'active' ? 'approved' : r.status,
