@@ -64,7 +64,7 @@ export async function sendCode(email, back = '') {
   if (testMode()) return;
   if (process.env.SMTP_PASS) return sendOwnEmail(email, back);
   const r = await call(`otp${back ? `?redirect_to=${encodeURIComponent(back)}` : ''}`, { email, create_user: true });
-  if (r.ok) return;
+  if (r.ok) { console.log('sign-in email handed to Supabase to send'); return; }
   console.warn('sign-in email not sent', r.status, r.json?.error_code || r.json?.code || '', r.json?.msg || '');
   if (r.status === 429) throw err(429, 'Too many sign-in emails were sent just now. Wait a few minutes, or sign in with your password.');
   throw err(502, 'We couldn’t send the code. Check the email address and try again.');

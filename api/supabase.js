@@ -46,6 +46,21 @@ async function signIn() {
   }
 }
 
+// Whether Church Hub sends sign-in emails itself, and whether the mail server accepts its sign-in (nothing is sent).
+async function mailCheck() {
+  const out = { sender: process.env.SMTP_PASS ? 'church mailbox' : 'supabase', host: process.env.SMTP_HOST || '', port: process.env.SMTP_PORT || '', user: process.env.SMTP_USER || '', passwordSet: !!process.env.SMTP_PASS };
+  if (!process.env.SMTP_PASS) return out;
+  try {
+    const { createTransport } = await import('nodemailer');
+    const port = Number(process.env.SMTP_PORT || 465);
+    await createTransport({ host: process.env.SMTP_HOST, port, secure: port === 465, auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS }, connectionTimeout: 8000 }).verify();
+    out.login = 'accepted';
+  } catch (e) {
+    out.login = `refused: ${e.responseCode || e.code || ''} ${e.response || e.message}`.trim();
+  }
+  return out;
+}
+
 async function ownerCheck(client) {
   const email = String(process.env.OWNER_ADMIN_EMAIL || '').trim().toLowerCase();
   if (!email) return { set: false };
@@ -83,6 +98,7 @@ export default async function handler(req, res) {
       withoutRowSecurity: tables.filter((t) => !t.relrowsecurity).map((t) => t.relname),
       signIn: await signIn(),
       ...(req.query?.check === '1' ? { owner: await ownerCheck(client) } : {}),
+      ...(req.query?.check === '1' ? { mail: await mailCheck() } : {}),
     });
   } catch (e) {
     return res.status(500).json({ error: e.message });
