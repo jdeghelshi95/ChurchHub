@@ -22,6 +22,9 @@ import { CellsPage } from '@/features/leader/pages/CellsPage';
 import { LeadPage } from '@/features/member/LeadPage';
 import { FinancePage, GivingPage } from '@/features/member/GivingPages';
 import { ActivityPage } from '@/features/leader/pages/ActivityPage';
+import { ServicesPage } from '@/features/leader/pages/ServicesPage';
+import { ProfilePage as MyProfilePage } from '@/features/member/ProfilePage';
+import { EventsPage } from '@/features/member/ChurchHome';
 import { RollPage } from '@/features/member/RollPage';
 import { ShirtsPage } from '@/features/leader/pages/ShirtsPage';
 import { ChurchSettingsPage } from '@/features/leader/pages/ChurchSettingsPage';
@@ -56,6 +59,7 @@ import { OwnerPage } from '@/features/account/OwnerPage';
 if (/access_token=|error_description=/.test(location.hash) && location.pathname !== '/signin') location.replace('/signin' + location.hash);
 import { SiteFooter } from '@/components/SiteFooter';
 import { SiteNav } from '@/components/SiteNav';
+import { BottomNav, TopNav } from '@/components/layout/AppShell';
 
 // Links shared before the move to React used #leader, #parent, #kids and #band. Send them to the new pages.
 const OLD = { '#leader': '/leader', '#parent': '/parent', '#kids': '/kids', '#band': '/band', '#diaconado': '/diaconado' } as Record<string, string>;
@@ -67,10 +71,13 @@ export function App() {
       <BrowserRouter>
         <MemberProvider>
           <SiteNav />
+          <TopNav />
           <Routes>
             <Route path="/" element={<MemberPage />} />
             <Route path="/signin" element={<SignInPage />} />
             <Route path="/roll" element={<RollPage />} />
+            <Route path="/profile" element={<MyProfilePage />} />
+            <Route path="/events" element={<EventsPage />} />
             <Route path="/leading" element={<LeadPage />} />
             <Route path="/giving" element={<GivingPage />} />
             <Route path="/finance" element={<FinancePage />} />
@@ -92,6 +99,7 @@ export function App() {
               <Route path="directory" element={<DirectoryPage />} />
               <Route path="cells" element={<CellsPage />} />
               <Route path="activity" element={<ActivityPage />} />
+              <Route path="services" element={<ServicesPage />} />
               <Route path="shirts" element={<ShirtsPage />} />
               <Route path="church" element={<ChurchSettingsPage />} />
             </Route>
@@ -138,6 +146,7 @@ export function App() {
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
           <SiteFooter />
+          <BottomNav />
         </MemberProvider>
       </BrowserRouter>
     </ToastProvider>

@@ -9,6 +9,7 @@ import { cleanEmail } from './_lib/emailAuth.js';
 import { careBoard, assignLeader, addNote, setRules, setExpected } from './_lib/attendance.js';
 import { cellsBoard, saveCell, removeCell, setCellMember, saveSermon } from './_lib/cells.js';
 import { audit, auditTrail } from './_lib/giving.js';
+import { serviceTimes, churchEvents, saveServiceTime, removeServiceTime, saveEvent, removeEvent } from './_lib/churchHome.js';
 import { extraRoles, setExtraRoles, growthBoard, setMilestone, saveEncounter, removeEncounter, joinEncounter, encounterAttended } from './_lib/care.js';
 import { pending as pendingTeams, decide as decideTeam, isTeam, serving as servesOn, TEAM_LIST } from './_lib/teamRequests.js';
 import { stateCode } from './_lib/places.js';
@@ -148,6 +149,14 @@ export default route(async (req, res, body) => {
     if (!people.some((p) => p.id === personId) || !isTeam(String(body.team || ''))) return res.status(404).json({ error: 'That request is no longer here.' });
     await decideTeam(personId, String(body.team), action === 'approveTeam', String(body.role || ''));
     people.splice(0, people.length, ...((await read('people.json')) || []));
+  } else if (action === 'saveServiceTime') {
+    await saveServiceTime(body);
+  } else if (action === 'removeServiceTime') {
+    await removeServiceTime(body.id);
+  } else if (action === 'saveEvent') {
+    await saveEvent(body);
+  } else if (action === 'removeEvent') {
+    await removeEvent(body.id);
   } else if (action === 'saveCell') {
     await saveCell(body);
   } else if (action === 'removeCell') {
@@ -310,5 +319,5 @@ export default route(async (req, res, body) => {
     kids: (kidsSchedule?.services || []).map((s) => ({ date: s.date, title: s.title || '', slots: s.slots.map((x) => ({ label: x.label, personId: x.personId })) })),
     band: (bandSets?.items || []).map((s) => ({ date: s.date, title: s.title || '', players: s.players, songs: s.songs.length })),
   };
-  res.json({ ...extra, org: { ...orgCard(currentOrg()), status: currentOrg().status, tier: currentOrg().tier, requestedTier: currentOrg().requestedTier || '' }, joins: level === 'admin' ? await pendingJoins() : [], emails: level === 'admin' ? (await recordEmails()).people : {}, teamRequests: level === 'admin' ? await pendingTeams() : [], extraRoles: level === 'admin' ? await extraRoles() : {}, care: level === 'admin' ? await careBoard() : null, cells: level === 'admin' ? await cellsBoard() : null, audit: level === 'admin' ? await auditTrail(100) : [], growth: level === 'admin' ? { ...(await growthBoard()), serving: people.filter((p) => TEAM_LIST.some((t) => servesOn(p, t.id).length)).map((p) => p.id) } : null, textCodes: codesOn(), level, busy, ministries, kidsRole: people.find((p) => p.id === tokenId(req.headers['x-member-token']))?.kids?.role || null, people: shown, months, answers, off, on, pinSet, attendance: attendance || {}, swaps: swaps?.items || [], guides: guides || {}, shirtsOff: !!settings?.shirtsOff, shirts: level === 'admin' ? shirts || {} : {} });
+  res.json({ ...extra, org: { ...orgCard(currentOrg()), status: currentOrg().status, tier: currentOrg().tier, requestedTier: currentOrg().requestedTier || '' }, joins: level === 'admin' ? await pendingJoins() : [], emails: level === 'admin' ? (await recordEmails()).people : {}, teamRequests: level === 'admin' ? await pendingTeams() : [], extraRoles: level === 'admin' ? await extraRoles() : {}, care: level === 'admin' ? await careBoard() : null, cells: level === 'admin' ? await cellsBoard() : null, audit: level === 'admin' ? await auditTrail(100) : [], serviceTimes: await serviceTimes(), churchEvents: await churchEvents(100, true), growth: level === 'admin' ? { ...(await growthBoard()), serving: people.filter((p) => TEAM_LIST.some((t) => servesOn(p, t.id).length)).map((p) => p.id) } : null, textCodes: codesOn(), level, busy, ministries, kidsRole: people.find((p) => p.id === tokenId(req.headers['x-member-token']))?.kids?.role || null, people: shown, months, answers, off, on, pinSet, attendance: attendance || {}, swaps: swaps?.items || [], guides: guides || {}, shirtsOff: !!settings?.shirtsOff, shirts: level === 'admin' ? shirts || {} : {} });
 });

@@ -2,6 +2,9 @@
 
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* Fixed heights for the top bar and the phone tab bar, shared by every page. */
+  --nav-h: 4rem;
+  --tabbar-h: 4rem;
   --animate-rise: rise .5s cubic-bezier(.2, .8, .2, 1) both;
   --animate-pop: pop .4s cubic-bezier(.3, 1.4, .5, 1) both;
   --animate-toast: toast .35s cubic-bezier(.2, .9, .3, 1.2) both;
@@ -25,7 +28,16 @@
   --color-accent-800: color-mix(in oklab, var(--accent) 68%, black);
   --color-accent-900: color-mix(in oklab, var(--accent) 52%, black);
   --color-accent-950: color-mix(in oklab, var(--accent) 36%, black);
+  /* "brand" is the same scale under the name the design system uses. */
+  --color-brand-50: var(--color-accent-50); --color-brand-100: var(--color-accent-100); --color-brand-200: var(--color-accent-200);
+  --color-brand-300: var(--color-accent-300); --color-brand-400: var(--color-accent-400); --color-brand-500: var(--color-accent-500);
+  --color-brand-600: var(--color-accent-600); --color-brand-700: var(--color-accent-700); --color-brand-800: var(--color-accent-800);
+  --color-brand-900: var(--color-accent-900); --color-brand-950: var(--color-accent-950);
 }
+
+/* Room for a phone's notch and home indicator. */
+@utility pt-safe { padding-top: env(safe-area-inset-top); }
+@utility pb-safe { padding-bottom: env(safe-area-inset-bottom); }
 :root, [data-theme=indigo] { --accent: #4f46e5; }
 [data-theme=teal] { --accent: #0d9488; }
 [data-theme=blue] { --accent: #2563eb; }

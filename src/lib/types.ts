@@ -66,6 +66,8 @@ export type LeaderData = {
   emails?: Record<string, string>;
   /** Volunteers asking to join a team (admins only). */
   teamRequests?: TeamRequest[];
+  serviceTimes?: ServiceTime[];
+  churchEvents?: ChurchEvent[];
   /** The most recent changes made by admins (admins only). */
   audit?: { by: string; action: string; entity: string; id: string; detail: Record<string, unknown>; at: string }[];
   /** Cells, their weekly reports and the sermons (admins only). */
@@ -100,6 +102,8 @@ export type MemberData = {
   kids: string | null;
   band: string | null;
   myGroups: string[];
+  /** The church, its weekly service times and upcoming events. */
+  churchHome?: ChurchHome;
   /** Their own details, growth path and retreats to sign up for. */
   profile?: MyProfile | null;
   /** What else this person is, for their home screen. */
@@ -157,3 +161,8 @@ export type Gift = { id: string; date: string; amount: number; fund: string; met
 export type OnlineGiving = 'off' | 'connect' | 'on';
 export type MyGiving = { online: OnlineGiving; funds: string[]; gifts: Gift[]; years: Record<string, number>; church: string };
 export type FinanceBoard = { online: OnlineGiving; funds: string[]; gifts: Gift[]; people: { id: string; name: string }[]; totals: { fund: string; month: number; year: number }[] };
+
+/** day: 0 is Sunday. Times are 'HH:MM' on the church's own clock. */
+export type ServiceTime = { id: string; name: string; day: number; start: string; end: string; language: string; location: string };
+export type ChurchEvent = { id: string; title: string; date: string; time: string; end: string; location: string; description: string; image: string };
+export type ChurchHome = { church: { id: string; name: string; address: string; city: string; state: string; zip: string; timezone: string }; services: ServiceTime[]; events: ChurchEvent[] };

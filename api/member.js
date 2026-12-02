@@ -7,6 +7,7 @@ import { requestedBy, request as requestTeam, cancel as cancelTeamRequest, onTea
 import { markableDates, roster, mark, finish, notificationsFor, readNotifications } from './_lib/attendance.js';
 import { panel, saveReport, leaderNote } from './_lib/cells.js';
 import { givingFor, giveOnline, financeBoard, recordGift, voidGift, connectStart, connectCheck, audit } from './_lib/giving.js';
+import { churchHome } from './_lib/churchHome.js';
 import { myRoles, profileOf, saveProfile, joinEncounter, setMilestone } from './_lib/care.js';
 import { codesOn, startCheck, startNeedingPhone, sendToNew, resend, checkCode } from './_lib/textCode.js';
 
@@ -261,6 +262,7 @@ export default route(async (req, res, body) => {
   out.home.finance = out.home.finance || me.access === 'admin';
   out.home.canMark = (await markableDates(me, out.home)).length > 0;
   out.notifications = await notificationsFor(me.id);
+  out.churchHome = await churchHome();
   out.profile = await profileOf(me.id, out.teams.some((t) => t.joined));
   res.json(out);
 });

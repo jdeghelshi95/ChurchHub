@@ -12,6 +12,8 @@ import { Loading } from '@/features/member/MemberPage';
 import { ApiError } from '@/lib/api';
 import { dayName } from '@/lib/dates';
 import { parentToken } from '@/lib/session';
+import { memberToken } from '@/lib/storage';
+import { accountApi } from '@/features/account/accountApi';
 import { applyTheme } from '@/lib/theme';
 import { parentApi } from '../kidsApi';
 import { GoSignIn } from '@/features/auth/EmailSignIn';
@@ -30,6 +32,12 @@ export function ParentPage() {
   const [message, setMessage] = useState('');
   const [tab, setTab] = useState<Tab>('checkin');
   const [edit, setEdit] = useState<string | null>(null);
+  // Signed in as a member but with no family yet: start one, so the Kids tab always opens check-in.
+  const [starting, setStarting] = useState(() => !parentToken.get() && !!memberToken.get());
+  useEffect(() => {
+    if (!starting) return;
+    accountApi.startFamily().then((e) => { if (e.parentToken) { parentToken.set(e.parentToken); setToken(e.parentToken); } }).catch(() => {}).finally(() => setStarting(false));
+  }, [starting]);
 
   const receive = (d: ParentData) => { if (d.family.theme) applyTheme(d.family.theme); setData(d); };
   const signOut = useCallback((msg = '') => { signOutEverywhere(); setToken(null); setData(null); setMessage(msg); }, []);
@@ -58,6 +66,7 @@ export function ParentPage() {
     return () => clearInterval(t);
   }, [data, edit, act]);
 
+  if (!token && starting) return <Loading />;
   if (!token) return <GoSignIn message={message} />;
   if (!data) return <Loading />;
 

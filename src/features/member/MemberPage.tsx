@@ -3,31 +3,33 @@ import { Link, Navigate } from 'react-router';
 import { Badge } from '@/components/ui/Badge';
 import { Card, Empty } from '@/components/ui/Card';
 import { Segmented } from '@/components/ui/Segmented';
-import { SignOutIcon, TeamIcon, UserIcon } from '@/components/ui/icons';
+import { TeamIcon } from '@/components/ui/icons';
 import { parentToken } from '@/lib/session';
-import { EncounterSignUp, GrowthPath, MyDetails } from './components/GrowthCards';
 import { accountApi, type Entered } from '@/features/account/accountApi';
 import { memberToken } from '@/lib/storage';
-import { ThemePicker } from '@/components/ThemePicker';
 import { dayName } from '@/lib/dates';
 import { today } from '@/lib/dates';
 import { key } from '@/lib/roles';
 import { EmailSignIn, GoSignIn } from '@/features/auth/EmailSignIn';
 import { storage } from '@/lib/storage';
 import { HomePage } from '@/features/home/HomePage';
+import { ChurchCalendar, NextService, Skeleton, UpcomingEvents, WeeklySchedule } from './ChurchHome';
+import { t } from '@/lib/strings';
+import { AppIcon } from '@/components/ui/AppIcon';
+import { BanknotesIcon, CalendarDaysIcon, ClipboardDocumentCheckIcon, FaceSmileIcon, HandRaisedIcon, HeartIcon, UserGroupIcon } from '@heroicons/react/24/solid';
 import { MonthAgenda } from './components/MonthAgenda';
 import { useMember } from './MemberContext';
 import { memberApi } from './memberApi';
 import { AvailabilityCalendar } from './components/AvailabilityCalendar';
 import { Lineup } from './components/Lineup';
 import { MyDateCard } from './components/MyDateCard';
-import { MyGuides, PasswordCard, ShirtPicker } from './components/ProfileCards';
+import { MyGuides, ShirtPicker } from './components/ProfileCards';
 import { ServingTeams } from './components/ServingTeams';
 
 /** The volunteer's home: their dates, the lineup, days they can serve, and guides. */
 export function MemberPage() {
-  const { data, token, loading, signOut, message } = useMember();
-  const [tab, setTab] = useState<Tab>('home');
+  const { data, token, loading, message } = useMember();
+  const [tab, setTab] = useState<Tab>(() => (new URLSearchParams(location.search).get('tab') === 'serving' ? 'serving' : 'home'));
   // Schedules and guides stay hidden until someone is on a team.
   const onTeam = !!data && (data.teams?.some((t) => t.joined) || data.months.some((m) => m.services.some((s) => Object.values(s.slots).some((v) => v.me))));
   // Someone new, not on any team yet, starts on Serving to pick their teams.
@@ -44,15 +46,8 @@ export function MemberPage() {
 
 
   return (
-    <div className="mx-auto grid max-w-3xl gap-5 px-4 pt-4 pb-16">
-      <header className="flex items-center gap-3">
-        <div className="min-w-0 flex-1">
-          <p className="text-xs font-medium text-gray-500 dark:text-gray-400">{[data.access === 'admin' ? 'Admin' : data.access ? 'Supervisor' : '', data.home?.pastor ? 'Pastor' : '', data.home?.finance ? 'Finance Admin' : '', data.home?.cellLeader ? 'Cell Leader' : '', onTeam ? 'Volunteer' : '', data.home?.parent ? 'Parent' : ''].filter(Boolean).join(' · ') || 'Member'}</p>
-          <h1 className="truncate text-xl font-semibold tracking-tight text-gray-900 dark:text-white">{data.me.name}</h1>
-        </div>
-        <ThemePicker save={(t) => memberApi.setTheme(token, t)} />
-        <button type="button" aria-label="Sign out" title="Sign out" onClick={() => signOut()} className="grid size-10 place-items-center rounded-full text-gray-600 transition hover:bg-gray-900/5 dark:text-gray-300 dark:hover:bg-white/10"><SignOutIcon /></button>
-      </header>
+    <div className="mx-auto grid max-w-5xl gap-5 px-4 pt-6 pb-10 sm:px-6 lg:px-8">
+      <h1 className="text-2xl font-semibold tracking-tight text-gray-900 dark:text-white">{t.welcome}, {data.me.name}</h1>
 
       {(data.access || data.kids || data.band) && (
         <nav aria-label="My ministries" className="flex flex-wrap gap-2">
@@ -63,18 +58,10 @@ export function MemberPage() {
       )}
 
 
-      <Segmented label="View" value={tab} onChange={setTab} options={[{ value: 'home', label: 'Home' }, ...(onTeam ? [{ value: 'schedule' as Tab, label: 'My schedule' }] : []), { value: 'serving', label: 'Serving' }, ...(onTeam ? [{ value: 'guides' as Tab, label: 'Guides' }] : []), { value: 'profile', label: 'Profile' }]} />
+      <Segmented label="View" value={tab} onChange={setTab} options={[{ value: 'home', label: 'Home' }, ...(onTeam ? [{ value: 'schedule' as Tab, label: 'My schedule' }] : []), { value: 'serving', label: 'Serving' }, ...(onTeam ? [{ value: 'guides' as Tab, label: 'Guides' }] : [])]} />
 
       <div key={tab} className="stagger grid gap-5">
-        {tab === 'home' ? <HomeTab next={upcoming[0]} onTeam={onTeam} go={setTab} /> : tab === 'profile' ? (
-          <>
-            <GrowthPath />
-            <EncounterSignUp />
-            <MyDetails />
-            <ShirtPicker />
-            <PasswordCard />
-          </>
-        ) : tab === 'serving' ? <ServingTeams /> : tab === 'guides' ? <MyGuides /> : (
+        {tab === 'home' ? <HomeTab next={upcoming[0]} onTeam={onTeam} go={setTab} /> : tab === 'serving' ? <ServingTeams /> : tab === 'guides' ? <MyGuides /> : (
           <>
             {!data.shirt && <ShirtPicker />}
             {data.other.length > 0 && (
@@ -109,7 +96,7 @@ function openChurchKeepingMember(e: Entered) {
   if (e.token) memberToken.set(e.token);
 }
 
-type Tab = 'home' | 'schedule' | 'serving' | 'guides' | 'profile';
+type Tab = 'home' | 'schedule' | 'serving' | 'guides';
 
 /** The home screen: only what applies to this person. Kids check-in first, then serving, giving and profile. */
 function HomeTab({ next, onTeam, go }: { next?: { date: string; role: string }; onTeam: boolean; go: (t: Tab) => void }) {
@@ -126,10 +113,13 @@ function HomeTab({ next, onTeam, go }: { next?: { date: string; role: string }; 
     try { openChurchKeepingMember(await accountApi.startFamily()); location.assign('/parent'); } catch (e) { setError((e as Error).message); setBusy(false); }
   };
   const tile = 'flex items-center gap-4 rounded-2xl bg-white p-4 text-left shadow-sm ring-1 ring-gray-900/5 transition hover:shadow-md dark:bg-gray-900 dark:ring-white/10';
+  const home = data.churchHome;
   return (
     <>
+      {home ? <NextService home={home} /> : <Skeleton rows={1} />}
+      <h2 className="-mb-2 text-sm font-semibold text-gray-500 dark:text-gray-400">{t.forYou}</h2>
       <button type="button" disabled={busy} onClick={kids} className="group relative flex items-center gap-4 overflow-hidden rounded-3xl bg-linear-to-br from-pink-500 to-rose-600 p-5 text-left text-white shadow-lg shadow-rose-500/30 transition active:scale-[.98] disabled:opacity-70">
-        <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-white/20"><TeamIcon team="kids" className="size-8" /></span>
+        <AppIcon icon={FaceSmileIcon} tint="orange" className="size-14" />
         <span className="min-w-0 flex-1">
           <span className="block text-lg font-semibold">Kids check-in</span>
           <span className="block text-sm text-white/85">{isParent ? 'Check your children in and see their pickup pass.' : 'Add your children to check them in.'}</span>
@@ -150,48 +140,44 @@ function HomeTab({ next, onTeam, go }: { next?: { date: string; role: string }; 
       )}
       {data.home?.cellLeader && (
         <Link to="/leading" className={tile}>
-          <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-violet-100 text-xl dark:bg-violet-400/15">🏠</span>
+          <AppIcon icon={UserGroupIcon} tint="purple" />
           <span className="min-w-0 flex-1"><span className="block font-semibold text-gray-900 dark:text-white">Leadership Panel</span>
             <span className="block text-sm text-gray-500 dark:text-gray-400">This week’s sermon, your cell and its report.</span></span>
         </Link>
       )}
       {data.home?.canMark && (
         <Link to="/roll" className={tile}>
-          <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-amber-100 text-xl dark:bg-amber-400/15">📋</span>
+          <AppIcon icon={ClipboardDocumentCheckIcon} tint="orange" />
           <span className="min-w-0 flex-1"><span className="block font-semibold text-gray-900 dark:text-white">Take attendance</span>
             <span className="block text-sm text-gray-500 dark:text-gray-400">Mark who is at the service you’re serving.</span></span>
         </Link>
       )}
       {onTeam ? (
         <button type="button" onClick={() => go('schedule')} className={tile}>
-          <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-accent-100 text-accent-700 dark:bg-accent-400/15 dark:text-accent-300"><TeamIcon team="production" className="size-6" /></span>
+          <AppIcon icon={CalendarDaysIcon} tint="red" />
           <span className="min-w-0 flex-1"><span className="block font-semibold text-gray-900 dark:text-white">My schedule</span>
             <span className="block text-sm text-gray-500 dark:text-gray-400">{next ? `Next: ${dayName(next.date)} · ${next.role}` : 'No upcoming dates.'}</span></span>
         </button>
       ) : (
         <button type="button" onClick={() => go('serving')} className={tile}>
-          <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-accent-100 text-accent-700 dark:bg-accent-400/15 dark:text-accent-300"><TeamIcon team="production" className="size-6" /></span>
+          <AppIcon icon={HandRaisedIcon} tint="indigo" />
           <span className="min-w-0 flex-1"><span className="block font-semibold text-gray-900 dark:text-white">Serve on a team</span>
             <span className="block text-sm text-gray-500 dark:text-gray-400">{data.teams?.some((t) => t.requested) ? 'Your request is waiting for a leader.' : 'Ask to join a team. Your schedule and guides appear once you’re on one.'}</span></span>
         </button>
       )}
       <Link to="/giving" className={tile}>
-        <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-emerald-100 text-xl dark:bg-emerald-400/15">💝</span>
+        <AppIcon icon={HeartIcon} tint="pink" />
         <span className="min-w-0 flex-1"><span className="block font-semibold text-gray-900 dark:text-white">Giving</span>
           <span className="block text-sm text-gray-500 dark:text-gray-400">Your giving history and yearly statement.</span></span>
       </Link>
       {data.home?.finance && (
         <Link to="/finance" className={tile}>
-          <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-emerald-100 text-xl dark:bg-emerald-400/15">📒</span>
+          <AppIcon icon={BanknotesIcon} tint="green" />
           <span className="min-w-0 flex-1"><span className="block font-semibold text-gray-900 dark:text-white">Finance</span>
             <span className="block text-sm text-gray-500 dark:text-gray-400">Record gifts and see the church’s giving.</span></span>
         </Link>
       )}
-      <button type="button" onClick={() => go('profile')} className={tile}>
-        <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-gray-100 text-gray-600 dark:bg-white/10 dark:text-gray-300"><UserIcon className="size-6" /></span>
-        <span className="min-w-0 flex-1"><span className="block font-semibold text-gray-900 dark:text-white">My profile</span>
-          <span className="block text-sm text-gray-500 dark:text-gray-400">Password and details.</span></span>
-      </button>
+      {home && <div className="grid gap-5 lg:grid-cols-3"><div className="grid content-start gap-5 lg:col-span-2"><ChurchCalendar home={home} /></div><div className="grid content-start gap-5 lg:col-span-1"><UpcomingEvents home={home} /><WeeklySchedule home={home} /></div></div>}
     </>
   );
 }

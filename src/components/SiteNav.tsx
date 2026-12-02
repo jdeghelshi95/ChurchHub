@@ -41,6 +41,8 @@ export function SiteNav() {
   const { token } = useMember();
   const [open, setOpen] = useState(false);
   if (!hasSiteNav(pathname)) return null;
+  // Signed-in members get the app shell (TopNav and BottomNav) on their own pages instead.
+  if ((token || memberToken.get()) && !['/signin', '/start', '/churches', '/owner'].some((p) => pathname.startsWith(p))) return null;
 
   const member = !!(token || memberToken.get());
   const parent = !!parentToken.get();
