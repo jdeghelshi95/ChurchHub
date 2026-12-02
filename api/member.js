@@ -4,6 +4,7 @@ import { myOtherDates } from './_lib/busy.js';
 import { MONDAY_ROLES, GROUP } from '../shared/roles.js';
 import { load, read, write, updateJson, route, keyOf, answersPath, pinPath, offPath, onPath, isServiceDate, hashPin, weakPassword, PASSWORD_RULE, makeToken, tokenId, tokenValid, SHIRT_SIZES, cutoffAt, pastCutoff } from './_lib/store.js';
 import { requestedBy, request as requestTeam, cancel as cancelTeamRequest, onTeam, isTeam, serving, TEAM_LIST } from './_lib/teamRequests.js';
+import { markableDates, roster, mark, finish, notificationsFor, readNotifications } from './_lib/attendance.js';
 import { myRoles, profileOf, saveProfile, joinEncounter } from './_lib/care.js';
 import { codesOn, startCheck, startNeedingPhone, sendToNew, resend, checkCode } from './_lib/textCode.js';
 
@@ -217,12 +218,25 @@ export default route(async (req, res, body) => {
     }
   }
 
+  if (['attLoad', 'attMark', 'attFinish'].includes(action)) {
+    // Taking the roll: the service's diáconos, leaders scheduled that day, pastors and admins.
+    const dates = await markableDates(me, await myRoles(me.id));
+    if (!dates.length) return res.status(403).json({ error: 'Attendance is taken by the diáconos and leaders serving that day.' });
+    const date = String(body.date || dates[0]);
+    if (!dates.includes(date)) return res.status(403).json({ error: 'You aren’t serving on that date.' });
+    if (action === 'attMark') await mark(date, String(body.personId || ''), String(body.status || ''));
+    if (action === 'attFinish') await finish(date, body.done !== false);
+    return res.json({ dates, ...(await roster(date)) });
+  }
+  if (action === 'readNotifications') await readNotifications(me.id);
   if (action === 'saveProfile') await saveProfile(me.id, body);
   if (action === 'encounter') await joinEncounter(me.id, String(body.event || ''), !!body.going);
 
   const out = schedule(me, people, months, answers, off, await readOn(me.id), await read('guides.json'), await shirtInfo(me), await myOtherDates(me.id));
   out.teams = teamsFor(me, await requestedBy(me.id));
   out.home = await myRoles(me.id);
+  out.home.canMark = (await markableDates(me, out.home)).length > 0;
+  out.notifications = await notificationsFor(me.id);
   out.profile = await profileOf(me.id, out.teams.some((t) => t.joined));
   res.json(out);
 });

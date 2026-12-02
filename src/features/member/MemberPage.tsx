@@ -32,7 +32,7 @@ export function MemberPage() {
   const onTeam = !!data && (data.teams?.some((t) => t.joined) || data.months.some((m) => m.services.some((s) => Object.values(s.slots).some((v) => v.me))));
   // Someone new, not on any team yet, starts on Serving to pick their teams.
   const [opened, setOpened] = useState(false);
-  useEffect(() => { if (data && !opened) { setOpened(true); if (!onTeam && !data.home?.parent && !data.teams?.some((t) => t.requested)) setTab('serving'); } }, [data, opened, onTeam]);
+  useEffect(() => { if (data && !opened) { setOpened(true); if (!onTeam && !data.access && !data.home?.parent && !data.home?.pastor && !data.teams?.some((t) => t.requested)) setTab('serving'); } }, [data, opened, onTeam]);
   useEffect(() => { if (!onTeam && (tab === 'schedule' || tab === 'guides')) setTab('home'); }, [onTeam, tab]);
   // Signed out, the home page explains ChurchOps; a sign-in that just expired goes straight back to signing in.
   if (!token || (!data && !loading)) return message ? <GoSignIn message={message} /> : <HomePage />;
@@ -113,10 +113,11 @@ type Tab = 'home' | 'schedule' | 'serving' | 'guides' | 'profile';
 
 /** The home screen: only what applies to this person. Kids check-in first, then serving, giving and profile. */
 function HomeTab({ next, onTeam, go }: { next?: { date: string; role: string }; onTeam: boolean; go: (t: Tab) => void }) {
-  const { data } = useMember();
+  const { data, token, patch } = useMember();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   if (!data) return null;
+  const unread = data.notifications?.filter((n) => n.unread).length || 0;
   const isParent = !!parentToken.get();
   // Kids check-in: a parent goes straight in; anyone else starts their family first.
   const kids = async () => {
@@ -136,6 +137,24 @@ function HomeTab({ next, onTeam, go }: { next?: { date: string; role: string }; 
         <span aria-hidden="true" className="text-2xl transition group-hover:translate-x-1">→</span>
       </button>
       {error && <p role="alert" className="text-sm font-medium text-rose-600">{error}</p>}
+      {!!data.notifications?.length && (
+        <section aria-label="Notifications" className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-gray-900/5 dark:bg-gray-900 dark:ring-white/10">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="font-semibold text-gray-900 dark:text-white">Notifications{unread ? ` (${unread} new)` : ''}</h2>
+            {!!unread && <button type="button" className="text-sm font-semibold text-accent-600 dark:text-accent-300" onClick={async () => patch(await memberApi.readNotifications(token!))}>Mark as read</button>}
+          </div>
+          <ul className="mt-2 grid gap-2">
+            {data.notifications.slice(0, 5).map((n) => <li key={n.id} className={`flex gap-2 text-sm ${n.unread ? 'font-medium text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400'}`}><span aria-hidden="true" className={`mt-1.5 size-2 shrink-0 rounded-full ${n.unread ? 'bg-rose-500' : 'bg-gray-300 dark:bg-white/20'}`} />{n.body}</li>)}
+          </ul>
+        </section>
+      )}
+      {data.home?.canMark && (
+        <Link to="/roll" className={tile}>
+          <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-amber-100 text-xl dark:bg-amber-400/15">📋</span>
+          <span className="min-w-0 flex-1"><span className="block font-semibold text-gray-900 dark:text-white">Take attendance</span>
+            <span className="block text-sm text-gray-500 dark:text-gray-400">Mark who is at the service you’re serving.</span></span>
+        </Link>
+      )}
       {onTeam ? (
         <button type="button" onClick={() => go('schedule')} className={tile}>
           <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-accent-100 text-accent-700 dark:bg-accent-400/15 dark:text-accent-300"><TeamIcon team="production" className="size-6" /></span>

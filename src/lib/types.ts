@@ -66,6 +66,8 @@ export type LeaderData = {
   emails?: Record<string, string>;
   /** Volunteers asking to join a team (admins only). */
   teamRequests?: TeamRequest[];
+  /** Attendance standing, follow-up notes and assigned leaders (admins only). */
+  care?: CareBoard | null;
   /** Everyone's growth steps and the Encounter retreats (admins only). */
   growth?: GrowthBoard | null;
   /** Pastor and Finance Admin roles by person (admins only). */
@@ -97,7 +99,8 @@ export type MemberData = {
   /** Their own details, growth path and retreats to sign up for. */
   profile?: MyProfile | null;
   /** What else this person is, for their home screen. */
-  home?: { pastor: boolean; finance: boolean; cellLeader: boolean; parent: boolean };
+  home?: { pastor: boolean; finance: boolean; cellLeader: boolean; parent: boolean; canMark?: boolean };
+  notifications?: { id: string; kind: string; body: string; at: string; unread: boolean }[];
   /** Every team at the church someone can serve on, and whether they're on it. */
   teams: { id: string; label: string; ministry: string; joined: boolean; requested?: boolean; roles?: string[] }[];
   guides: Record<string, Guide[]>;
@@ -118,3 +121,14 @@ export type GrowthBoard = {
   serving: string[];
   encounters: (Encounter & { people: { id: string; attended: boolean }[] })[];
 };
+
+export type Standing = { state: 'ok' | 'watch' | 'absent'; missed: number; last: string; since: string; percent: number | null; tone: '' | 'green' | 'yellow' | 'red' };
+export type CareBoard = {
+  rules: { weeks: number; green: number; yellow: number };
+  standing: Record<string, Standing>;
+  leaders: Record<string, string[]>;
+  notes: Record<string, { id: string; author: string; method: string; note: string; date: string }[]>;
+  history: Record<string, { missed: number; started: string; returned: string }[]>;
+  expected: Record<string, string[]>;
+};
+export type Roster = { dates: string[]; date: string; closed: boolean; people: { id: string; name: string; status: '' | 'present' | 'excused' }[] };
