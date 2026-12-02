@@ -18,6 +18,8 @@ import { PeoplePage } from '@/features/leader/pages/PeoplePage';
 import { GrowthPage } from '@/features/leader/pages/GrowthPage';
 import { FollowUpPage } from '@/features/leader/pages/FollowUpPage';
 import { DirectoryPage } from '@/features/leader/pages/DirectoryPage';
+import { CellsPage } from '@/features/leader/pages/CellsPage';
+import { LeadPage } from '@/features/member/LeadPage';
 import { RollPage } from '@/features/member/RollPage';
 import { ShirtsPage } from '@/features/leader/pages/ShirtsPage';
 import { ChurchSettingsPage } from '@/features/leader/pages/ChurchSettingsPage';
@@ -67,6 +69,7 @@ export function App() {
             <Route path="/" element={<MemberPage />} />
             <Route path="/signin" element={<SignInPage />} />
             <Route path="/roll" element={<RollPage />} />
+            <Route path="/leading" element={<LeadPage />} />
             <Route path="/leader" element={<LeaderProvider><LeaderLayout /></LeaderProvider>}>
               <Route index element={<Navigate to="schedule" replace />} />
               <Route path="pastoral" element={<PastoralPage />} />
@@ -83,6 +86,7 @@ export function App() {
               <Route path="growth" element={<GrowthPage />} />
               <Route path="followup" element={<FollowUpPage />} />
               <Route path="directory" element={<DirectoryPage />} />
+              <Route path="cells" element={<CellsPage />} />
               <Route path="shirts" element={<ShirtsPage />} />
               <Route path="church" element={<ChurchSettingsPage />} />
             </Route>

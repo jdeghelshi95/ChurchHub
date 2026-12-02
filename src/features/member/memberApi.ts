@@ -1,5 +1,5 @@
 import { post } from '@/lib/api';
-import type { Answer, MemberData, Roster } from '@/lib/types';
+import type { Answer, LeaderPanel, MemberData, Roster } from '@/lib/types';
 
 const call = <T,>(body: object) => post<T>('/api/member', body);
 
@@ -19,5 +19,8 @@ export const memberApi = {
   attMark: (token: string, date: string, personId: string, status: string) => call<Roster>({ action: 'attMark', token, date, personId, status }),
   attFinish: (token: string, date: string, done: boolean) => call<Roster>({ action: 'attFinish', token, date, done }),
   readNotifications: (token: string) => call<MemberData>({ action: 'readNotifications', token }),
+  panel: (token: string) => call<LeaderPanel>({ action: 'panel', token }),
+  cellReport: (token: string, r: { cellId: string; guests: number; offering: number; notes: string; present: string[] }) => call<LeaderPanel>({ action: 'cellReport', token, ...r }),
+  cellNote: (token: string, personId: string, method: string, note: string) => call<LeaderPanel>({ action: 'cellNote', token, personId, method, note }),
   cancelTeam: (token: string, team: string) => call<MemberData>({ action: 'cancelTeam', token, team }),
 };

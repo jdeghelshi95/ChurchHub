@@ -148,6 +148,13 @@ function HomeTab({ next, onTeam, go }: { next?: { date: string; role: string }; 
           </ul>
         </section>
       )}
+      {data.home?.cellLeader && (
+        <Link to="/leading" className={tile}>
+          <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-violet-100 text-xl dark:bg-violet-400/15">🏠</span>
+          <span className="min-w-0 flex-1"><span className="block font-semibold text-gray-900 dark:text-white">Leadership Panel</span>
+            <span className="block text-sm text-gray-500 dark:text-gray-400">This week’s sermon, your cell and its report.</span></span>
+        </Link>
+      )}
       {data.home?.canMark && (
         <Link to="/roll" className={tile}>
           <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-amber-100 text-xl dark:bg-amber-400/15">📋</span>

@@ -5,6 +5,7 @@ import { MONDAY_ROLES, GROUP } from '../shared/roles.js';
 import { load, read, write, updateJson, route, keyOf, answersPath, pinPath, offPath, onPath, isServiceDate, hashPin, weakPassword, PASSWORD_RULE, makeToken, tokenId, tokenValid, SHIRT_SIZES, cutoffAt, pastCutoff } from './_lib/store.js';
 import { requestedBy, request as requestTeam, cancel as cancelTeamRequest, onTeam, isTeam, serving, TEAM_LIST } from './_lib/teamRequests.js';
 import { markableDates, roster, mark, finish, notificationsFor, readNotifications } from './_lib/attendance.js';
+import { panel, saveReport, leaderNote } from './_lib/cells.js';
 import { myRoles, profileOf, saveProfile, joinEncounter } from './_lib/care.js';
 import { codesOn, startCheck, startNeedingPhone, sendToNew, resend, checkCode } from './_lib/textCode.js';
 
@@ -227,6 +228,13 @@ export default route(async (req, res, body) => {
     if (action === 'attMark') await mark(date, String(body.personId || ''), String(body.status || ''));
     if (action === 'attFinish') await finish(date, body.done !== false);
     return res.json({ dates, ...(await roster(date)) });
+  }
+  if (['panel', 'cellReport', 'cellNote'].includes(action)) {
+    if (action === 'cellReport') await saveReport(me.id, body);
+    if (action === 'cellNote') await leaderNote(me.id, String(body.personId || ''), String(body.method || ''), body.note);
+    const p = await panel(me.id);
+    if (!p) return res.status(403).json({ error: 'The Leadership Panel is for cell leaders.' });
+    return res.json(p);
   }
   if (action === 'readNotifications') await readNotifications(me.id);
   if (action === 'saveProfile') await saveProfile(me.id, body);

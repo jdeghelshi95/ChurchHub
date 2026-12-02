@@ -66,6 +66,8 @@ export type LeaderData = {
   emails?: Record<string, string>;
   /** Volunteers asking to join a team (admins only). */
   teamRequests?: TeamRequest[];
+  /** Cells, their weekly reports and the sermons (admins only). */
+  cells?: CellsBoard | null;
   /** Attendance standing, follow-up notes and assigned leaders (admins only). */
   care?: CareBoard | null;
   /** Everyone's growth steps and the Encounter retreats (admins only). */
@@ -132,3 +134,18 @@ export type CareBoard = {
   expected: Record<string, string[]>;
 };
 export type Roster = { dates: string[]; date: string; closed: boolean; people: { id: string; name: string; status: '' | 'present' | 'excused' }[] };
+
+export type Sermon = { weekOf: string; title: string; scripture: string; video: string; study: string };
+export type CellReport = { cellId: string; weekOf: string; guests: number; offering: number; notes: string; present: number; total: number; here: string[] };
+export type Cell = { id: string; name: string; meets: string; people: { id: string; name: string; phone: string; leader: boolean }[] };
+export type CellsBoard = { cells: Cell[]; reports: CellReport[]; sermons: Sermon[]; week: string };
+export type LeaderPanel = {
+  week: string;
+  sermon: Sermon | null;
+  cells: (Omit<Cell, 'people'> & {
+    people: (Cell['people'][number] & { standing: Standing | null; notes: { id: string; author: string; method: string; note: string; date: string }[] })[];
+    report: CellReport | null;
+    reports: CellReport[];
+    stats: { members: number; average: number | null; guests: number; offering: number; needCare: number };
+  })[];
+};
