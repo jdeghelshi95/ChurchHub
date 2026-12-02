@@ -7,7 +7,7 @@ import { requestedBy, request as requestTeam, cancel as cancelTeamRequest, onTea
 import { markableDates, roster, mark, finish, notificationsFor, readNotifications } from './_lib/attendance.js';
 import { panel, saveReport, leaderNote } from './_lib/cells.js';
 import { givingFor, giveOnline, financeBoard, recordGift, voidGift, connectStart, connectCheck, audit } from './_lib/giving.js';
-import { myRoles, profileOf, saveProfile, joinEncounter } from './_lib/care.js';
+import { myRoles, profileOf, saveProfile, joinEncounter, setMilestone } from './_lib/care.js';
 import { codesOn, startCheck, startNeedingPhone, sendToNew, resend, checkCode } from './_lib/textCode.js';
 
 const misses = new Map();
@@ -251,6 +251,8 @@ export default route(async (req, res, body) => {
   }
   if (action === 'readNotifications') await readNotifications(me.id);
   if (action === 'saveProfile') await saveProfile(me.id, body);
+  // Someone marking a step they've already done (or taking that back).
+  if (action === 'myStep') await setMilestone(me.id, String(body.kind || ''), body.done ? 'completed' : '', String(body.date || ''));
   if (action === 'encounter') await joinEncounter(me.id, String(body.event || ''), !!body.going);
 
   const out = schedule(me, people, months, answers, off, await readOn(me.id), await read('guides.json'), await shirtInfo(me), await myOtherDates(me.id));

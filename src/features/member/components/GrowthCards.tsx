@@ -13,12 +13,19 @@ export const retreatDates = (e: Pick<Encounter, 'startsOn' | 'endsOn'>) => (e.st
 
 /** The growth path: Baptism, Encounter, Leadership Class, Serve, Lead a cell. Done steps are lit; the next one is ringed. */
 export function GrowthPath() {
-  const { data } = useMember();
+  const { data, token, patch } = useMember();
+  const toast = useToast();
+  const [open, setOpen] = useState<{ id: string; date: string } | null>(null);
   const steps = data?.profile?.growth;
-  if (!steps) return null;
+  if (!steps || !token) return null;
+  // Baptism, Encounter and Leadership Class can be marked by the person themselves.
+  const own = (id: string) => ['baptism', 'encounter', 'leadership_class'].includes(id);
+  const mark = async (id: string, done: boolean, date = '') => {
+    try { patch(await memberApi.myStep(token, id, done, date)); setOpen(null); toast(done ? 'Marked as completed.' : 'Cleared.'); } catch (e) { toast((e as Error).message); }
+  };
   const next = steps.findIndex((s) => s.status !== 'completed');
   return (
-    <Card title="My growth path" description="Each step lights up as you complete it.">
+    <Card title="My growth path" description="Each step lights up as you complete it. Already done one? Mark it yourself.">
       <ol className="grid gap-0">
         {steps.map((s, i) => {
           const done = s.status === 'completed';
@@ -34,6 +41,17 @@ export function GrowthPath() {
                 <p className="text-sm text-gray-500 dark:text-gray-400">
                   {done ? `Completed${s.date ? ` · ${day(s.date)}` : ''}` : s.status === 'registered' ? 'Signed up' : i === next ? 'Your next step' : 'Not yet'}
                 </p>
+                {own(s.id) && (open?.id === s.id ? (
+                  <form className="mt-2 flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); mark(s.id, true, open.date); }}>
+                    <Field label="When? (optional)" htmlFor={`gs-${s.id}`}><Input id={`gs-${s.id}`} className="w-44" type="date" max={new Date().toLocaleDateString('en-CA')} value={open.date} onChange={(e) => setOpen({ id: s.id, date: e.target.value })} /></Field>
+                    <Button type="submit" variant="primary">Save</Button>
+                    <Button onClick={() => setOpen(null)}>Cancel</Button>
+                  </form>
+                ) : done ? (
+                  <button type="button" className="mt-1 text-xs font-semibold text-gray-500 underline dark:text-gray-400" onClick={() => mark(s.id, false)} aria-label={`Undo ${s.label}`}>Undo</button>
+                ) : (
+                  <button type="button" className="mt-1 text-sm font-semibold text-accent-600 dark:text-accent-300" onClick={() => setOpen({ id: s.id, date: '' })} aria-label={`I’ve already done ${s.label}`}>I’ve already done this</button>
+                ))}
               </div>
             </li>
           );

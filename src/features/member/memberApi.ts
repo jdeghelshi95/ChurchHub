@@ -14,6 +14,7 @@ export const memberApi = {
   joinTeam: (token: string, team: string) => call<MemberData>({ action: 'joinTeam', token, team }),
   leaveTeam: (token: string, team: string) => call<MemberData>({ action: 'leaveTeam', token, team }),
   saveProfile: (token: string, p: { birthdate: string; address: string; city: string; state: string; zip: string }) => call<MemberData>({ action: 'saveProfile', token, ...p }),
+  myStep: (token: string, kind: string, done: boolean, date = '') => call<MemberData>({ action: 'myStep', token, kind, done, date }),
   encounter: (token: string, event: string, going: boolean) => call<MemberData>({ action: 'encounter', token, event, going }),
   attLoad: (token: string, date = '') => call<Roster>({ action: 'attLoad', token, date }),
   attMark: (token: string, date: string, personId: string, status: string) => call<Roster>({ action: 'attMark', token, date, personId, status }),
