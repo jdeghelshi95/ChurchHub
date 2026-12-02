@@ -91,7 +91,7 @@ export type MemberData = {
   band: string | null;
   myGroups: string[];
   /** Every team at the church someone can serve on, and whether they're on it. */
-  teams: { id: string; label: string; ministry: string; joined: boolean; requested?: boolean }[];
+  teams: { id: string; label: string; ministry: string; joined: boolean; requested?: boolean; roles?: string[] }[];
   guides: Record<string, Guide[]>;
   shirtOpen: boolean;
   shirt: string;

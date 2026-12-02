@@ -594,7 +594,7 @@ export default route(async (req, res, body) => {
     await updateJson('people.json', (list) => { if (!list.some((p) => p.id === person.id)) list.push(person); });
   } else if (action === 'approveTeam' || action === 'declineTeam') {
     if (!people.some((p) => p.id === body.personId)) return bad(res, 404, 'That request is no longer here.');
-    await decideTeam(body.personId, 'kids', action === 'approveTeam');
+    await decideTeam(body.personId, 'kids', action === 'approveTeam', String(body.role || ''));
     people.splice(0, people.length, ...((await read('people.json')) || []));
   } else if (action === 'famEmail') {
     // The parent's sign-in email: signing in with it opens this family's check-in.

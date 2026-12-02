@@ -142,7 +142,7 @@ export default route(async (req, res, body) => {
     await write('people.json', people);
   } else if (action === 'approveTeam' || action === 'declineTeam') {
     if (!people.some((p) => p.id === personId) || !isTeam(String(body.team || ''))) return res.status(404).json({ error: 'That request is no longer here.' });
-    await decideTeam(personId, String(body.team), action === 'approveTeam');
+    await decideTeam(personId, String(body.team), action === 'approveTeam', String(body.role || ''));
     people.splice(0, people.length, ...((await read('people.json')) || []));
   } else if (action === 'setEmail') {
     // The email someone signs in with. Signing in with it opens their record here.

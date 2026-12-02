@@ -54,7 +54,7 @@ export default route(async (req, res, body) => {
 
   if (action === 'approveTeam' || action === 'declineTeam') {
     if (!people.some((p) => p.id === body.personId)) return bad(res, 404, 'That request is no longer here.');
-    await decideTeam(body.personId, 'band', action === 'approveTeam');
+    await decideTeam(body.personId, 'band', action === 'approveTeam', String(body.role || ''));
     people.splice(0, people.length, ...((await read('people.json')) || []));
   } else if (action === 'setMember') {
     const person = people.find((p) => p.id === body.personId);

@@ -1,9 +1,9 @@
 import { randomBytes } from 'node:crypto';
 import { autoSwap, mySlots } from './_lib/swap.js';
 import { myOtherDates } from './_lib/busy.js';
-import { MONDAY_ROLES, GROUP, GROUP_LABEL, TEAM_OF } from '../shared/roles.js';
+import { MONDAY_ROLES, GROUP } from '../shared/roles.js';
 import { load, read, write, updateJson, route, keyOf, answersPath, pinPath, offPath, onPath, isServiceDate, hashPin, weakPassword, PASSWORD_RULE, makeToken, tokenId, tokenValid, SHIRT_SIZES, cutoffAt, pastCutoff } from './_lib/store.js';
-import { requestedBy, request as requestTeam, cancel as cancelTeamRequest, onTeam, isTeam } from './_lib/teamRequests.js';
+import { requestedBy, request as requestTeam, cancel as cancelTeamRequest, onTeam, isTeam, serving, TEAM_LIST } from './_lib/teamRequests.js';
 import { codesOn, startCheck, startNeedingPhone, sendToNew, resend, checkCode } from './_lib/textCode.js';
 
 const misses = new Map();
@@ -31,12 +31,12 @@ const closeAt = (mine = []) => {
 };
 const servesMonday = (me) => MONDAY_ROLES.some((r) => me.roles[GROUP[r]]);
 
-// Every team someone can serve on here, by ministry, and whether they're on it.
-const MINISTRY = { production: 'Production', diaconado: 'Ushers & hospitality' };
+// The church's teams, whether this person serves on each (and as what), and whether they've asked to join.
 function teamsFor(me, requested = new Set()) {
-  const groups = [...new Set(Object.values(GROUP))].map((g) => ({ id: g, label: GROUP_LABEL[g] || g, ministry: MINISTRY[TEAM_OF[g]] || 'Serving', joined: !!me.roles?.[g] }));
-  return [...groups, { id: 'kids', label: 'Kids Ministry', ministry: 'Kids', joined: !!me.kids }, { id: 'band', label: 'Band', ministry: 'Worship', joined: !!me.band }]
-    .map((x) => ({ ...x, requested: !x.joined && requested.has(x.id) }));
+  return TEAM_LIST.map((x) => {
+    const roles = serving(me, x.id);
+    return { id: x.id, label: x.label, ministry: 'Teams', joined: roles.length > 0, roles, requested: !roles.length && requested.has(x.id) };
+  });
 }
 
 function schedule(me, people, months, answers, off, on, guides, shirt, other = []) {

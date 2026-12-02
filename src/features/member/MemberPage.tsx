@@ -17,7 +17,8 @@ import { memberApi } from './memberApi';
 import { AvailabilityCalendar } from './components/AvailabilityCalendar';
 import { Lineup } from './components/Lineup';
 import { MyDateCard } from './components/MyDateCard';
-import { MyGuides, PasswordCard, ServingTeams, ShirtPicker } from './components/ProfileCards';
+import { MyGuides, PasswordCard, ShirtPicker } from './components/ProfileCards';
+import { ServingTeams } from './components/ServingTeams';
 
 /** The volunteer's home: their dates, the lineup, days they can serve, and guides. */
 export function MemberPage() {
