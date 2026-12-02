@@ -17,6 +17,7 @@ import { RolesPage } from '@/features/leader/pages/RolesPage';
 import { PeoplePage } from '@/features/leader/pages/PeoplePage';
 import { GrowthPage } from '@/features/leader/pages/GrowthPage';
 import { FollowUpPage } from '@/features/leader/pages/FollowUpPage';
+import { DirectoryPage } from '@/features/leader/pages/DirectoryPage';
 import { RollPage } from '@/features/member/RollPage';
 import { ShirtsPage } from '@/features/leader/pages/ShirtsPage';
 import { ChurchSettingsPage } from '@/features/leader/pages/ChurchSettingsPage';
@@ -81,6 +82,7 @@ export function App() {
               <Route path="people" element={<PeoplePage />} />
               <Route path="growth" element={<GrowthPage />} />
               <Route path="followup" element={<FollowUpPage />} />
+              <Route path="directory" element={<DirectoryPage />} />
               <Route path="shirts" element={<ShirtsPage />} />
               <Route path="church" element={<ChurchSettingsPage />} />
             </Route>
