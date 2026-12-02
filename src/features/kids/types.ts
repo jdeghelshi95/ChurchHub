@@ -56,6 +56,7 @@ export type KidsSlot = { id: string; roomId: string; role: 'teacher' | 'assistan
 export type KidsService = { id: string; date: string; title: string; slots: KidsSlot[] };
 
 export type StaffData = {
+  teamRequests?: import('@/components/TeamRequests').TeamRequest[];
   me: { level: StaffRole | 'admin'; name: string; id?: string };
   date: string;
   rooms: Room[];

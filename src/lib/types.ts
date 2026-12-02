@@ -1,3 +1,4 @@
+import type { TeamRequest } from '@/components/TeamRequests';
 // Shapes of the data the API sends. Dates are 'YYYY-MM-DD' strings and months are 'YYYY-MM'.
 
 export type Answer = { a: 'yes' | 'no'; note?: string; at?: string };
@@ -60,6 +61,8 @@ export type LeaderData = {
   joins?: { id: string; name: string; phone: string; email?: string; as: 'volunteer' | 'parent'; at: string }[];
   /** Each person's sign-in email (admins only). */
   emails?: Record<string, string>;
+  /** Volunteers asking to join a team (admins only). */
+  teamRequests?: TeamRequest[];
 };
 
 export type MemberSlot = { name: string; me: boolean };
@@ -85,7 +88,7 @@ export type MemberData = {
   band: string | null;
   myGroups: string[];
   /** Every team at the church someone can serve on, and whether they're on it. */
-  teams: { id: string; label: string; ministry: string; joined: boolean }[];
+  teams: { id: string; label: string; ministry: string; joined: boolean; requested?: boolean }[];
   guides: Record<string, Guide[]>;
   shirtOpen: boolean;
   shirt: string;

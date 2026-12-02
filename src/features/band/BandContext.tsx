@@ -16,6 +16,7 @@ export type BandData = {
   others: { id: string; name: string }[];
   songs: Song[];
   sets: BandSet[];
+  teamRequests?: import('@/components/TeamRequests').TeamRequest[];
 };
 
 type Body = { action: string } & Record<string, unknown>;

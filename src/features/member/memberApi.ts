@@ -13,4 +13,5 @@ export const memberApi = {
   setTheme: (token: string, theme: string) => call<{ theme: string }>({ action: 'setTheme', token, theme }),
   joinTeam: (token: string, team: string) => call<MemberData>({ action: 'joinTeam', token, team }),
   leaveTeam: (token: string, team: string) => call<MemberData>({ action: 'leaveTeam', token, team }),
+  cancelTeam: (token: string, team: string) => call<MemberData>({ action: 'cancelTeam', token, team }),
 };

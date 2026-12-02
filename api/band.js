@@ -1,6 +1,7 @@
 import { randomBytes, randomInt, createHash, timingSafeEqual } from 'node:crypto';
 import { load, read, write, updateJson, route, tokenId, tokenValid, pinPath, ytId, leaderCodeOk, nextPersonId } from './_lib/store.js';
 import { otherBusy } from './_lib/busy.js';
+import { pending as pendingTeams, decide as decideTeam } from './_lib/teamRequests.js';
 
 // Band: members, songs with charts and tabs, and a setlist for each service.
 
@@ -22,6 +23,7 @@ async function view(me, people, editor) {
     others: editor ? people.filter((p) => !p.band).map((p) => ({ id: p.id, name: p.name })) : [],
     songs: (songs?.items || []).sort((a, b) => a.title.localeCompare(b.title)),
     sets: (sets?.items || []).sort((a, b) => a.date.localeCompare(b.date)),
+    teamRequests: editor ? await pendingTeams(['band']) : [],
   };
 }
 
@@ -50,7 +52,11 @@ export default route(async (req, res, body) => {
 
   const savePerson = (id, change) => updateJson('people.json', (list) => { const p = list.find((x) => x.id === id); if (p) change(p); });
 
-  if (action === 'setMember') {
+  if (action === 'approveTeam' || action === 'declineTeam') {
+    if (!people.some((p) => p.id === body.personId)) return bad(res, 404, 'That request is no longer here.');
+    await decideTeam(body.personId, 'band', action === 'approveTeam');
+    people.splice(0, people.length, ...((await read('people.json')) || []));
+  } else if (action === 'setMember') {
     const person = people.find((p) => p.id === body.personId);
     if (!person) return bad(res, 404, 'Volunteer not found.');
     if (body.role && !['lead', 'member'].includes(body.role)) return bad(res, 400, 'Pick a role.');

@@ -5,6 +5,7 @@ import { LABEL_SIZES, DEFAULT_LABEL_SIZE } from '../shared/labels.js';
 import { codesOn, startCheck, resend, checkCode, leaderCodeFor } from './_lib/textCode.js';
 import { setRecordEmail, recordEmails } from './_lib/accounts.js';
 import { cleanEmail } from './_lib/emailAuth.js';
+import { pending as pendingTeams, decide as decideTeam } from './_lib/teamRequests.js';
 
 // Kids Ministry: families register and check in their children, staff run the rooms.
 // Children's details live only in the site's private storage, never in the code.
@@ -173,6 +174,7 @@ async function staffView(staff, people) {
     families: fams.map((f) => ({ id: f.id, parent: f.parent, phone: f.phone, email: emails[f.id] || '', hasPin: !!f.hash, adults: f.adults || [], code: familyCodes(day, f.id), kids: f.kids.map((k) => ({ ...k, age: ageOn(k.birth, date), roomId: roomFor(k, rooms, date).id })) })).sort((a, b) => a.parent.localeCompare(b.parent)),
     chats: fams.map((f) => { const c = chats[f.id] || {}; const m = c.messages || []; return { fid: f.id, parent: f.parent, kids: f.kids.map((k) => k.name).join(', '), messages: m, unread: m.some((x) => x.from === 'parent' && x.at > (c.staffSeen || '')), last: m[m.length - 1]?.at || '' }; }).filter((c) => c.messages.length || familyCodes(day, c.fid)),
     materials: materials || {},
+    teamRequests: manager ? await pendingTeams(['kids']) : [],
     schedule: (sched?.services || []).sort((a, b) => a.date.localeCompare(b.date)),
     busy,
     team: people.filter((p) => p.kids).map((p) => ({ id: p.id, name: p.name, role: p.kids.role })),
@@ -383,7 +385,7 @@ export default route(async (req, res, body) => {
   }
 
   const manager = staff.level === 'admin' || staff.level === 'lead';
-  const managerOnly = ['setRooms', 'setStaff', 'addStaff', 'setLabel', 'famDelete', 'famEmail', 'schedMonth', 'schedService', 'schedRemove', 'schedSlot', 'schedFill'];
+  const managerOnly = ['setRooms', 'setStaff', 'addStaff', 'setLabel', 'famDelete', 'famEmail', 'approveTeam', 'declineTeam', 'schedMonth', 'schedService', 'schedRemove', 'schedSlot', 'schedFill'];
   if (managerOnly.includes(action) && !manager) return bad(res, 403, 'Only a Kids Ministry leader can change this.');
 
   // A parent's text didn't arrive: a leader gives them a one-time code to type in instead.
@@ -590,6 +592,10 @@ export default route(async (req, res, body) => {
     const person = { id: nextPersonId(people), name, number, roles: {}, kids: { role: body.role } };
     people.push(person);
     await updateJson('people.json', (list) => { if (!list.some((p) => p.id === person.id)) list.push(person); });
+  } else if (action === 'approveTeam' || action === 'declineTeam') {
+    if (!people.some((p) => p.id === body.personId)) return bad(res, 404, 'That request is no longer here.');
+    await decideTeam(body.personId, 'kids', action === 'approveTeam');
+    people.splice(0, people.length, ...((await read('people.json')) || []));
   } else if (action === 'famEmail') {
     // The parent's sign-in email: signing in with it opens this family's check-in.
     const fam = /^[0-9a-f]{12}$/.test(body.fid || '') ? await read(famPath(body.fid)) : null;

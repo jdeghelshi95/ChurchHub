@@ -1,3 +1,4 @@
+import { TeamRequests } from '@/components/TeamRequests';
 import { useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Card, PageHeader } from '@/components/ui/Card';
@@ -32,6 +33,7 @@ export function PeoplePage() {
     <>
       <PageHeader title="People" description={`${data.people.length} volunteers. Everyone signs in with their email: add it here, and signing in with it opens their own schedule (and the dashboard, for admins and supervisors).`} actions={<a href="#add-volunteer" className="inline-flex min-h-10 items-center rounded-md bg-accent-600 px-3.5 text-sm font-semibold text-white shadow-xs hover:bg-accent-500 dark:bg-accent-500 dark:hover:bg-accent-400">Add volunteer</a>} />
       <JoinRequests />
+      <TeamRequests requests={data.teamRequests} onDecide={(r, ok) => act({ action: ok ? 'approveTeam' : 'declineTeam', personId: r.personId, team: r.team }, ok ? `${r.name} is on ${r.label}.` : 'Request declined.')} />
       <Card>
         <div className="flex gap-2">
           <Input placeholder="Search names" aria-label="Search names" value={q} onChange={(e) => setQ(e.target.value)} />

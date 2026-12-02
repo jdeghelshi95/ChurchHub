@@ -1,3 +1,4 @@
+import { TeamRequests } from '@/components/TeamRequests';
 import { useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Card, Empty, PageHeader } from '@/components/ui/Card';
@@ -27,6 +28,7 @@ export function MembersPage() {
   return (
     <>
       <PageHeader title="Band members" description={`${data.members.length} member${data.members.length === 1 ? '' : 's'}`} />
+      <TeamRequests requests={data.teamRequests} onDecide={(r, ok) => act({ action: ok ? 'approveTeam' : 'declineTeam', personId: r.personId }, ok ? `${r.name} is in the Band.` : 'Request declined.')} />
       <Card>
         <ul className="divide-y divide-gray-100 dark:divide-white/5">
           {data.members.map((m) => {

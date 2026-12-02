@@ -1,3 +1,4 @@
+import { TeamRequests } from '@/components/TeamRequests';
 import { useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Card, Empty, PageHeader } from '@/components/ui/Card';
@@ -31,6 +32,7 @@ export function StaffPage() {
   return (
     <>
       <PageHeader title="Kids Team" description={`${team.length} volunteer${team.length === 1 ? '' : 's'}`} />
+      <TeamRequests requests={data.teamRequests} onDecide={(r, ok) => act({ action: ok ? 'approveTeam' : 'declineTeam', personId: r.personId }, ok ? `${r.name} is on the Kids Team.` : 'Request declined.')} />
       <Card>
         <ul className="divide-y divide-gray-100 dark:divide-white/5">
           {team.map((p) => (

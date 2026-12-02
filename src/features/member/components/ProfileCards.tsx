@@ -75,28 +75,31 @@ export function ServingTeams() {
   if (!data || !token) return null;
   const teams = data.teams || [];
   const ministries = [...new Set(teams.map((t) => t.ministry))];
-  const toggle = async (id: string, label: string, joined: boolean) => {
-    setBusy(id);
+  const tap = async (t: (typeof teams)[number]) => {
+    setBusy(t.id);
     try {
-      await (joined ? memberApi.leaveTeam(token, id) : memberApi.joinTeam(token, id));
+      await (t.joined ? memberApi.leaveTeam(token, t.id) : t.requested ? memberApi.cancelTeam(token, t.id) : memberApi.joinTeam(token, t.id));
       await reload();
-      toast(joined ? `You left ${label}.` : `You’re on ${label}. Your leader will schedule you.`);
+      toast(t.joined ? `You left ${t.label}.` : t.requested ? 'Request cancelled.' : `Request sent. A ${t.label} leader will approve it.`);
     } catch (e) { toast((e as Error).message); } finally { setBusy(''); }
   };
   return (
     <>
-      <Card title="Where would you like to serve?" description="Join as many teams as you like. Your leaders see you on their team and schedule you. You can mark days you can’t serve on My schedule." />
+      <Card title="Where would you like to serve?" description="Ask to join as many teams as you like. A leader approves your request, then schedules you. You can mark days you can’t serve on My schedule." />
       {ministries.map((m) => (
         <Card key={m} title={m}>
           <ul className="divide-y divide-gray-100 dark:divide-white/5">
             {teams.filter((t) => t.ministry === m).map((t) => (
               <li key={t.id} className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
                 <span className="font-medium">{t.label}</span>
-                <button type="button" disabled={busy === t.id} onClick={() => toggle(t.id, t.label, t.joined)} aria-pressed={t.joined}
+                <button type="button" disabled={busy === t.id} onClick={() => tap(t)} aria-pressed={t.joined}
+                  title={t.joined ? 'Tap to leave this team' : t.requested ? 'Tap to cancel your request' : undefined}
                   className={t.joined
                     ? 'rounded-lg bg-accent-600 px-3 py-1.5 text-sm font-semibold text-white shadow-xs hover:bg-accent-500 disabled:opacity-50'
-                    : 'rounded-lg px-3 py-1.5 text-sm font-semibold text-gray-900 ring-1 ring-gray-300 hover:bg-gray-50 disabled:opacity-50 dark:text-white dark:ring-white/15 dark:hover:bg-white/5'}>
-                  {t.joined ? 'Joined ✓' : 'Join'}
+                    : t.requested
+                      ? 'rounded-lg bg-amber-50 px-3 py-1.5 text-sm font-semibold text-amber-800 ring-1 ring-amber-600/30 hover:bg-amber-100 disabled:opacity-50 dark:bg-amber-400/10 dark:text-amber-200'
+                      : 'rounded-lg px-3 py-1.5 text-sm font-semibold text-gray-900 ring-1 ring-gray-300 hover:bg-gray-50 disabled:opacity-50 dark:text-white dark:ring-white/15 dark:hover:bg-white/5'}>
+                  {t.joined ? 'Joined ✓' : t.requested ? 'Requested · Cancel' : 'Request to join'}
                 </button>
               </li>
             ))}

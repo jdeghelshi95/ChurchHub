@@ -3,6 +3,7 @@ import { autoSwap, mySlots } from './_lib/swap.js';
 import { myOtherDates } from './_lib/busy.js';
 import { MONDAY_ROLES, GROUP, GROUP_LABEL, TEAM_OF } from '../shared/roles.js';
 import { load, read, write, updateJson, route, keyOf, answersPath, pinPath, offPath, onPath, isServiceDate, hashPin, weakPassword, PASSWORD_RULE, makeToken, tokenId, tokenValid, SHIRT_SIZES, cutoffAt, pastCutoff } from './_lib/store.js';
+import { requestedBy, request as requestTeam, cancel as cancelTeamRequest, onTeam, isTeam } from './_lib/teamRequests.js';
 import { codesOn, startCheck, startNeedingPhone, sendToNew, resend, checkCode } from './_lib/textCode.js';
 
 const misses = new Map();
@@ -32,9 +33,10 @@ const servesMonday = (me) => MONDAY_ROLES.some((r) => me.roles[GROUP[r]]);
 
 // Every team someone can serve on here, by ministry, and whether they're on it.
 const MINISTRY = { production: 'Production', diaconado: 'Ushers & hospitality' };
-function teamsFor(me) {
+function teamsFor(me, requested = new Set()) {
   const groups = [...new Set(Object.values(GROUP))].map((g) => ({ id: g, label: GROUP_LABEL[g] || g, ministry: MINISTRY[TEAM_OF[g]] || 'Serving', joined: !!me.roles?.[g] }));
-  return [...groups, { id: 'kids', label: 'Kids Ministry', ministry: 'Kids', joined: !!me.kids }, { id: 'band', label: 'Band', ministry: 'Worship', joined: !!me.band }];
+  return [...groups, { id: 'kids', label: 'Kids Ministry', ministry: 'Kids', joined: !!me.kids }, { id: 'band', label: 'Band', ministry: 'Worship', joined: !!me.band }]
+    .map((x) => ({ ...x, requested: !x.joined && requested.has(x.id) }));
 }
 
 function schedule(me, people, months, answers, off, on, guides, shirt, other = []) {
@@ -202,21 +204,19 @@ export default route(async (req, res, body) => {
     return res.json({ answers, off, swapped: swaps.length, cover });
   }
 
-  if (action === 'joinTeam' || action === 'leaveTeam') {
-    // Volunteers add themselves to a team (available every service day to start; they can mark days off).
+  if (['joinTeam', 'cancelTeam', 'leaveTeam'].includes(action)) {
+    // Joining a team is a request the team's leader approves. Leaving is straight away.
     const team = String(body.team || '');
-    const groups = new Set(Object.values(GROUP));
-    if (!groups.has(team) && team !== 'kids' && team !== 'band') return res.status(400).json({ error: 'Pick a team.' });
-    const join = action === 'joinTeam';
-    const change = (p) => {
-      p.roles = p.roles || {};
-      if (groups.has(team)) { if (join) p.roles[team] = p.roles[team] || '1111'; else delete p.roles[team]; }
-      else if (team === 'kids') { if (join) p.kids = p.kids || { role: 'assistant' }; else delete p.kids; }
-      else if (join) p.band = p.band || { role: 'member', part: '' }; else delete p.band;
-    };
-    await updateJson('people.json', (list) => { const x = list.find((p) => p.id === me.id); if (x) change(x); });
-    change(me);
+    if (!isTeam(team)) return res.status(400).json({ error: 'Pick a team.' });
+    if (action === 'joinTeam') await requestTeam(me.id, team);
+    else await cancelTeamRequest(me.id, team);
+    if (action === 'leaveTeam') {
+      await updateJson('people.json', (list) => { const x = list.find((p) => p.id === me.id); if (x) onTeam(x, team, false); });
+      onTeam(me, team, false);
+    }
   }
 
-  res.json(schedule(me, people, months, answers, off, await readOn(me.id), await read('guides.json'), await shirtInfo(me), await myOtherDates(me.id)));
+  const out = schedule(me, people, months, answers, off, await readOn(me.id), await read('guides.json'), await shirtInfo(me), await myOtherDates(me.id));
+  out.teams = teamsFor(me, await requestedBy(me.id));
+  res.json(out);
 });
