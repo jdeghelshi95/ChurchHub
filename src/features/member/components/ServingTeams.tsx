@@ -18,7 +18,7 @@ const FALLBACK = { icon: UserGroupIcon, tile: 'from-accent-400 to-accent-700', a
 /** A glowing cross: what the request button turns into once it's pressed. Amber while waiting, accent once serving. */
 function GlowCross({ waiting }: { waiting: boolean }) {
   return (
-    <span role="img" aria-label={waiting ? 'Requested' : 'Serving'} className={cn('cross-glow relative grid size-14 place-items-center rounded-full text-white', waiting ? 'cross-amber bg-linear-to-br from-amber-300 to-orange-500' : 'bg-linear-to-br from-accent-400 to-accent-700')}>
+    <span role="img" aria-label={waiting ? 'Requested' : 'Serving'} className={cn('cross-glow relative grid size-12 place-items-center sm:size-14 rounded-full text-white', waiting ? 'cross-amber bg-linear-to-br from-amber-300 to-orange-500' : 'bg-linear-to-br from-accent-400 to-accent-700')}>
       <span aria-hidden="true" className="cross-burst absolute inset-0 rounded-full" />
       <svg viewBox="0 0 24 24" className="relative size-8" fill="none" stroke="currentColor" strokeWidth={2.6} strokeLinecap="round" aria-hidden="true">
         <path className="cross-line" d="M12 3.500v17" />
@@ -49,33 +49,33 @@ export function ServingTeams() {
   return (
     <>
       <div className="text-center">
-        <h2 className="text-2xl font-semibold tracking-tight text-gray-900 dark:text-white">Where would you like to serve?</h2>
-        <p className="mx-auto mt-2 max-w-md text-sm/6 text-gray-500 dark:text-gray-400">Ask to join any team. A leader approves your request and assigns your role, then schedules you.</p>
+        <h2 className="text-xl font-semibold sm:text-2xl tracking-tight text-gray-900 dark:text-white">Where would you like to serve?</h2>
+        <p className="mx-auto mt-1 max-w-md text-xs/5 sm:mt-2 sm:text-sm/6 text-gray-500 dark:text-gray-400">Ask to join any team. A leader approves your request and assigns your role, then schedules you.</p>
       </div>
-      <ul className="grid gap-4 sm:grid-cols-2">
+      <ul className="grid grid-cols-2 gap-3 sm:gap-4">
         {teams.map((t) => {
           const { icon: TeamArt, tile, about } = LOOK[t.id] || FALLBACK;
           const lit = t.joined || t.requested;
           return (
-            <li key={t.id} className={cn('group relative grid justify-items-center gap-3 overflow-hidden rounded-3xl bg-white px-6 py-8 text-center shadow-sm ring-1 transition duration-300 hover:-translate-y-1 hover:shadow-xl dark:bg-gray-900',
+            <li key={t.id} className={cn('group relative flex flex-col items-center gap-2 overflow-hidden rounded-3xl bg-white px-3 py-4 text-center sm:gap-3 sm:px-6 sm:py-8 shadow-sm ring-1 transition duration-300 hover:-translate-y-1 hover:shadow-xl dark:bg-gray-900',
               t.joined ? 'ring-2 ring-accent-500' : t.requested ? 'ring-2 ring-amber-400' : 'ring-gray-900/5 dark:ring-white/10')}>
-              <span aria-hidden="true" className={cn('team-aura absolute -top-16 left-1/2 size-56 -translate-x-1/2 rounded-full bg-linear-to-br opacity-25 blur-3xl transition-opacity duration-500 group-hover:opacity-50', tile)} />
-              <span className={cn('team-tile relative grid size-28 place-items-center rounded-[2rem] bg-linear-to-br text-white shadow-xl transition duration-300 group-hover:scale-105 group-hover:rotate-3', tile)}>
-                <TeamArt className="size-16" />
+              <span aria-hidden="true" className={cn('team-aura absolute -top-12 left-1/2 size-40 -translate-x-1/2 sm:-top-16 sm:size-56 rounded-full bg-linear-to-br opacity-25 blur-3xl transition-opacity duration-500 group-hover:opacity-50', tile)} />
+              <span className={cn('team-tile relative grid size-16 shrink-0 place-items-center rounded-2xl sm:size-28 sm:rounded-[2rem] bg-linear-to-br text-white shadow-xl transition duration-300 group-hover:scale-105 group-hover:rotate-3', tile)}>
+                <TeamArt className="size-9 sm:size-16" />
               </span>
               <div className="relative">
-                <p className="text-xl font-semibold tracking-tight text-gray-900 dark:text-white">{t.label}</p>
-                <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">{about}</p>
+                <p className="text-base/5 font-semibold tracking-tight text-gray-900 sm:text-xl dark:text-white">{t.label}</p>
+                <p className="mt-1 text-xs/4 text-gray-500 sm:text-sm dark:text-gray-400">{about}</p>
               </div>
-              <div className="relative grid min-h-24 content-start justify-items-center gap-1.5">
+              <div className="relative mt-auto flex min-h-24 flex-col items-center justify-end gap-1 sm:gap-1.5">
                 {lit ? (
                   <>
                     <GlowCross key={t.joined ? 'j' : 'r'} waiting={!t.joined} />
-                    <p className={cn('text-sm font-semibold', t.joined ? 'text-accent-600 dark:text-accent-300' : 'text-amber-600 dark:text-amber-300')}>{t.joined ? `Serving${t.roles?.length ? ` · ${t.roles.join(', ')}` : ''}` : 'Requested · a leader will assign your role'}</p>
+                    <p className={cn('text-xs/4 font-semibold sm:text-sm', t.joined ? 'text-accent-600 dark:text-accent-300' : 'text-amber-600 dark:text-amber-300')}>{t.joined ? `Serving${t.roles?.length ? ` · ${t.roles.join(', ')}` : ''}` : 'Requested'}</p>
                     <button type="button" disabled={busy === t.id} onClick={() => tap(t)} className="text-xs font-medium text-gray-400 underline-offset-2 hover:text-gray-700 hover:underline disabled:opacity-50 dark:hover:text-gray-200">{t.joined ? 'Leave team' : 'Cancel request'}</button>
                   </>
                 ) : (
-                  <button type="button" disabled={busy === t.id} onClick={() => tap(t)} className="serve-btn relative mt-2 rounded-full px-6 py-3 text-base font-semibold text-white transition active:scale-90 disabled:opacity-60">
+                  <button type="button" disabled={busy === t.id} onClick={() => tap(t)} className="serve-btn relative mb-2 rounded-full px-3.5 py-2 text-sm font-semibold whitespace-nowrap sm:px-6 sm:py-3 sm:text-base text-white transition active:scale-90 disabled:opacity-60">
                     <span aria-hidden="true" className="serve-ring absolute inset-0 rounded-full" />
                     <span aria-hidden="true" className="serve-ring serve-ring-2 absolute inset-0 rounded-full" />
                     <span className="relative">{busy === t.id ? 'Sending…' : 'Request to join'}</span>
