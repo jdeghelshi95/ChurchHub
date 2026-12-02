@@ -9,6 +9,37 @@ const base = () => process.env.POSTGRES_DATA_SUPABASE_URL || process.env.SUPABAS
 const anon = () => process.env.POSTGRES_DATA_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY;
 const service = () => process.env.POSTGRES_DATA_SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
 export const testMode = () => process.env.AUTH_TEST === '1';
+
+/**
+ * Church Hub sends the sign-in email itself, through the church's own mailbox (SMTP_HOST, SMTP_PORT, SMTP_USER,
+ * SMTP_PASS and SMTP_FROM in Vercel). Supabase makes the code and link; the mail server's answer is logged.
+ */
+async function sendOwnEmail(email, back) {
+  await userForEmail(email);
+  const r = await call('admin/generate_link', { type: 'magiclink', email, ...(back ? { redirect_to: back } : {}) }, { key: service(), bearer: service() });
+  const p = r.json?.properties || r.json || {};
+  if (!r.ok || !p.email_otp || !p.action_link) {
+    console.warn('sign-in link not made', r.status, r.json?.error_code || r.json?.code || '', r.json?.msg || '');
+    throw err(502, 'We couldn’t send the code. Try again in a minute.');
+  }
+  const { createTransport } = await import('nodemailer');
+  const port = Number(process.env.SMTP_PORT || 465);
+  const mail = createTransport({ host: process.env.SMTP_HOST || 'smtp.hostinger.com', port, secure: port === 465, auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS } });
+  const code = String(p.email_otp);
+  try {
+    const info = await mail.sendMail({
+      from: process.env.SMTP_FROM || `Church Hub <${process.env.SMTP_USER}>`,
+      to: email,
+      subject: 'Your Church Hub sign-in code',
+      text: `Your Church Hub sign-in code is ${code}\n\nOr open this link to sign in:\n${p.action_link}\n\nIf you didn't ask to sign in, you can ignore this email.`,
+      html: `<h2>Sign in to Church Hub</h2><p>Your sign-in code is:</p><p style="font-size:28px;font-weight:bold;letter-spacing:6px">${code}</p><p>Type it on the sign-in page, or tap this link: <a href="${p.action_link}">Sign in to Church Hub</a></p><p>If you didn’t ask to sign in, you can ignore this email.</p>`,
+    });
+    console.log('sign-in email sent', info.response || '', 'accepted', (info.accepted || []).length, 'rejected', (info.rejected || []).length);
+  } catch (e) {
+    console.warn('sign-in email not sent (mail server)', e.code || '', e.responseCode || '', e.response || e.message);
+    throw err(502, 'We couldn’t send the code. Try again in a minute, or sign in with your password.');
+  }
+}
 const testPasswords = new Map();
 
 export const cleanEmail = (v) => {
@@ -31,6 +62,7 @@ async function call(path, body, { key = anon(), method = 'POST', bearer = null }
 /** Emails a 6-digit sign-in code (making the Supabase user the first time). */
 export async function sendCode(email, back = '') {
   if (testMode()) return;
+  if (process.env.SMTP_PASS) return sendOwnEmail(email, back);
   const r = await call(`otp${back ? `?redirect_to=${encodeURIComponent(back)}` : ''}`, { email, create_user: true });
   if (r.ok) return;
   console.warn('sign-in email not sent', r.status, r.json?.error_code || r.json?.code || '', r.json?.msg || '');
