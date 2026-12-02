@@ -22,9 +22,13 @@ export async function accountFor(userId, email) {
 }
 export async function readAccount(userId) {
   if (!isUuid(userId)) return null;
-  const [r] = await sq('select user_id, name, email, session_salt from profiles where user_id = $1', [userId]);
-  return r ? { id: r.user_id, name: r.name || '', email: r.email || '', salt: r.session_salt } : null;
+  const [r] = await sq('select user_id, name, email, session_salt, phone, address, city, state, zip from profiles where user_id = $1', [userId]);
+  return r ? { id: r.user_id, name: r.name || '', email: r.email || '', salt: r.session_salt, phone: r.phone || '', address: r.address || '', city: r.city || '', state: r.state || '', zip: r.zip || '' } : null;
 }
+/** A person's own details: name and mobile number (required), and their address if they give it. */
+export const setProfile = (id, p) => sq(
+  `update profiles set name = $2, phone = $3, address = $4, city = $5, state = $6, zip = $7 where user_id = $1`,
+  [id, p.name, p.phone, p.address, p.city, p.state, p.zip]);
 export const setAccountName = (id, name) => sq('update profiles set name = $2 where user_id = $1', [id, name]);
 /** Church Hub's own sign-in for a profile on this device. */
 export const accountToken = (a) => makeToken('acct-' + a.id, a.salt);
@@ -37,7 +41,10 @@ export async function accountView(account) {
     [account.id],
   );
   return {
-    account: { id: account.id, name: account.name, email: account.email, hasPassword: await hasPassword(account.id) },
+    account: {
+      id: account.id, name: account.name, email: account.email, hasPassword: await hasPassword(account.id),
+      phone: account.phone || '', address: account.address || '', city: account.city || '', state: account.state || '', zip: account.zip || '',
+    },
     churches: rows.map((r) => ({
       ...orgCard(r), as: r.member_id ? 'volunteer' : r.requested_as,
       status: r.church_status === 'paused' ? 'paused' : r.status === 'active' ? 'approved' : r.status,
@@ -65,6 +72,8 @@ export async function requestJoin(account, as) {
        member_id = null, family_id = null, created_at = now()`,
     [account.id, C, as],
   );
+  // No leader approval: they're added straight away.
+  await approveJoin(account.id, { by: 'Joined online' });
 }
 
 export const cancelJoin = (account) => sq(`delete from memberships where user_id = $1 and church_id = $2 and status = 'pending'`, [account.id, churchUuid()]);
@@ -90,24 +99,29 @@ const familyUuid = async (fid) => (await sq('select id from families where churc
 export async function approveJoin(userId, { personId = '', by = '' } = {}) {
   const C = churchUuid();
   const [req] = await sq(
-    `select m.user_id, m.requested_as, p.name, p.email from memberships m left join profiles p on p.user_id = m.user_id
+    `select m.user_id, m.requested_as, p.name, p.email, p.phone from memberships m left join profiles p on p.user_id = m.user_id
      where m.user_id = $1 and m.church_id = $2 and m.status = 'pending'`, [userId, C]);
   if (!req) throw err(404, 'That request was already handled.');
   const name = req.name || (req.email || 'New person').split('@')[0];
   if (req.requested_as === 'parent') {
     const fid = randomBytes(6).toString('hex');
-    await write(famPath(fid), { id: fid, parent: name, phone: '', adults: [], kids: [], createdAt: new Date().toISOString(), madeBy: by });
+    await write(famPath(fid), { id: fid, parent: name, phone: req.phone || '', adults: [], kids: [], createdAt: new Date().toISOString(), madeBy: by });
     await sq(`update memberships set status = 'active', role = 'member', family_id = $3 where user_id = $1 and church_id = $2`, [userId, C, await familyUuid(fid)]);
     return;
   }
-  await load();
+  const { people } = await load();
   let pid = personId;
+  // Someone already on the church's list with the same mobile number (and not signed in yet) is the same person.
+  if (!pid && req.phone) {
+    const [linked] = await sq(`select coalesce(array_agg(mb.legacy_id), '{}') as ids from memberships m join members mb on mb.id = m.member_id where m.church_id = $1`, [C]);
+    pid = people.find((p) => p.phone === req.phone && !linked.ids.includes(p.id))?.id || '';
+  }
   if (pid) {
     if (!(await memberRow(pid))) throw err(404, 'That volunteer isn’t on the list any more.');
   } else {
     await updateJson('people.json', (list) => {
       pid = nextPersonId(list);
-      list.push({ id: pid, name, number: String(100000 + Math.floor(Math.random() * 900000)), roles: {} });
+      list.push({ id: pid, name, number: String(100000 + Math.floor(Math.random() * 900000)), roles: {}, ...(req.phone ? { phone: req.phone } : {}) });
     });
   }
   await linkMember(userId, C, pid, req.email);
@@ -158,6 +172,7 @@ export async function enterOrg(account, orgId) {
         out.token = makeToken(me.id, pin.salt);
         const serves = Object.keys(me.roles || {}).length > 0;
         if (me.access) out.dest = '/leader';
+        else if (out.parentToken && !serves && !me.kids && !me.band) out.dest = '/parent';
         else if (me.kids && !serves) out.dest = '/kids';
         else if (me.band && !serves) out.dest = '/band';
       }

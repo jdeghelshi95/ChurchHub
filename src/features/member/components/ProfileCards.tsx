@@ -66,3 +66,43 @@ export function MyGuides() {
 export function PasswordCard() {
   return <Card title="Sign-in password"><PasswordSetting /></Card>;
 }
+
+/** The Serving tab: every team at the church, by ministry. Volunteers add themselves, or leave, with one tap. */
+export function ServingTeams() {
+  const { data, token, reload } = useMember();
+  const toast = useToast();
+  const [busy, setBusy] = useState('');
+  if (!data || !token) return null;
+  const teams = data.teams || [];
+  const ministries = [...new Set(teams.map((t) => t.ministry))];
+  const toggle = async (id: string, label: string, joined: boolean) => {
+    setBusy(id);
+    try {
+      await (joined ? memberApi.leaveTeam(token, id) : memberApi.joinTeam(token, id));
+      await reload();
+      toast(joined ? `You left ${label}.` : `You’re on ${label}. Your leader will schedule you.`);
+    } catch (e) { toast((e as Error).message); } finally { setBusy(''); }
+  };
+  return (
+    <>
+      <Card title="Where would you like to serve?" description="Join as many teams as you like. Your leaders see you on their team and schedule you. You can mark days you can’t serve on My schedule." />
+      {ministries.map((m) => (
+        <Card key={m} title={m}>
+          <ul className="divide-y divide-gray-100 dark:divide-white/5">
+            {teams.filter((t) => t.ministry === m).map((t) => (
+              <li key={t.id} className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                <span className="font-medium">{t.label}</span>
+                <button type="button" disabled={busy === t.id} onClick={() => toggle(t.id, t.label, t.joined)} aria-pressed={t.joined}
+                  className={t.joined
+                    ? 'rounded-lg bg-accent-600 px-3 py-1.5 text-sm font-semibold text-white shadow-xs hover:bg-accent-500 disabled:opacity-50'
+                    : 'rounded-lg px-3 py-1.5 text-sm font-semibold text-gray-900 ring-1 ring-gray-300 hover:bg-gray-50 disabled:opacity-50 dark:text-white dark:ring-white/15 dark:hover:bg-white/5'}>
+                  {t.joined ? 'Joined ✓' : 'Join'}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      ))}
+    </>
+  );
+}

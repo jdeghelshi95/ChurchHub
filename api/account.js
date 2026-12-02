@@ -4,7 +4,7 @@ import { route, tokenId, tokenValid, searchOrgs, findOrg, forOrg, orgCard, creat
 import { TIERS } from '../shared/tiers.js';
 import { stateCode } from './_lib/places.js';
 import { cleanEmail, sendCode, checkCode, checkLink, checkPassword, setPassword } from './_lib/emailAuth.js';
-import { readAccount, accountFor, accountToken, setAccountName, accountView, requestJoin, cancelJoin, enterOrg, ensureOwnerAdmin, setRecordEmail } from './_lib/accounts.js';
+import { readAccount, accountFor, accountToken, setAccountName, setProfile, accountView, requestJoin, cancelJoin, enterOrg, ensureOwnerAdmin, setRecordEmail } from './_lib/accounts.js';
 
 const bad = (res, status, error) => res.status(status).json({ error });
 const text = (v, max) => String(v ?? '').trim().slice(0, max);
@@ -77,6 +77,32 @@ async function handle(req, res, body) {
     if (!name) return bad(res, 400, 'Enter your full name.');
     await setAccountName(a.id, name);
     return res.json(await accountView(await readAccount(a.id)));
+  }
+  if (action === 'setProfile') {
+    // Name and mobile number are required; the address is optional and only used to find churches nearby.
+    const name = text(body.name, 60) || a.name;
+    const phone = String(body.phone ?? a.phone).replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '');
+    if (!name) return bad(res, 400, 'Enter your full name.');
+    if (phone.length !== 10) return bad(res, 400, 'Enter your 10-digit mobile number.');
+    const has = (k) => k in body;
+    const zip = has('zip') ? String(body.zip || '').replace(/\D/g, '').slice(0, 5) : a.zip;
+    if (zip && zip.length !== 5) return bad(res, 400, 'Enter a 5-digit zip code.');
+    await setProfile(a.id, {
+      name, phone, zip,
+      address: has('address') ? text(body.address, 100) : a.address,
+      city: has('city') ? text(body.city, 60) : a.city,
+      state: has('state') ? stateCode(body.state) : a.state,
+    });
+    return res.json(await accountView(await readAccount(a.id)));
+  }
+  if (action === 'nearby') {
+    // Churches near the address they gave: the same zip area first, then the same city, then the same state.
+    const zip = a.zip;
+    let found = zip ? await searchOrgs({ zip: zip.slice(0, 3) }) : [];
+    if (!found.length && a.city) found = await searchOrgs({ city: a.city.toLowerCase(), state: a.state });
+    if (!found.length && a.state) found = await searchOrgs({ state: a.state });
+    found.sort((x, y) => Number(y.zip === zip) - Number(x.zip === zip));
+    return res.json({ orgs: found.map(orgCard), near: [a.city, a.state].filter(Boolean).join(', ') || zip });
   }
   if (action === 'setPassword') {
     await setPassword(a.id, String(body.password || ''));

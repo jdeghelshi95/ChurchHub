@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, Navigate } from 'react-router';
 import { Badge } from '@/components/ui/Badge';
 import { Card, Empty } from '@/components/ui/Card';
@@ -17,12 +17,16 @@ import { memberApi } from './memberApi';
 import { AvailabilityCalendar } from './components/AvailabilityCalendar';
 import { Lineup } from './components/Lineup';
 import { MyDateCard } from './components/MyDateCard';
-import { MyGuides, PasswordCard, ShirtPicker } from './components/ProfileCards';
+import { MyGuides, PasswordCard, ServingTeams, ShirtPicker } from './components/ProfileCards';
 
 /** The volunteer's home: their dates, the lineup, days they can serve, and guides. */
 export function MemberPage() {
   const { data, token, loading, signOut, message } = useMember();
-  const [tab, setTab] = useState<'schedule' | 'guides'>('schedule');
+  const [tab, setTab] = useState<'schedule' | 'serving' | 'guides'>('schedule');
+  // Someone not on any team yet starts on Serving, to pick their teams.
+  const noTeams = !!data && !data.teams?.some((t) => t.joined);
+  const [opened, setOpened] = useState(false);
+  useEffect(() => { if (data && !opened) { setOpened(true); if (noTeams) setTab('serving'); } }, [data, opened, noTeams]);
   // Signed out, the home page explains Church Hub; a sign-in that just expired goes straight back to signing in.
   if (!token || (!data && !loading)) return message ? <GoSignIn message={message} /> : <HomePage />;
   if (!data) return <Loading />;
@@ -53,10 +57,10 @@ export function MemberPage() {
       )}
 
 
-      <Segmented label="View" value={tab} onChange={setTab} options={[{ value: 'schedule', label: 'My schedule' }, { value: 'guides', label: 'Guides' }]} />
+      <Segmented label="View" value={tab} onChange={setTab} options={[{ value: 'schedule', label: 'My schedule' }, { value: 'serving', label: 'Serving' }, { value: 'guides', label: 'Guides' }]} />
 
       <div key={tab} className="stagger grid gap-5">
-        {tab === 'guides' ? <MyGuides /> : (
+        {tab === 'serving' ? <ServingTeams /> : tab === 'guides' ? <MyGuides /> : (
           <>
             {!data.shirt && <ShirtPicker />}
             {data.other.length > 0 && (

@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { autoSwap, mySlots } from './_lib/swap.js';
 import { myOtherDates } from './_lib/busy.js';
-import { MONDAY_ROLES, GROUP } from '../shared/roles.js';
+import { MONDAY_ROLES, GROUP, GROUP_LABEL, TEAM_OF } from '../shared/roles.js';
 import { load, read, write, updateJson, route, keyOf, answersPath, pinPath, offPath, onPath, isServiceDate, hashPin, weakPassword, PASSWORD_RULE, makeToken, tokenId, tokenValid, SHIRT_SIZES, cutoffAt, pastCutoff } from './_lib/store.js';
 import { codesOn, startCheck, startNeedingPhone, sendToNew, resend, checkCode } from './_lib/textCode.js';
 
@@ -30,6 +30,13 @@ const closeAt = (mine = []) => {
 };
 const servesMonday = (me) => MONDAY_ROLES.some((r) => me.roles[GROUP[r]]);
 
+// Every team someone can serve on here, by ministry, and whether they're on it.
+const MINISTRY = { production: 'Production', diaconado: 'Ushers & hospitality' };
+function teamsFor(me) {
+  const groups = [...new Set(Object.values(GROUP))].map((g) => ({ id: g, label: GROUP_LABEL[g] || g, ministry: MINISTRY[TEAM_OF[g]] || 'Serving', joined: !!me.roles?.[g] }));
+  return [...groups, { id: 'kids', label: 'Kids Ministry', ministry: 'Kids', joined: !!me.kids }, { id: 'band', label: 'Band', ministry: 'Worship', joined: !!me.band }];
+}
+
 function schedule(me, people, months, answers, off, on, guides, shirt, other = []) {
   const names = Object.fromEntries(people.map((p) => [p.id, p.name]));
   const live = Object.values(months).filter((x) => x.live).sort((a, b) => a.month.localeCompare(b.month)).map((x) => ({
@@ -40,7 +47,7 @@ function schedule(me, people, months, answers, off, on, guides, shirt, other = [
     })),
   }));
   const days = [0, 1, 2, 3].map((i) => (Object.values(me.roles).some((r) => r[i] === '1') ? '1' : '0')).join('');
-  return { me: { name: me.name }, username: me.username || '', months: live, answers, off, on, days, canMon: servesMonday(me), access: me.access || null, theme: me.theme || '', other, kids: me.kids?.role || (me.access === 'admin' ? 'admin' : null), band: me.band?.role || (me.access === 'admin' ? 'admin' : null), myGroups: Object.keys(me.roles), guides: Object.fromEntries(Object.keys(me.roles).map((g) => [g, guides?.[g] || []])), ...shirt, closeAt: closeAt(mySlots(months, me.id).map((s) => s.date)) };
+  return { me: { name: me.name }, username: me.username || '', months: live, answers, off, on, days, canMon: servesMonday(me), access: me.access || null, theme: me.theme || '', other, kids: me.kids?.role || (me.access === 'admin' ? 'admin' : null), band: me.band?.role || (me.access === 'admin' ? 'admin' : null), myGroups: Object.keys(me.roles), teams: teamsFor(me), guides: Object.fromEntries(Object.keys(me.roles).map((g) => [g, guides?.[g] || []])), ...shirt, closeAt: closeAt(mySlots(months, me.id).map((s) => s.date)) };
 }
 
 /** Texts a sign-in code to the volunteer's mobile number, or asks for a number if none is on file. */
@@ -193,6 +200,22 @@ export default route(async (req, res, body) => {
     const swaps = answer === 'no' ? await autoSwap(me.id, [{ date, role }], people) : [];
     const cover = swaps[0] ? (people.find((p) => p.id === swaps[0].to)?.name || '') : null;
     return res.json({ answers, off, swapped: swaps.length, cover });
+  }
+
+  if (action === 'joinTeam' || action === 'leaveTeam') {
+    // Volunteers add themselves to a team (available every service day to start; they can mark days off).
+    const team = String(body.team || '');
+    const groups = new Set(Object.values(GROUP));
+    if (!groups.has(team) && team !== 'kids' && team !== 'band') return res.status(400).json({ error: 'Pick a team.' });
+    const join = action === 'joinTeam';
+    const change = (p) => {
+      p.roles = p.roles || {};
+      if (groups.has(team)) { if (join) p.roles[team] = p.roles[team] || '1111'; else delete p.roles[team]; }
+      else if (team === 'kids') { if (join) p.kids = p.kids || { role: 'assistant' }; else delete p.kids; }
+      else if (join) p.band = p.band || { role: 'member', part: '' }; else delete p.band;
+    };
+    await updateJson('people.json', (list) => { const x = list.find((p) => p.id === me.id); if (x) change(x); });
+    change(me);
   }
 
   res.json(schedule(me, people, months, answers, off, await readOn(me.id), await read('guides.json'), await shirtInfo(me), await myOtherDates(me.id)));

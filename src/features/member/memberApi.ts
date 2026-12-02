@@ -11,4 +11,6 @@ export const memberApi = {
   setDays: (token: string, off: Record<string, 1>, on: Record<string, 1>) => call<{ off: Record<string, 1>; on: Record<string, 1>; swapped: number }>({ action: 'setOff', token, off, on }),
   setShirt: (token: string, size: string) => call<{ shirt: string }>({ action: 'setShirt', token, size }),
   setTheme: (token: string, theme: string) => call<{ theme: string }>({ action: 'setTheme', token, theme }),
+  joinTeam: (token: string, team: string) => call<MemberData>({ action: 'joinTeam', token, team }),
+  leaveTeam: (token: string, team: string) => call<MemberData>({ action: 'leaveTeam', token, team }),
 };

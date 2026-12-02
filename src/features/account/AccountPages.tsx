@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -8,6 +8,7 @@ import { accountToken } from '@/lib/storage';
 import { openChurch, signOutEverywhere } from '@/lib/session';
 import { AuthLayout } from '@/features/auth/AuthLayout';
 import { PasswordSetting } from '@/features/auth/EmailSignIn';
+import { Field, Input } from '@/components/ui/Field';
 import { accountApi, placeOf, type AccountView, type MyChurch, type OrgCard } from './accountApi';
 import { FindChurch } from './FindChurch';
 
@@ -44,7 +45,7 @@ export function MyChurchesPage() {
     if (!joining) return;
     setBusy(true);
     setError('');
-    try { setView(await accountApi.requestJoin(joining.id, as)); setJoining(null); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+    try { await accountApi.requestJoin(joining.id, as); const e = await accountApi.enter(joining.id); openChurch(e); location.assign(e.dest); } catch (e) { setError((e as Error).message); setBusy(false); }
   };
   const cancel = async (o: OrgCard) => { try { setView(await accountApi.cancelJoin(o.id)); } catch (e) { setError((e as Error).message); } };
   const signOut = () => { signOutEverywhere(); go('/'); };
@@ -61,7 +62,7 @@ export function MyChurchesPage() {
               <span className="block font-semibold">{title}</span><span className="text-sm text-gray-500">{text}</span>
             </button>
           ))}
-          <p className="text-xs text-gray-500">A leader at {joining.name} will approve your request and connect it to your existing record if you have one.</p>
+          <p className="text-xs text-gray-500">You’ll be added to {joining.name} right away. Volunteers then pick their teams under Serving.</p>
           <ErrorText>{error}</ErrorText>
         </div>
       </AuthLayout>
@@ -89,14 +90,76 @@ export function MyChurchesPage() {
             {mine.status === 'approved' && <Button variant="primary" disabled={busy} onClick={() => open(mine)}>Open {mine.name}</Button>}
             {mine.status === 'pending' && <Button variant="ghost" size="sm" className="justify-self-start" onClick={() => cancel(mine)}>Cancel request</Button>}
           </div>
-        ) : (
-          <>
-            <p className="text-sm font-medium">Find your church</p>
-            <FindChurch onPick={setJoining} pickLabel="Join" />
-          </>
-        )}
+        ) : <FindYourChurch view={view} onView={setView} onPick={setJoining} />}
         <ErrorText>{error}</ErrorText>
       </div>
     </AuthLayout>
+  );
+}
+
+/**
+ * For someone not in a church yet: their address (optional) to show churches nearby, or skip straight to a
+ * zip code search.
+ */
+function FindYourChurch({ view, onView, onPick }: { view: AccountView; onView: (v: AccountView) => void; onPick: (o: OrgCard) => void }) {
+  const a = view.account;
+  const [mode, setMode] = useState<'address' | 'near' | 'search'>(a.zip ? 'near' : 'address');
+  const [f, setF] = useState({ address: a.address, city: a.city, state: a.state, zip: a.zip });
+  const [near, setNear] = useState<{ orgs: OrgCard[]; near: string } | null>(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { if (mode === 'near' && !near) accountApi.nearby().then(setNear).catch((e) => setError((e as Error).message)); }, [mode, near]);
+
+  if (mode === 'search') {
+    return (
+      <>
+        <p className="text-sm font-medium">Find your church by zip code</p>
+        <FindChurch zipFirst onPick={onPick} pickLabel="Join" />
+        {a.zip && <Button variant="link" onClick={() => setMode('near')}>Back to churches near you</Button>}
+      </>
+    );
+  }
+  if (mode === 'near') {
+    return (
+      <div className="grid gap-3">
+        <p className="text-sm font-medium">{near ? (near.near ? `Churches near ${near.near}` : 'Churches near you') : 'Looking for churches near you…'}</p>
+        {near?.orgs.map((o) => (
+          <div key={o.id} className="flex items-center gap-3 rounded-xl bg-gray-50 p-3 ring-1 ring-gray-900/5 dark:bg-white/5 dark:ring-white/10">
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent-100 text-accent-700 dark:bg-accent-400/15 dark:text-accent-300"><ChurchIcon className="size-5" /></span>
+            <div className="min-w-0 flex-1"><p className="font-semibold">{o.name}</p><p className="text-xs text-gray-500">{placeOf(o) || 'Location not listed'}</p></div>
+            <Button size="sm" variant="primary" onClick={() => onPick(o)}>Join</Button>
+          </div>
+        ))}
+        {near && !near.orgs.length && <p className="text-sm text-gray-500">No churches on Church Hub near there yet. Search by another zip code below.</p>}
+        <ErrorText>{error}</ErrorText>
+        <div className="flex flex-wrap gap-x-4">
+          <Button variant="link" onClick={() => setMode('search')}>Search by zip code</Button>
+          <Button variant="link" onClick={() => setMode('address')}>Change my address</Button>
+        </div>
+      </div>
+    );
+  }
+  const save = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError('');
+    try { onView(await accountApi.setProfile(f)); setNear(null); setMode('near'); } catch (er) { setError((er as Error).message); } finally { setBusy(false); }
+  };
+  return (
+    <form className="grid gap-4" onSubmit={save}>
+      <div>
+        <p className="text-sm font-medium">Where do you live?</p>
+        <p className="text-sm text-gray-500 dark:text-gray-400">Optional. We’ll show the churches on Church Hub near you.</p>
+      </div>
+      <Field label="Street address" htmlFor="fy-address"><Input id="fy-address" autoComplete="street-address" maxLength={100} value={f.address} onChange={(e) => setF({ ...f, address: e.target.value })} /></Field>
+      <Field label="City" htmlFor="fy-city"><Input id="fy-city" autoComplete="address-level2" maxLength={60} value={f.city} onChange={(e) => setF({ ...f, city: e.target.value })} /></Field>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="State" htmlFor="fy-state"><Input id="fy-state" autoComplete="address-level1" maxLength={20} placeholder="NJ" value={f.state} onChange={(e) => setF({ ...f, state: e.target.value })} /></Field>
+        <Field label="Zip code" htmlFor="fy-zip"><Input id="fy-zip" inputMode="numeric" autoComplete="postal-code" maxLength={5} required value={f.zip} onChange={(e) => setF({ ...f, zip: e.target.value.replace(/\D/g, '') })} /></Field>
+      </div>
+      <ErrorText>{error}</ErrorText>
+      <Button variant="primary" type="submit" disabled={busy}>Show churches near me</Button>
+      <Button variant="ghost" onClick={() => setMode('search')}>Skip, search by zip code</Button>
+    </form>
   );
 }

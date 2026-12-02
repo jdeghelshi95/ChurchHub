@@ -35,7 +35,7 @@ export function EmailSignIn({ message = '', next = '' }: { message?: string; nex
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [password, setPassword] = useState('');
-  const [f, setF] = useState({ name: '', next: '', again: '' });
+  const [f, setF] = useState({ name: '', phone: '', next: '', again: '' });
   const [signed, setSigned] = useState<Signed | null>(null);
   const [error, setError] = useState(message);
   const [busy, setBusy] = useState(false);
@@ -47,10 +47,10 @@ export function EmailSignIn({ message = '', next = '' }: { message?: string; nex
     setError('');
     try { await fn(); } catch (er) { setError((er as Error).message); setBusy(false); }
   };
-  /** Signed in. Anyone without a password (or a name, or who is resetting it) finishes setting up first. */
+  /** Signed in. Anyone missing a password, name or mobile number (or resetting their password) finishes setting up first. */
   const done = async (r: Signed, reset = false) => {
     accountToken.set(r.token);
-    if (reset || !r.account.hasPassword || !r.account.name) { setSigned(r); setF({ name: r.account.name, next: '', again: '' }); setStep('finish'); setBusy(false); return; }
+    if (reset || !r.account.hasPassword || !r.account.name || !r.account.phone) { setSigned(r); setF({ name: r.account.name, phone: r.account.phone, next: '', again: '' }); setStep('finish'); setBusy(false); return; }
     await goOn(r, next);
   };
   const sendCode = (why: 'first' | 'reset') => run(null, async () => { await accountApi.emailStart(email); setPurpose(why); setCode(''); setStep('code'); setBusy(false); });
@@ -76,20 +76,26 @@ export function EmailSignIn({ message = '', next = '' }: { message?: string; nex
   if (step === 'finish' && signed) {
     const reset = purpose === 'reset' && signed.account.hasPassword;
     const needName = !signed.account.name;
+    const needPhone = !signed.account.phone;
+    const needPassword = reset || !signed.account.hasPassword;
     const finish = (e: FormEvent) => run(e, async () => {
-      if (f.next !== f.again) throw new Error('Those passwords don’t match.');
-      if (needName) await accountApi.setName(f.name.trim());
-      await accountApi.setPassword(f.next);
-      await goOn({ ...signed, account: { ...signed.account, name: f.name.trim() || signed.account.name, hasPassword: true } }, next);
+      if (needPassword && f.next !== f.again) throw new Error('Those passwords don’t match.');
+      let r = signed;
+      if (needName || needPhone) r = { ...signed, ...(await accountApi.setProfile({ name: f.name.trim(), phone: f.phone })) };
+      if (needPassword) await accountApi.setPassword(f.next);
+      await goOn({ ...r, token: signed.token, account: { ...r.account, hasPassword: true } }, next);
     });
     return (
-      <AuthLayout title={reset ? 'Choose a new password' : 'Finish setting up'} subtitle={reset ? signed.account.email : 'Make a password so you can sign in quickly next time. You can always use an emailed link instead.'}>
+      <AuthLayout title={reset ? 'Choose a new password' : 'Your details'} subtitle={reset ? signed.account.email : 'So your church can reach you. You’ll also make a password for signing in quickly next time.'}>
         <form className="grid gap-4" onSubmit={finish}>
           {needName && <Field label="Full name" htmlFor="si-name"><Input id="si-name" autoComplete="name" maxLength={60} required autoFocus value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>}
-          <Field label="New password" htmlFor="si-new" hint="At least 8 characters, with a letter and a number.">
-            <Input id="si-new" type="password" autoComplete="new-password" required maxLength={72} autoFocus={!needName} value={f.next} onChange={(e) => setF({ ...f, next: e.target.value })} />
-          </Field>
-          <Field label="Password again" htmlFor="si-again"><Input id="si-again" type="password" autoComplete="new-password" required maxLength={72} value={f.again} onChange={(e) => setF({ ...f, again: e.target.value })} /></Field>
+          {needPhone && <Field label="Mobile number" htmlFor="si-phone"><Input id="si-phone" type="tel" inputMode="tel" autoComplete="tel-national" required placeholder="(555) 555-5555" autoFocus={!needName} value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></Field>}
+          {needPassword && <>
+            <Field label="New password" htmlFor="si-new" hint="At least 8 characters, with a letter and a number.">
+              <Input id="si-new" type="password" autoComplete="new-password" required maxLength={72} autoFocus={!needName && !needPhone} value={f.next} onChange={(e) => setF({ ...f, next: e.target.value })} />
+            </Field>
+            <Field label="Password again" htmlFor="si-again"><Input id="si-again" type="password" autoComplete="new-password" required maxLength={72} value={f.again} onChange={(e) => setF({ ...f, again: e.target.value })} /></Field>
+          </>}
           <ErrorText>{error}</ErrorText>
           <Button variant="primary" type="submit" disabled={busy}>{reset ? 'Save and sign in' : 'Save and continue'}</Button>
         </form>
