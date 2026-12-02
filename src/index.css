@@ -124,3 +124,6 @@
   li:nth-child(2n) > .team-tile { animation-delay: -2.5s; }
   .team-aura { animation: aurora 14s ease-in-out infinite; }
 }
+@keyframes cancel-glow { 0%, 100% { box-shadow: 0 4px 12px -4px rgb(225 29 72 / .6) } 50% { box-shadow: 0 6px 20px -2px rgb(225 29 72 / .9) } }
+.cancel-btn { box-shadow: 0 4px 12px -4px rgb(225 29 72 / .6); }
+@media (prefers-reduced-motion: no-preference) { .cancel-btn { animation: cancel-glow 2.2s ease-in-out infinite; } }
