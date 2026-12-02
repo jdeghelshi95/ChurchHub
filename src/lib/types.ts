@@ -66,6 +66,8 @@ export type LeaderData = {
   emails?: Record<string, string>;
   /** Volunteers asking to join a team (admins only). */
   teamRequests?: TeamRequest[];
+  /** Pastor and Finance Admin roles by person (admins only). */
+  extraRoles?: Record<string, string[]>;
 };
 
 export type MemberSlot = { name: string; me: boolean };
@@ -90,6 +92,8 @@ export type MemberData = {
   kids: string | null;
   band: string | null;
   myGroups: string[];
+  /** What else this person is, for their home screen. */
+  home?: { pastor: boolean; finance: boolean; cellLeader: boolean; parent: boolean };
   /** Every team at the church someone can serve on, and whether they're on it. */
   teams: { id: string; label: string; ministry: string; joined: boolean; requested?: boolean; roles?: string[] }[];
   guides: Record<string, Guide[]>;

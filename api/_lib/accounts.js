@@ -261,3 +261,17 @@ export async function ensureOwnerAdmin(account) {
     await linkMember(account.id, org.uuid, pid, account.email);
   });
 }
+
+/** Starts a family for a signed-in member who has none yet, so they can check their children in. */
+export async function startFamily(account) {
+  const [m] = await sq(`select m.church_id, m.family_id, c.legacy_id as org from memberships m join churches c on c.id = m.church_id where m.user_id = $1 and m.status = 'active'`, [account.id]);
+  if (!m) throw err(403, 'Join a church first.');
+  if (m.family_id) return m.org;
+  const org = await findOrg(m.org);
+  await forOrg(org, async () => {
+    const fid = randomBytes(6).toString('hex');
+    await write(famPath(fid), { id: fid, parent: account.name || account.email.split('@')[0], phone: account.phone || '', adults: [], kids: [], createdAt: new Date().toISOString(), madeBy: 'Started online' });
+    await sq(`update memberships set family_id = $2 where user_id = $1`, [account.id, await familyUuid(fid)]);
+  });
+  return m.org;
+}

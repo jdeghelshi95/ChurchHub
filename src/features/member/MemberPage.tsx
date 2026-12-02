@@ -3,7 +3,10 @@ import { Link, Navigate } from 'react-router';
 import { Badge } from '@/components/ui/Badge';
 import { Card, Empty } from '@/components/ui/Card';
 import { Segmented } from '@/components/ui/Segmented';
-import { SignOutIcon, TeamIcon } from '@/components/ui/icons';
+import { SignOutIcon, TeamIcon, UserIcon } from '@/components/ui/icons';
+import { parentToken } from '@/lib/session';
+import { accountApi, type Entered } from '@/features/account/accountApi';
+import { memberToken } from '@/lib/storage';
 import { ThemePicker } from '@/components/ThemePicker';
 import { dayName } from '@/lib/dates';
 import { today } from '@/lib/dates';
@@ -23,11 +26,13 @@ import { ServingTeams } from './components/ServingTeams';
 /** The volunteer's home: their dates, the lineup, days they can serve, and guides. */
 export function MemberPage() {
   const { data, token, loading, signOut, message } = useMember();
-  const [tab, setTab] = useState<'schedule' | 'serving' | 'guides'>('schedule');
-  // Someone not on any team yet starts on Serving, to pick their teams.
-  const noTeams = !!data && !data.teams?.some((t) => t.joined);
+  const [tab, setTab] = useState<Tab>('home');
+  // Schedules and guides stay hidden until someone is on a team.
+  const onTeam = !!data && (data.teams?.some((t) => t.joined) || data.months.some((m) => m.services.some((s) => Object.values(s.slots).some((v) => v.me))));
+  // Someone new, not on any team yet, starts on Serving to pick their teams.
   const [opened, setOpened] = useState(false);
-  useEffect(() => { if (data && !opened) { setOpened(true); if (noTeams) setTab('serving'); } }, [data, opened, noTeams]);
+  useEffect(() => { if (data && !opened) { setOpened(true); if (!onTeam && !data.home?.parent && !data.teams?.some((t) => t.requested)) setTab('serving'); } }, [data, opened, onTeam]);
+  useEffect(() => { if (!onTeam && (tab === 'schedule' || tab === 'guides')) setTab('home'); }, [onTeam, tab]);
   // Signed out, the home page explains ChurchOps; a sign-in that just expired goes straight back to signing in.
   if (!token || (!data && !loading)) return message ? <GoSignIn message={message} /> : <HomePage />;
   if (!data) return <Loading />;
@@ -41,7 +46,7 @@ export function MemberPage() {
     <div className="mx-auto grid max-w-3xl gap-5 px-4 pt-4 pb-16">
       <header className="flex items-center gap-3">
         <div className="min-w-0 flex-1">
-          <p className="text-xs font-medium text-gray-500 dark:text-gray-400">My schedule</p>
+          <p className="text-xs font-medium text-gray-500 dark:text-gray-400">{[data.access === 'admin' ? 'Admin' : data.access ? 'Supervisor' : '', data.home?.pastor ? 'Pastor' : '', data.home?.finance ? 'Finance Admin' : '', data.home?.cellLeader ? 'Cell Leader' : '', onTeam ? 'Volunteer' : '', data.home?.parent ? 'Parent' : ''].filter(Boolean).join(' · ') || 'Member'}</p>
           <h1 className="truncate text-xl font-semibold tracking-tight text-gray-900 dark:text-white">{data.me.name}</h1>
         </div>
         <ThemePicker save={(t) => memberApi.setTheme(token, t)} />
@@ -57,10 +62,16 @@ export function MemberPage() {
       )}
 
 
-      <Segmented label="View" value={tab} onChange={setTab} options={[{ value: 'schedule', label: 'My schedule' }, { value: 'serving', label: 'Serving' }, { value: 'guides', label: 'Guides' }]} />
+      <Segmented label="View" value={tab} onChange={setTab} options={[{ value: 'home', label: 'Home' }, ...(onTeam ? [{ value: 'schedule' as Tab, label: 'My schedule' }] : []), { value: 'serving', label: 'Serving' }, ...(onTeam ? [{ value: 'guides' as Tab, label: 'Guides' }] : []), { value: 'profile', label: 'Profile' }]} />
 
       <div key={tab} className="stagger grid gap-5">
-        {tab === 'serving' ? <ServingTeams /> : tab === 'guides' ? <MyGuides /> : (
+        {tab === 'home' ? <HomeTab next={upcoming[0]} onTeam={onTeam} go={setTab} /> : tab === 'profile' ? (
+          <>
+            <Card title={data.me.name} description="Your sign-in and details." />
+            <ShirtPicker />
+            <PasswordCard />
+          </>
+        ) : tab === 'serving' ? <ServingTeams /> : tab === 'guides' ? <MyGuides /> : (
           <>
             {!data.shirt && <ShirtPicker />}
             {data.other.length > 0 && (
@@ -82,12 +93,70 @@ export function MemberPage() {
               </>
             )}
             <AvailabilityCalendar />
-            {data.shirt && <ShirtPicker />}
-            <PasswordCard />
           </>
         )}
       </div>
     </div>
+  );
+}
+
+/** Saves the family's sign-in from a fresh "enter" without disturbing the volunteer sign-in already here. */
+function openChurchKeepingMember(e: Entered) {
+  if (e.parentToken) parentToken.set(e.parentToken);
+  if (e.token) memberToken.set(e.token);
+}
+
+type Tab = 'home' | 'schedule' | 'serving' | 'guides' | 'profile';
+
+/** The home screen: only what applies to this person. Kids check-in first, then serving, giving and profile. */
+function HomeTab({ next, onTeam, go }: { next?: { date: string; role: string }; onTeam: boolean; go: (t: Tab) => void }) {
+  const { data } = useMember();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  if (!data) return null;
+  const isParent = !!parentToken.get();
+  // Kids check-in: a parent goes straight in; anyone else starts their family first.
+  const kids = async () => {
+    if (isParent) return location.assign('/parent');
+    setBusy(true);
+    try { openChurchKeepingMember(await accountApi.startFamily()); location.assign('/parent'); } catch (e) { setError((e as Error).message); setBusy(false); }
+  };
+  const tile = 'flex items-center gap-4 rounded-2xl bg-white p-4 text-left shadow-sm ring-1 ring-gray-900/5 transition hover:shadow-md dark:bg-gray-900 dark:ring-white/10';
+  return (
+    <>
+      <button type="button" disabled={busy} onClick={kids} className="group relative flex items-center gap-4 overflow-hidden rounded-3xl bg-linear-to-br from-pink-500 to-rose-600 p-5 text-left text-white shadow-lg shadow-rose-500/30 transition active:scale-[.98] disabled:opacity-70">
+        <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-white/20"><TeamIcon team="kids" className="size-8" /></span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-lg font-semibold">Kids check-in</span>
+          <span className="block text-sm text-white/85">{isParent ? 'Check your children in and see their pickup pass.' : 'Add your children to check them in.'}</span>
+        </span>
+        <span aria-hidden="true" className="text-2xl transition group-hover:translate-x-1">→</span>
+      </button>
+      {error && <p role="alert" className="text-sm font-medium text-rose-600">{error}</p>}
+      {onTeam ? (
+        <button type="button" onClick={() => go('schedule')} className={tile}>
+          <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-accent-100 text-accent-700 dark:bg-accent-400/15 dark:text-accent-300"><TeamIcon team="production" className="size-6" /></span>
+          <span className="min-w-0 flex-1"><span className="block font-semibold text-gray-900 dark:text-white">My schedule</span>
+            <span className="block text-sm text-gray-500 dark:text-gray-400">{next ? `Next: ${dayName(next.date)} · ${next.role}` : 'No upcoming dates.'}</span></span>
+        </button>
+      ) : (
+        <button type="button" onClick={() => go('serving')} className={tile}>
+          <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-accent-100 text-accent-700 dark:bg-accent-400/15 dark:text-accent-300"><TeamIcon team="production" className="size-6" /></span>
+          <span className="min-w-0 flex-1"><span className="block font-semibold text-gray-900 dark:text-white">Serve on a team</span>
+            <span className="block text-sm text-gray-500 dark:text-gray-400">{data.teams?.some((t) => t.requested) ? 'Your request is waiting for a leader.' : 'Ask to join a team. Your schedule and guides appear once you’re on one.'}</span></span>
+        </button>
+      )}
+      <div className={`${tile} opacity-80`}>
+        <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-emerald-100 text-xl dark:bg-emerald-400/15">💝</span>
+        <span className="min-w-0 flex-1"><span className="block font-semibold text-gray-900 dark:text-white">Giving</span>
+          <span className="block text-sm text-gray-500 dark:text-gray-400">Coming soon: give online and see your giving history.</span></span>
+      </div>
+      <button type="button" onClick={() => go('profile')} className={tile}>
+        <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-gray-100 text-gray-600 dark:bg-white/10 dark:text-gray-300"><UserIcon className="size-6" /></span>
+        <span className="min-w-0 flex-1"><span className="block font-semibold text-gray-900 dark:text-white">My profile</span>
+          <span className="block text-sm text-gray-500 dark:text-gray-400">Password and details.</span></span>
+      </button>
+    </>
   );
 }
 

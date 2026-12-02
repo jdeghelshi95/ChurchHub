@@ -4,7 +4,7 @@ import { route, tokenId, tokenValid, searchOrgs, findOrg, forOrg, orgCard, creat
 import { TIERS } from '../shared/tiers.js';
 import { stateCode } from './_lib/places.js';
 import { cleanEmail, sendCode, checkCode, checkLink, checkPassword, setPassword } from './_lib/emailAuth.js';
-import { readAccount, accountFor, accountToken, setAccountName, setProfile, syncMember, accountView, requestJoin, cancelJoin, enterOrg, ensureOwnerAdmin, setRecordEmail } from './_lib/accounts.js';
+import { readAccount, accountFor, accountToken, setAccountName, setProfile, syncMember, accountView, requestJoin, cancelJoin, enterOrg, ensureOwnerAdmin, setRecordEmail, startFamily } from './_lib/accounts.js';
 
 const bad = (res, status, error) => res.status(status).json({ error });
 const text = (v, max) => String(v ?? '').trim().slice(0, max);
@@ -120,6 +120,7 @@ async function handle(req, res, body) {
   }
 
   if (action === 'enter') return res.json(await enterOrg(a, String(body.org || '')));
+  if (action === 'startFamily') return res.json(await enterOrg(a, await startFamily(a)));
 
   // A church signing up: it starts with the chosen subscription, waiting for billing to be set up, and the person
   // signing it up becomes its first admin.

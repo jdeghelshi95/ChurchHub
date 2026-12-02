@@ -29,6 +29,7 @@ export const accountApi = {
   requestJoin: (org: string, as: 'volunteer' | 'parent') => signed<AccountView>({ action: 'requestJoin', org, as }),
   cancelJoin: (org: string) => signed<AccountView>({ action: 'cancelJoin', org }),
   enter: (org: string) => signed<Entered>({ action: 'enter', org }),
+  startFamily: () => signed<Entered>({ action: 'startFamily' }),
 };
 
 /** "718 Central Ave, Plainfield, NJ 07060" */

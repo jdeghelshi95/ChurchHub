@@ -43,7 +43,7 @@ export function PeoplePage() {
         </div>
         <div className="-mx-4 mt-4 overflow-x-auto sm:-mx-6">
           <table className="relative min-w-full divide-y divide-gray-300 dark:divide-white/15">
-            <thead><tr className="text-left text-sm font-semibold text-gray-900 dark:text-white">{['Last name', 'First name', 'Sign-in email', 'Mobile', 'Access', 'Roles', ''].map((h, i) => <th key={i} scope="col" className="px-3 py-3.5 first:pl-4 last:pr-4 sm:first:pl-6 sm:last:pr-6">{h}</th>)}</tr></thead>
+            <thead><tr className="text-left text-sm font-semibold text-gray-900 dark:text-white">{['Last name', 'First name', 'Sign-in email', 'Mobile', 'Access', 'Also', 'Roles', ''].map((h, i) => <th key={i} scope="col" className="px-3 py-3.5 first:pl-4 last:pr-4 sm:first:pl-6 sm:last:pr-6">{h}</th>)}</tr></thead>
             <tbody className="divide-y divide-gray-200 dark:divide-white/10">
               {rows.map((p) => (
                 <tr key={p.id} className="align-middle">
@@ -59,6 +59,18 @@ export function PeoplePage() {
                     <Select aria-label={`Access for ${p.name}`} className="min-h-9 w-36 py-1.5" value={p.access || ''} onChange={(e) => act({ action: 'setPerson', personId: p.id, access: e.target.value }, 'Access updated.')}>
                       <option value="">Volunteer</option><option value="supervisor">Supervisor</option><option value="admin">Admin</option>
                     </Select>
+                  </td>
+                  <td className="px-3 py-4 text-sm whitespace-nowrap text-gray-700 dark:text-gray-300">
+                    {([['pastor', 'Pastor'], ['finance_admin', 'Finance']] as const).map(([id, label]) => {
+                      const has = (data.extraRoles?.[p.id] || []).includes(id);
+                      return (
+                        <label key={id} className="mr-3 inline-flex items-center gap-1.5">
+                          <input type="checkbox" className="size-4 rounded border-gray-300 text-accent-600" checked={has} aria-label={`${label} role for ${p.name}`}
+                            onChange={() => act({ action: 'setRoles', personId: p.id, roles: has ? (data.extraRoles?.[p.id] || []).filter((r) => r !== id) : [...(data.extraRoles?.[p.id] || []), id] }, `${p.name} ${has ? 'is no longer' : 'is now'} ${label === 'Pastor' ? 'a Pastor' : 'a Finance Admin'}.`)} />
+                          {label}
+                        </label>
+                      );
+                    })}
                   </td>
                   <td className="px-3 py-4 text-sm text-gray-500 dark:text-gray-400"><div className="flex min-w-48 flex-wrap gap-1">{Object.keys(p.roles).map((g) => <GroupTag key={g} group={g} />)}</div></td>
                   <td className="px-3 py-4 text-sm text-gray-500 dark:text-gray-400 pr-4 whitespace-nowrap sm:pr-6"><ConfirmButton variant="link" className="text-rose-600 dark:text-rose-400" confirmLabel="Tap again to remove" onConfirm={() => act({ action: 'removePerson', personId: p.id }, 'Removed. Their upcoming dates were reassigned.')}>Remove</ConfirmButton></td>
