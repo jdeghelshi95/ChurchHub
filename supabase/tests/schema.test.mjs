@@ -195,4 +195,31 @@ await test('kids slots are per room, and a person fills one slot per service', a
   await assert.rejects(db.query(slot, [A.id, kids.id, A.ev, A.users.admin.member, A.room]));
 });
 
+await test('cell leaders see their own cell; other members and other cells stay private', async () => {
+  const cell = await one(`insert into cells (church_id, name) values ($1, 'North') returning id`, [A.id]);
+  const other = await one(`insert into cells (church_id, name) values ($1, 'South') returning id`, [A.id]);
+  await db.query(`insert into cell_members (church_id, cell_id, member_id, role) values ($1, $2, $3, 'leader'), ($1, $2, $4, 'member')`, [A.id, cell.id, A.users.volunteer.member, A.users.member.member]);
+  await db.query(`insert into cell_members (church_id, cell_id, member_id) values ($1, $2, $3)`, [A.id, other.id, A.users.admin.member]);
+  const leader = await as(A.users.volunteer.user, () => db.query(`select member_id from cell_members`));
+  assert.equal(leader.rows.length, 2);
+  const plain = await as(A.users.member.user, () => db.query(`select member_id from cell_members`));
+  assert.deepEqual(plain.rows.map((r) => r.member_id), [A.users.member.member]);
+  await as(A.users.volunteer.user, () => db.query(`insert into cell_reports (church_id, cell_id, week_of, guests, offering_cents) values ($1, $2, current_date, 2, 4500)`, [A.id, cell.id]));
+  await assert.rejects(as(A.users.volunteer.user, () => db.query(`insert into cell_reports (church_id, cell_id, week_of) values ($1, $2, current_date)`, [A.id, other.id])));
+  await db.query(`insert into milestones (church_id, member_id, kind, on_date) values ($1, $2, 'baptism', current_date)`, [A.id, A.users.member.member]);
+  assert.equal((await as(A.users.volunteer.user, () => db.query(`select kind from milestones`))).rows.length, 1);
+  assert.equal((await as(B.users.admin.user, () => db.query(`select kind from milestones`))).rows.length, 0);
+});
+
+await test('follow-up notes are hidden from the member; giving opens to Finance Admins only', async () => {
+  await as(A.users.volunteer.user, () => db.query(`insert into follow_up_notes (church_id, member_id, author_id, method, note) values ($1, $2, $3, 'called', 'Left a voicemail')`, [A.id, A.users.member.member, A.users.volunteer.member]));
+  assert.equal((await as(A.users.member.user, () => db.query(`select * from follow_up_notes`))).rows.length, 0);
+  assert.equal((await as(A.users.volunteer.user, () => db.query(`select * from donations`))).rows.length, 0);
+  await db.query(`insert into member_roles (church_id, member_id, role) values ($1, $2, 'finance_admin')`, [A.id, A.users.volunteer.member]);
+  assert.equal((await as(A.users.volunteer.user, () => db.query(`select * from donations`))).rows.length, 1);
+  await db.query(`insert into notifications (church_id, recipient_id, about_id, kind, body) values ($1, $2, $3, 'absent', 'x')`, [A.id, A.users.volunteer.member, A.users.member.member]);
+  assert.equal((await as(A.users.member.user, () => db.query(`select * from notifications`))).rows.length, 0);
+  assert.equal((await as(A.users.volunteer.user, () => db.query(`select * from notifications`))).rows.length, 1);
+});
+
 console.log(`\n${passed} passed`);
