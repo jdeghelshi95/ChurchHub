@@ -13,6 +13,7 @@ import { key } from '@/lib/roles';
 import { EmailSignIn, GoSignIn } from '@/features/auth/EmailSignIn';
 import { storage } from '@/lib/storage';
 import { HomePage } from '@/features/home/HomePage';
+import { FamilyRequests } from './components/FamilyCard';
 import { ChurchCalendar, NextService, Skeleton, UpcomingEvents, WeeklySchedule } from './ChurchHome';
 import { t } from '@/lib/strings';
 import { AppIcon } from '@/components/ui/AppIcon';
@@ -116,6 +117,7 @@ function HomeTab({ next, onTeam, go }: { next?: { date: string; role: string }; 
   const home = data.churchHome;
   return (
     <>
+      <FamilyRequests />
       {home ? <NextService home={home} /> : <Skeleton rows={1} />}
       <h2 className="-mb-2 text-sm font-semibold text-gray-500 dark:text-gray-400">{t.forYou}</h2>
       <button type="button" disabled={busy} onClick={kids} className="group relative flex items-center gap-4 overflow-hidden rounded-3xl bg-linear-to-br from-pink-500 to-rose-600 p-5 text-left text-white shadow-lg shadow-rose-500/30 transition active:scale-[.98] disabled:opacity-70">

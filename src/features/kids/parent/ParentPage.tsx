@@ -1,5 +1,5 @@
 import { signOutEverywhere } from '@/lib/session';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, Empty } from '@/components/ui/Card';
@@ -40,7 +40,12 @@ export function ParentPage() {
   }, [starting]);
 
   const receive = (d: ParentData) => { if (d.family.theme) applyTheme(d.family.theme); setData(d); };
-  const signOut = useCallback((msg = '') => { signOutEverywhere(); setToken(null); setData(null); setMessage(msg); }, []);
+  // A family that was joined to another has a new pass: fetch it once before giving up and signing out.
+  const renewed = useRef(false);
+  const signOut = useCallback((msg = '') => {
+    if (memberToken.get() && !renewed.current) { renewed.current = true; parentToken.clear(); setToken(null); setData(null); setStarting(true); return; }
+    signOutEverywhere(); setToken(null); setData(null); setMessage(msg);
+  }, []);
   const act = useCallback(async (body: { action: string } & Record<string, unknown>, done?: string) => {
     try {
       receive(await parentApi.act(body));

@@ -4,6 +4,7 @@ import { Card } from '@/components/ui/Card';
 import { ThemePicker } from '@/components/ThemePicker';
 import { t } from '@/lib/strings';
 import { Skeleton } from './ChurchHome';
+import { FamilyCard } from './components/FamilyCard';
 import { EncounterSignUp, GrowthPath, MyDetails } from './components/GrowthCards';
 import { PasswordCard, ShirtPicker } from './components/ProfileCards';
 import { useMember } from './MemberContext';
@@ -26,6 +27,7 @@ export function ProfilePage() {
         </div>
         <ThemePicker save={(theme) => memberApi.setTheme(token, theme)} />
       </header>
+      <FamilyCard />
       <GrowthPath />
       <EncounterSignUp />
       <Card title="Serving teams" aside={<Link to="/?tab=serving" className="text-sm font-semibold text-accent-600 dark:text-accent-300">{teams.length ? 'Change' : 'Join a team'}</Link>}>

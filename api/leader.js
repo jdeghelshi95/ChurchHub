@@ -9,6 +9,7 @@ import { cleanEmail } from './_lib/emailAuth.js';
 import { careBoard, assignLeader, addNote, setRules, setExpected } from './_lib/attendance.js';
 import { cellsBoard, saveCell, removeCell, setCellMember, saveSermon } from './_lib/cells.js';
 import { audit, auditTrail } from './_lib/giving.js';
+import { familiesBoard, adminLink, adminUnlink, mergePeople } from './_lib/family.js';
 import { serviceTimes, churchEvents, saveServiceTime, removeServiceTime, saveEvent, removeEvent } from './_lib/churchHome.js';
 import { extraRoles, setExtraRoles, growthBoard, setMilestone, saveEncounter, removeEncounter, joinEncounter, encounterAttended } from './_lib/care.js';
 import { pending as pendingTeams, decide as decideTeam, isTeam, serving as servesOn, TEAM_LIST } from './_lib/teamRequests.js';
@@ -298,6 +299,16 @@ export default route(async (req, res, body) => {
     if (!people.some((p) => p.id === personId)) return res.status(404).json({ error: 'Volunteer not found.' });
     if (body.size && !SHIRT_SIZES.includes(body.size)) return res.status(400).json({ error: 'That size isn\u2019t available.' });
     await updateJson('shirts.json', (s) => { if (body.size) s[personId] = body.size; else delete s[personId]; });
+  } else if (action === 'linkFamily') {
+    await adminLink(personId, String(body.toPersonId || ''), String(body.relation || ''));
+  } else if (action === 'unlinkFamily') {
+    await adminUnlink(personId);
+  } else if (action === 'mergePeople') {
+    await mergePeople(String(body.keepId || ''), String(body.mergeId || ''), people.find((p) => p.id === tokenId(req.headers['x-member-token']))?.name || 'Admin');
+    // What's sent back was read before the merge: drop the merged profile and point the schedule at the kept one.
+    const at = people.findIndex((p) => p.id === body.mergeId);
+    if (at >= 0) people.splice(at, 1);
+    Object.assign(months, JSON.parse(JSON.stringify(months).replaceAll(`"${body.mergeId}"`, `"${body.keepId}"`)));
   } else if (action === 'resetPin') {
     if (!people.some((p) => p.id === personId)) return res.status(404).json({ error: 'Volunteer not found.' });
     await write(pinPath(personId), {});
@@ -319,5 +330,5 @@ export default route(async (req, res, body) => {
     kids: (kidsSchedule?.services || []).map((s) => ({ date: s.date, title: s.title || '', slots: s.slots.map((x) => ({ label: x.label, personId: x.personId })) })),
     band: (bandSets?.items || []).map((s) => ({ date: s.date, title: s.title || '', players: s.players, songs: s.songs.length })),
   };
-  res.json({ ...extra, org: { ...orgCard(currentOrg()), status: currentOrg().status, tier: currentOrg().tier, requestedTier: currentOrg().requestedTier || '' }, joins: level === 'admin' ? await pendingJoins() : [], emails: level === 'admin' ? (await recordEmails()).people : {}, teamRequests: level === 'admin' ? await pendingTeams() : [], extraRoles: level === 'admin' ? await extraRoles() : {}, care: level === 'admin' ? await careBoard() : null, cells: level === 'admin' ? await cellsBoard() : null, audit: level === 'admin' ? await auditTrail(100) : [], serviceTimes: await serviceTimes(), churchEvents: await churchEvents(100, true), growth: level === 'admin' ? { ...(await growthBoard()), serving: people.filter((p) => TEAM_LIST.some((t) => servesOn(p, t.id).length)).map((p) => p.id) } : null, textCodes: codesOn(), level, busy, ministries, kidsRole: people.find((p) => p.id === tokenId(req.headers['x-member-token']))?.kids?.role || null, people: shown, months, answers, off, on, pinSet, attendance: attendance || {}, swaps: swaps?.items || [], guides: guides || {}, shirtsOff: !!settings?.shirtsOff, shirts: level === 'admin' ? shirts || {} : {} });
+  res.json({ ...extra, org: { ...orgCard(currentOrg()), status: currentOrg().status, tier: currentOrg().tier, requestedTier: currentOrg().requestedTier || '' }, joins: level === 'admin' ? await pendingJoins() : [], emails: level === 'admin' ? (await recordEmails()).people : {}, teamRequests: level === 'admin' ? await pendingTeams() : [], extraRoles: level === 'admin' ? await extraRoles() : {}, care: level === 'admin' ? await careBoard() : null, cells: level === 'admin' ? await cellsBoard() : null, audit: level === 'admin' ? await auditTrail(100) : [], families: level === 'admin' ? await familiesBoard() : null, serviceTimes: await serviceTimes(), churchEvents: await churchEvents(100, true), growth: level === 'admin' ? { ...(await growthBoard()), serving: people.filter((p) => TEAM_LIST.some((t) => servesOn(p, t.id).length)).map((p) => p.id) } : null, textCodes: codesOn(), level, busy, ministries, kidsRole: people.find((p) => p.id === tokenId(req.headers['x-member-token']))?.kids?.role || null, people: shown, months, answers, off, on, pinSet, attendance: attendance || {}, swaps: swaps?.items || [], guides: guides || {}, shirtsOff: !!settings?.shirtsOff, shirts: level === 'admin' ? shirts || {} : {} });
 });

@@ -8,6 +8,7 @@ import { markableDates, roster, mark, finish, notificationsFor, readNotification
 import { panel, saveReport, leaderNote } from './_lib/cells.js';
 import { givingFor, giveOnline, financeBoard, recordGift, voidGift, connectStart, connectCheck, audit } from './_lib/giving.js';
 import { churchHome } from './_lib/churchHome.js';
+import { myFamily, addChild, searchMembers, requestLink, inviteLink, respondLink, cancelLink } from './_lib/family.js';
 import { myRoles, profileOf, saveProfile, joinEncounter, setMilestone } from './_lib/care.js';
 import { codesOn, startCheck, startNeedingPhone, sendToNew, resend, checkCode } from './_lib/textCode.js';
 
@@ -255,6 +256,13 @@ export default route(async (req, res, body) => {
   // Someone marking a step they've already done (or taking that back).
   if (action === 'myStep') await setMilestone(me.id, String(body.kind || ''), body.done ? 'completed' : '', String(body.date || ''));
   if (action === 'encounter') await joinEncounter(me.id, String(body.event || ''), !!body.going);
+  // My Family: children, and asking another adult to join. A request changes nothing until it's accepted.
+  if (action === 'familySearch') return res.json({ people: await searchMembers(me.id, body.q) });
+  if (action === 'familyAddChild') await addChild(me.id, body);
+  if (action === 'familyRequest') await requestLink(me.id, String(body.personId || ''), String(body.relation || ''));
+  if (action === 'familyInvite') await inviteLink(me.id, body.email, String(body.relation || ''), origin);
+  if (action === 'familyRespond') await respondLink(me.id, body.id, !!body.accept);
+  if (action === 'familyCancel') await cancelLink(me.id, body.id);
 
   const out = schedule(me, people, months, answers, off, await readOn(me.id), await read('guides.json'), await shirtInfo(me), await myOtherDates(me.id));
   out.teams = teamsFor(me, await requestedBy(me.id));
@@ -263,6 +271,7 @@ export default route(async (req, res, body) => {
   out.home.canMark = (await markableDates(me, out.home)).length > 0;
   out.notifications = await notificationsFor(me.id);
   out.churchHome = await churchHome();
+  out.family = await myFamily(me.id);
   out.profile = await profileOf(me.id, out.teams.some((t) => t.joined));
   res.json(out);
 });

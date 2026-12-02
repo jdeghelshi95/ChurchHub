@@ -30,5 +30,11 @@ export const memberApi = {
   voidGift: (token: string, id: string) => call<FinanceBoard>({ action: 'voidGift', token, id }),
   connectStart: (token: string) => call<{ url: string }>({ action: 'connectStart', token }),
   connectCheck: (token: string) => call<FinanceBoard>({ action: 'connectCheck', token }),
+  familySearch: (token: string, q: string) => call<{ people: { id: string; name: string }[] }>({ action: 'familySearch', token, q }),
+  familyAddChild: (token: string, c: { name: string; birth: string; allergies: string }) => call<MemberData>({ action: 'familyAddChild', token, ...c }),
+  familyRequest: (token: string, personId: string, relation: string) => call<MemberData>({ action: 'familyRequest', token, personId, relation }),
+  familyInvite: (token: string, email: string, relation: string) => call<MemberData>({ action: 'familyInvite', token, email, relation }),
+  familyRespond: (token: string, id: string, accept: boolean) => call<MemberData>({ action: 'familyRespond', token, id, accept }),
+  familyCancel: (token: string, id: string) => call<MemberData>({ action: 'familyCancel', token, id }),
   cancelTeam: (token: string, team: string) => call<MemberData>({ action: 'cancelTeam', token, team }),
 };

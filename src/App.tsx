@@ -22,6 +22,7 @@ import { CellsPage } from '@/features/leader/pages/CellsPage';
 import { LeadPage } from '@/features/member/LeadPage';
 import { FinancePage, GivingPage } from '@/features/member/GivingPages';
 import { ActivityPage } from '@/features/leader/pages/ActivityPage';
+import { LeaderFamiliesPage } from '@/features/leader/pages/LeaderFamiliesPage';
 import { ServicesPage } from '@/features/leader/pages/ServicesPage';
 import { ProfilePage as MyProfilePage } from '@/features/member/ProfilePage';
 import { EventsPage } from '@/features/member/ChurchHome';
@@ -99,6 +100,7 @@ export function App() {
               <Route path="directory" element={<DirectoryPage />} />
               <Route path="cells" element={<CellsPage />} />
               <Route path="activity" element={<ActivityPage />} />
+              <Route path="families" element={<LeaderFamiliesPage />} />
               <Route path="services" element={<ServicesPage />} />
               <Route path="shirts" element={<ShirtsPage />} />
               <Route path="church" element={<ChurchSettingsPage />} />

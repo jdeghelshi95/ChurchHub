@@ -69,6 +69,8 @@ export type LeaderData = {
   serviceTimes?: ServiceTime[];
   churchEvents?: ChurchEvent[];
   /** The most recent changes made by admins (admins only). */
+  /** Households, waiting requests, likely duplicate profiles and past merges (admins only). */
+  families?: FamiliesBoard | null;
   audit?: { by: string; action: string; entity: string; id: string; detail: Record<string, unknown>; at: string }[];
   /** Cells, their weekly reports and the sermons (admins only). */
   cells?: CellsBoard | null;
@@ -109,6 +111,8 @@ export type MemberData = {
   /** What else this person is, for their home screen. */
   home?: { pastor: boolean; finance: boolean; cellLeader: boolean; parent: boolean; canMark?: boolean };
   notifications?: { id: string; kind: string; body: string; at: string; unread: boolean }[];
+  /** Their household, and family requests waiting either way. */
+  family?: MyFamily | null;
   /** Every team at the church someone can serve on, and whether they're on it. */
   teams: { id: string; label: string; ministry: string; joined: boolean; requested?: boolean; roles?: string[] }[];
   guides: Record<string, Guide[]>;
@@ -166,3 +170,17 @@ export type FinanceBoard = { online: OnlineGiving; funds: string[]; gifts: Gift[
 export type ServiceTime = { id: string; name: string; day: number; start: string; end: string; language: string; location: string };
 export type ChurchEvent = { id: string; title: string; date: string; time: string; end: string; location: string; description: string; image: string };
 export type ChurchHome = { church: { id: string; name: string; address: string; city: string; state: string; zip: string; timezone: string }; services: ServiceTime[]; events: ChurchEvent[] };
+
+export type MyFamily = {
+  name: string;
+  adults: { id: string; name: string; relation: string; me: boolean; linked: boolean }[];
+  kids: { id: string; name: string; birth: string }[];
+  incoming: { id: string; from: string; relation: string }[];
+  outgoing: { id: string; to: string; relation: string }[];
+};
+export type FamiliesBoard = {
+  families: { id: string; name: string; adults: { name: string; relation: string; personId: string }[]; kids: string[] }[];
+  pending: { id: string; from: string; to: string; relation: string; at: string }[];
+  duplicates: { a: string; b: string; why: string }[];
+  merges: { kept: string; merged: string; by: string; at: string }[];
+};
