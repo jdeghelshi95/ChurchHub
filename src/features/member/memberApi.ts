@@ -13,5 +13,7 @@ export const memberApi = {
   setTheme: (token: string, theme: string) => call<{ theme: string }>({ action: 'setTheme', token, theme }),
   joinTeam: (token: string, team: string) => call<MemberData>({ action: 'joinTeam', token, team }),
   leaveTeam: (token: string, team: string) => call<MemberData>({ action: 'leaveTeam', token, team }),
+  saveProfile: (token: string, p: { birthdate: string; address: string; city: string; state: string; zip: string }) => call<MemberData>({ action: 'saveProfile', token, ...p }),
+  encounter: (token: string, event: string, going: boolean) => call<MemberData>({ action: 'encounter', token, event, going }),
   cancelTeam: (token: string, team: string) => call<MemberData>({ action: 'cancelTeam', token, team }),
 };

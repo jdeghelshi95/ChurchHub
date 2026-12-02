@@ -15,6 +15,7 @@ import { GuidesPage } from '@/features/leader/pages/GuidesPage';
 import { VolunteersPage } from '@/features/leader/pages/VolunteersPage';
 import { RolesPage } from '@/features/leader/pages/RolesPage';
 import { PeoplePage } from '@/features/leader/pages/PeoplePage';
+import { GrowthPage } from '@/features/leader/pages/GrowthPage';
 import { ShirtsPage } from '@/features/leader/pages/ShirtsPage';
 import { ChurchSettingsPage } from '@/features/leader/pages/ChurchSettingsPage';
 import { ParentPage } from '@/features/kids/parent/ParentPage';
@@ -75,6 +76,7 @@ export function App() {
               <Route path="volunteers/:id?" element={<VolunteersPage />} />
               <Route path="roles" element={<RolesPage />} />
               <Route path="people" element={<PeoplePage />} />
+              <Route path="growth" element={<GrowthPage />} />
               <Route path="shirts" element={<ShirtsPage />} />
               <Route path="church" element={<ChurchSettingsPage />} />
             </Route>

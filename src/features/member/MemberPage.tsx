@@ -5,6 +5,7 @@ import { Card, Empty } from '@/components/ui/Card';
 import { Segmented } from '@/components/ui/Segmented';
 import { SignOutIcon, TeamIcon, UserIcon } from '@/components/ui/icons';
 import { parentToken } from '@/lib/session';
+import { EncounterSignUp, GrowthPath, MyDetails } from './components/GrowthCards';
 import { accountApi, type Entered } from '@/features/account/accountApi';
 import { memberToken } from '@/lib/storage';
 import { ThemePicker } from '@/components/ThemePicker';
@@ -67,7 +68,9 @@ export function MemberPage() {
       <div key={tab} className="stagger grid gap-5">
         {tab === 'home' ? <HomeTab next={upcoming[0]} onTeam={onTeam} go={setTab} /> : tab === 'profile' ? (
           <>
-            <Card title={data.me.name} description="Your sign-in and details." />
+            <GrowthPath />
+            <EncounterSignUp />
+            <MyDetails />
             <ShirtPicker />
             <PasswordCard />
           </>

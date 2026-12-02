@@ -66,6 +66,8 @@ export type LeaderData = {
   emails?: Record<string, string>;
   /** Volunteers asking to join a team (admins only). */
   teamRequests?: TeamRequest[];
+  /** Everyone's growth steps and the Encounter retreats (admins only). */
+  growth?: GrowthBoard | null;
   /** Pastor and Finance Admin roles by person (admins only). */
   extraRoles?: Record<string, string[]>;
 };
@@ -92,6 +94,8 @@ export type MemberData = {
   kids: string | null;
   band: string | null;
   myGroups: string[];
+  /** Their own details, growth path and retreats to sign up for. */
+  profile?: MyProfile | null;
   /** What else this person is, for their home screen. */
   home?: { pastor: boolean; finance: boolean; cellLeader: boolean; parent: boolean };
   /** Every team at the church someone can serve on, and whether they're on it. */
@@ -101,4 +105,16 @@ export type MemberData = {
   shirt: string;
   /** Date → time (ms) after which "can't serve" can no longer be chosen. */
   closeAt: Record<string, number>;
+};
+
+/** One step on the growth path. Status '' means not yet. */
+export type GrowthStep = { id: string; label: string; status: '' | 'registered' | 'completed'; date: string };
+export type Encounter = { id: string; name: string; startsOn: string; endsOn: string; location: string; capacity: number; taken: number; mine: boolean };
+export type MyProfile = { birthdate: string; address: string; city: string; state: string; zip: string; growth: GrowthStep[]; encounters: Encounter[] };
+export type GrowthBoard = {
+  marks: Record<string, Record<string, { status: 'registered' | 'completed'; date: string }>>;
+  cellLeaders: string[];
+  /** Everyone on at least one team. */
+  serving: string[];
+  encounters: (Encounter & { people: { id: string; attended: boolean }[] })[];
 };

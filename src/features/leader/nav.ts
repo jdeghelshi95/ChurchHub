@@ -27,6 +27,7 @@ export const NAV: NavSection[] = [
       { path: 'volunteers', label: 'Volunteers', adminOnly: true },
       { path: 'roles', label: 'Roles', adminOnly: true },
       { path: 'people', label: 'People', adminOnly: true },
+      { path: 'growth', label: 'Growth & Encounter', adminOnly: true },
       { path: 'shirts', label: 'Shirts', adminOnly: true },
       { path: 'church', label: 'Church settings', adminOnly: true },
     ],
