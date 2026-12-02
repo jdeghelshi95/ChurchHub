@@ -5,7 +5,7 @@ import { accountToken } from '@/lib/storage';
 export type OrgCard = { id: string; name: string; address?: string; city: string; state: string; zip: string };
 /** The church on a profile, and where the request to join it stands. */
 export type MyChurch = OrgCard & { as: 'volunteer' | 'parent'; status: 'pending' | 'approved' | 'declined' | 'paused' };
-export type Profile = { name: string; phone: string; address: string; city: string; state: string; zip: string };
+export type Profile = { name: string; firstName: string; lastName: string; phone: string; address: string; city: string; state: string; zip: string };
 export type AccountView = { account: Profile & { id: string; email: string; hasPassword: boolean }; churches: MyChurch[] };
 export type Signed = AccountView & { token: string };
 /** Opening a church: its sign-ins for the volunteer record and/or the family, and where to go first. */
@@ -14,7 +14,7 @@ export type Entered = { kind: 'member' | 'parent'; token: string; parentToken: s
 const call = <T,>(body: object) => post<T>('/api/account', body, { 'x-org': '' });
 const signed = <T,>(body: object) => call<T>({ ...body, token: accountToken.get() || '' });
 
-/** Church Hub profiles: one email sign-in for everyone. */
+/** ChurchOps profiles: one email sign-in for everyone. */
 export const accountApi = {
   emailStart: (email: string) => call<{ sent: true; email: string }>({ action: 'emailStart', email }),
   emailVerify: (email: string, code: string) => call<Signed>({ action: 'emailVerify', email, code }),

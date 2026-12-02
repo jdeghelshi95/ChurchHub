@@ -3,7 +3,7 @@ import { Link, Navigate } from 'react-router';
 import { Badge } from '@/components/ui/Badge';
 import { Card, Empty } from '@/components/ui/Card';
 import { Segmented } from '@/components/ui/Segmented';
-import { ChurchIcon, SignOutIcon, TeamIcon } from '@/components/ui/icons';
+import { SignOutIcon, TeamIcon } from '@/components/ui/icons';
 import { ThemePicker } from '@/components/ThemePicker';
 import { dayName } from '@/lib/dates';
 import { today } from '@/lib/dates';
@@ -27,7 +27,7 @@ export function MemberPage() {
   const noTeams = !!data && !data.teams?.some((t) => t.joined);
   const [opened, setOpened] = useState(false);
   useEffect(() => { if (data && !opened) { setOpened(true); if (noTeams) setTab('serving'); } }, [data, opened, noTeams]);
-  // Signed out, the home page explains Church Hub; a sign-in that just expired goes straight back to signing in.
+  // Signed out, the home page explains ChurchOps; a sign-in that just expired goes straight back to signing in.
   if (!token || (!data && !loading)) return message ? <GoSignIn message={message} /> : <HomePage />;
   if (!data) return <Loading />;
 
@@ -39,9 +39,8 @@ export function MemberPage() {
   return (
     <div className="mx-auto grid max-w-3xl gap-5 px-4 pt-4 pb-16">
       <header className="flex items-center gap-3">
-        <span className="grid size-11 place-items-center rounded-2xl bg-linear-to-br from-accent-400 via-accent-600 to-accent-800 text-white shadow-md shadow-accent-500/30"><ChurchIcon /></span>
         <div className="min-w-0 flex-1">
-          <p className="text-xs font-medium text-gray-500 dark:text-gray-400">Church Hub</p>
+          <p className="text-xs font-medium text-gray-500 dark:text-gray-400">My schedule</p>
           <h1 className="truncate text-xl font-semibold tracking-tight text-gray-900 dark:text-white">{data.me.name}</h1>
         </div>
         <ThemePicker save={(t) => memberApi.setTheme(token, t)} />

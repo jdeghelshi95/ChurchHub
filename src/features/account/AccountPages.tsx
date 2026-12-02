@@ -20,7 +20,7 @@ const STATUS: Record<MyChurch['status'], { label: string; tone: 'g' | 'y' | 'r' 
 };
 
 /**
- * Your church on Church Hub, after signing in: open it, see a request still waiting, or find your church and ask
+ * Your church on ChurchOps, after signing in: open it, see a request still waiting, or find your church and ask
  * to join (as a volunteer or a parent). A leader approves the request, or adds your email to your record.
  */
 export function MyChurchesPage() {
@@ -72,7 +72,7 @@ export function MyChurchesPage() {
   const mine = view.churches.find((c) => c.status !== 'declined');
   const first = view.account.name.split(' ')[0];
   return (
-    <AuthLayout title={first ? `Hi, ${first}` : 'Welcome'} subtitle={mine ? 'Your church on Church Hub.' : 'Find your church to get started. Ask a leader there to add your email if they’ve already got you on file.'}
+    <AuthLayout title={first ? `Hi, ${first}` : 'Welcome'} subtitle={mine ? 'Your church on ChurchOps.' : 'Find your church to get started. Ask a leader there to add your email if they’ve already got you on file.'}
       footer={<><Button variant="link" onClick={() => setPassword(!password)}>{password ? 'Hide' : 'Change password'}</Button><Button variant="link" onClick={signOut}>Sign out</Button></>}>
       <div className="grid gap-4">
         {password && <PasswordSetting />}
@@ -130,7 +130,7 @@ function FindYourChurch({ view, onView, onPick }: { view: AccountView; onView: (
             <Button size="sm" variant="primary" onClick={() => onPick(o)}>Join</Button>
           </div>
         ))}
-        {near && !near.orgs.length && <p className="text-sm text-gray-500">No churches on Church Hub near there yet. Search by another zip code below.</p>}
+        {near && !near.orgs.length && <p className="text-sm text-gray-500">No churches on ChurchOps near there yet. Search by another zip code below.</p>}
         <ErrorText>{error}</ErrorText>
         <div className="flex flex-wrap gap-x-4">
           <Button variant="link" onClick={() => setMode('search')}>Search by zip code</Button>
@@ -149,7 +149,7 @@ function FindYourChurch({ view, onView, onPick }: { view: AccountView; onView: (
     <form className="grid gap-4" onSubmit={save}>
       <div>
         <p className="text-sm font-medium">Where do you live?</p>
-        <p className="text-sm text-gray-500 dark:text-gray-400">Optional. We’ll show the churches on Church Hub near you.</p>
+        <p className="text-sm text-gray-500 dark:text-gray-400">Optional. We’ll show the churches on ChurchOps near you.</p>
       </div>
       <Field label="Street address" htmlFor="fy-address"><Input id="fy-address" autoComplete="street-address" maxLength={100} value={f.address} onChange={(e) => setF({ ...f, address: e.target.value })} /></Field>
       <Field label="City" htmlFor="fy-city"><Input id="fy-city" autoComplete="address-level2" maxLength={60} value={f.city} onChange={(e) => setF({ ...f, city: e.target.value })} /></Field>

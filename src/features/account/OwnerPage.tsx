@@ -15,7 +15,7 @@ type Overview = { tiers: { id: string; name: string; price: number }[]; orgs: Or
 const call = (body: object) => post<Overview>('/api/owner', body, { 'x-account-token': accountToken.get() || '', 'x-org': '' });
 const TONE = { active: 'g', pending: 'y', paused: 'r' } as const;
 
-/** For the owner of Church Hub (signed in with the owner's email): every church, its subscription and status. */
+/** For the owner of ChurchOps (signed in with the owner's email): every church, its subscription and status. */
 export function OwnerPage() {
   const [data, setData] = useState<Overview | null>(null);
   const [error, setError] = useState('');
@@ -29,7 +29,7 @@ export function OwnerPage() {
   if (!signedIn) return <GoSignIn />;
   if (!data) {
     return (
-      <AuthLayout title="Church Hub owner" subtitle={error || 'Loading…'}>
+      <AuthLayout title="ChurchOps owner" subtitle={error || 'Loading…'}>
         {error && <Button onClick={() => { signOutEverywhere(); location.assign('/owner'); }}>Sign in as the owner</Button>}
       </AuthLayout>
     );
@@ -39,7 +39,7 @@ export function OwnerPage() {
   const update = (id: string, change: object) => load({ action: 'update', id, ...change });
   return (
     <div className="mx-auto grid max-w-6xl gap-5 px-4 py-8 sm:px-6">
-      <PageHeader title="Churches" description={`${data.orgs.length} on Church Hub · ${data.orgs.filter((o) => o.status === 'active').length} active · $${money.toLocaleString()} a month from active subscriptions`} />
+      <PageHeader title="Churches" description={`${data.orgs.length} on ChurchOps · ${data.orgs.filter((o) => o.status === 'active').length} active · $${money.toLocaleString()} a month from active subscriptions`} />
       <ErrorText>{error}</ErrorText>
       <Card>
         <div className="-mx-4 overflow-x-auto sm:-mx-6">
@@ -77,7 +77,7 @@ export function OwnerPage() {
           </table>
         </div>
       </Card>
-      <p className="text-xs text-gray-500">Paused churches can’t sign in and don’t appear in church search. Pending churches can use Church Hub while billing is set up.</p>
+      <p className="text-xs text-gray-500">Paused churches can’t sign in and don’t appear in church search. Pending churches can use ChurchOps while billing is set up.</p>
     </div>
   );
 }

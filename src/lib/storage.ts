@@ -39,7 +39,7 @@ export const currentOrg = {
 /** The header every request carries, naming the church it's for. */
 export const orgHeader = (): Record<string, string> => { const o = currentOrg.get(); return o ? { 'x-org': o.id } : {}; };
 
-/** A Church Hub profile's sign-in (shared by every church the person belongs to). */
+/** A ChurchOps profile's sign-in (shared by every church the person belongs to). */
 export const accountToken = {
   get: () => storage.get('accountToken'),
   set: (t: string) => storage.set('accountToken', t),

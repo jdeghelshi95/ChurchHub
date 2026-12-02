@@ -9,6 +9,9 @@ export type Access = 'admin' | 'supervisor';
 export type Person = {
   id: string;
   name: string;
+  /** First and last name, kept apart so people can be found by last name. */
+  first?: string;
+  last?: string;
   /** Group id → four '0'/'1' characters for Friday, Saturday, Sunday and Monday. */
   roles: Record<string, string>;
   number?: string;
@@ -57,7 +60,7 @@ export type LeaderData = {
   textCodes?: boolean;
   /** The church this dashboard is for. */
   org?: { id: string; name: string; address?: string; city: string; state: string; zip: string; status?: 'pending' | 'active' | 'paused'; tier?: string; requestedTier?: string };
-  /** People asking to join with their Church Hub profile, waiting for an admin. */
+  /** People asking to join with their ChurchOps profile, waiting for an admin. */
   joins?: { id: string; name: string; phone: string; email?: string; as: 'volunteer' | 'parent'; at: string }[];
   /** Each person's sign-in email (admins only). */
   emails?: Record<string, string>;

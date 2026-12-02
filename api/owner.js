@@ -1,5 +1,5 @@
-// The Church Hub owner's page: every church, its subscription, and whether it's pending, active or paused.
-// Opens for the owner of Church Hub: signed in with the email in OWNER_ADMIN_EMAIL (a Vercel setting).
+// The ChurchOps owner's page: every church, its subscription, and whether it's pending, active or paused.
+// Opens for the owner of ChurchOps: signed in with the email in OWNER_ADMIN_EMAIL (a Vercel setting).
 import { route, allOrgs, updateOrg, tokenId, tokenValid } from './_lib/store.js';
 import { readAccount } from './_lib/accounts.js';
 import { sq } from './_lib/sb.js';
@@ -30,7 +30,7 @@ async function overview() {
 export default route(async (req, res, body) => {
   if (!(await ownerOk(req.headers['x-account-token']))) {
     await new Promise((r) => setTimeout(r, 400));
-    return res.status(401).json({ error: 'The owner page is only for the owner of Church Hub. Sign in with the owner’s email.' });
+    return res.status(401).json({ error: 'The owner page is only for the owner of ChurchOps. Sign in with the owner’s email.' });
   }
   if (body.action === 'update') {
     const f = {};

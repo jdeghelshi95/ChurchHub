@@ -6,18 +6,18 @@ import { cn } from '@/lib/cn';
 import { LegalLayout, Section } from './LegalPages';
 import { SmsOptIn } from './SmsConsent';
 
-/** One text in the phone picture: from Church Hub (them) or from the person (me). */
+/** One text in the phone picture: from ChurchOps (them) or from the person (me). */
 const Bubble = ({ me, children }: { me?: boolean; children: ReactNode }) => (
   <div className={cn('max-w-[85%] rounded-2xl px-3.5 py-2 text-[14px] leading-5', me ? 'justify-self-end rounded-br-md bg-sky-500 text-white' : 'justify-self-start rounded-bl-md bg-gray-200 text-gray-900 dark:bg-white/10 dark:text-gray-100')}>{children}</div>
 );
 
-/** A phone showing a text conversation with Church Hub. */
+/** A phone showing a text conversation with ChurchOps. */
 function Phone({ label, children }: { label: string; children: ReactNode }) {
   return (
     <figure className="grid gap-2">
       <div className="mx-auto w-full max-w-xs rounded-[2rem] bg-gray-900 p-2 shadow-xl dark:bg-black dark:ring-1 dark:ring-white/15">
         <div className="rounded-[1.6rem] bg-white px-3 pt-3 pb-5 dark:bg-gray-950">
-          <p className="mb-3 text-center text-xs font-semibold text-gray-500">Church Hub</p>
+          <p className="mb-3 text-center text-xs font-semibold text-gray-500">ChurchOps</p>
           <div className="grid gap-2">{children}</div>
         </div>
       </div>
@@ -27,13 +27,13 @@ function Phone({ label, children }: { label: string; children: ReactNode }) {
 }
 
 /**
- * How Church Hub's text messages work, shown step by step: where people agree to them, what they receive,
+ * How ChurchOps's text messages work, shown step by step: where people agree to them, what they receive,
  * and how to get help or stop them. Public, so carriers reviewing the program can see it without signing in.
  */
 export function SmsPage() {
   return (
-    <LegalLayout title="Text messages from Church Hub">
-      <p>Church Hub sends one kind of text message: a one-time 6-digit code that confirms it’s really you when you sign in. We never send marketing or promotional texts. This page shows where you agree to these texts, what they look like, and how to stop them.</p>
+    <LegalLayout title="Text messages from ChurchOps">
+      <p>ChurchOps sends one kind of text message: a one-time 6-digit code that confirms it’s really you when you sign in. We never send marketing or promotional texts. This page shows where you agree to these texts, what they look like, and how to stop them.</p>
 
       <Section title="1. Where you agree to texts">
         <p>When you register your family, or add your mobile number when you first sign in as a volunteer or leader, you see this. The button stays greyed out until you tick the box. <i>(Example only.)</i></p>
@@ -52,11 +52,11 @@ export function SmsPage() {
         <p>One text each time you sign in, or when you tap “Send a new code”.</p>
         <div className="grid items-start gap-8 sm:grid-cols-2">
           <Phone label="A sign-in code">
-            <Bubble>Church Hub: 482193 is your sign-in code. It expires in 10 minutes. Don’t share it with anyone.</Bubble>
+            <Bubble>ChurchOps: 482193 is your sign-in code. It expires in 10 minutes. Don’t share it with anyone.</Bubble>
           </Phone>
           <Phone label="Asking for help">
             <Bubble me>HELP</Bubble>
-            <Bubble>Church Hub: Texts are one-time sign-in codes, sent only when you sign in. For help, ask a ministry leader at your church. Msg & data rates may apply. Reply STOP to opt out.</Bubble>
+            <Bubble>ChurchOps: Texts are one-time sign-in codes, sent only when you sign in. For help, ask a ministry leader at your church. Msg & data rates may apply. Reply STOP to opt out.</Bubble>
           </Phone>
         </div>
       </Section>
@@ -66,18 +66,18 @@ export function SmsPage() {
         <div className="grid items-start gap-8 sm:grid-cols-2">
           <Phone label="Opting out">
             <Bubble me>STOP</Bubble>
-            <Bubble>Church Hub: You won’t receive any more texts from us. To sign in, ask a ministry leader for a one-time code. Reply START to resubscribe.</Bubble>
+            <Bubble>ChurchOps: You won’t receive any more texts from us. To sign in, ask a ministry leader for a one-time code. Reply START to resubscribe.</Bubble>
           </Phone>
           <Phone label="Opting back in">
             <Bubble me>START</Bubble>
-            <Bubble>Church Hub: You’ll now receive sign-in codes by text. Msg & data rates may apply. Reply HELP for help, STOP to opt out.</Bubble>
+            <Bubble>ChurchOps: You’ll now receive sign-in codes by text. Msg & data rates may apply. Reply HELP for help, STOP to opt out.</Bubble>
           </Phone>
         </div>
       </Section>
 
       <Section title="4. The details">
         <ul className="grid list-disc gap-1.5 pl-5">
-          <li><b>Program:</b> Church Hub sign-in codes.</li>
+          <li><b>Program:</b> ChurchOps sign-in codes.</li>
           <li><b>How often:</b> one message per sign-in.</li>
           <li><b>Cost:</b> message and data rates may apply, depending on your mobile plan.</li>
           <li><b>Your number:</b> used only for sign-in codes and ministry contact. No mobile information is shared with third parties or affiliates for marketing or promotional purposes.</li>

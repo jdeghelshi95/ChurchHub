@@ -1,5 +1,5 @@
 // Signing in with Supabase Auth: a 6-digit code emailed by Supabase, or a password the person chose.
-// Church Hub never sees the code; Supabase sends it and says whether the one typed in is right.
+// ChurchOps never sees the code; Supabase sends it and says whether the one typed in is right.
 // AUTH_TEST=1 (local tests only) skips Supabase: any address gets the code 123456, and passwords are kept here.
 import { createHash, randomUUID, scryptSync } from 'node:crypto';
 import { sq } from './sb.js';
@@ -11,7 +11,7 @@ const service = () => process.env.POSTGRES_DATA_SUPABASE_SERVICE_ROLE_KEY || pro
 export const testMode = () => process.env.AUTH_TEST === '1';
 
 /**
- * Church Hub sends the sign-in email itself, through the church's own mailbox (SMTP_HOST, SMTP_PORT, SMTP_USER,
+ * ChurchOps sends the sign-in email itself, through the church's own mailbox (SMTP_HOST, SMTP_PORT, SMTP_USER,
  * SMTP_PASS and SMTP_FROM in Vercel). Supabase makes the code and link; the mail server's answer is logged.
  */
 async function sendOwnEmail(email, back) {
@@ -28,11 +28,11 @@ async function sendOwnEmail(email, back) {
   const code = String(p.email_otp);
   try {
     const info = await mail.sendMail({
-      from: process.env.SMTP_FROM || `Church Hub <${process.env.SMTP_USER}>`,
+      from: process.env.SMTP_FROM || `ChurchOps <${process.env.SMTP_USER}>`,
       to: email,
-      subject: 'Your Church Hub sign-in code',
-      text: `Your Church Hub sign-in code is ${code}\n\nOr open this link to sign in:\n${p.action_link}\n\nIf you didn't ask to sign in, you can ignore this email.`,
-      html: `<h2>Sign in to Church Hub</h2><p>Your sign-in code is:</p><p style="font-size:28px;font-weight:bold;letter-spacing:6px">${code}</p><p>Type it on the sign-in page, or tap this link: <a href="${p.action_link}">Sign in to Church Hub</a></p><p>If you didn’t ask to sign in, you can ignore this email.</p>`,
+      subject: 'Your ChurchOps sign-in code',
+      text: `Your ChurchOps sign-in code is ${code}\n\nOr open this link to sign in:\n${p.action_link}\n\nIf you didn't ask to sign in, you can ignore this email.`,
+      html: `<h2>Sign in to ChurchOps</h2><p>Your sign-in code is:</p><p style="font-size:28px;font-weight:bold;letter-spacing:6px">${code}</p><p>Type it on the sign-in page, or tap this link: <a href="${p.action_link}">Sign in to ChurchOps</a></p><p>If you didn’t ask to sign in, you can ignore this email.</p>`,
     });
     console.log('sign-in email sent', info.response || '', 'accepted', (info.accepted || []).length, 'rejected', (info.rejected || []).length);
   } catch (e) {

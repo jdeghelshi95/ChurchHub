@@ -16,8 +16,8 @@ type Tier = { id: string; name: string; price: number; blurb: string };
 export const AFTER_PROFILE = 'afterProfile';
 
 /**
- * A church signing up for Church Hub: choose a subscription, enter the church's details, and the person signing
- * up becomes its first admin. Billing is set up with Church Hub afterwards; until then the church is pending.
+ * A church signing up for ChurchOps: choose a subscription, enter the church's details, and the person signing
+ * up becomes its first admin. Billing is set up with ChurchOps afterwards; until then the church is pending.
  */
 export function StartChurchPage() {
   const [tier, setTier] = useState('');
@@ -46,10 +46,10 @@ export function StartChurchPage() {
 
   if (done) {
     return (
-      <AuthLayout title={`${done.name} is on Church Hub`} subtitle="You’re its first admin.">
+      <AuthLayout title={`${done.name} is on ChurchOps`} subtitle="You’re its first admin.">
         <div className="grid gap-4 text-sm text-gray-600 dark:text-gray-300">
-          <p>Your <b>{TIERS.find((t: Tier) => t.id === tier)?.name}</b> subscription is <b>pending</b>. Church Hub will email you at <b>{f.email}</b> to set up billing. Meanwhile you can set up your teams.</p>
-          <p>Next: add your teams and volunteers, then share Church Hub with your church. People create a profile, search for {done.name} by zip code, city or state, and you approve them on the People page.</p>
+          <p>Your <b>{TIERS.find((t: Tier) => t.id === tier)?.name}</b> subscription is <b>pending</b>. ChurchOps will email you at <b>{f.email}</b> to set up billing. Meanwhile you can set up your teams.</p>
+          <p>Next: add your teams and volunteers, then share ChurchOps with your church. People create a profile, search for {done.name} by zip code, city or state, and you approve them on the People page.</p>
           <Button variant="primary" onClick={open}>Open the {done.name} dashboard</Button>
         </div>
       </AuthLayout>
@@ -59,8 +59,7 @@ export function StartChurchPage() {
   return (
     <div className="mx-auto grid max-w-4xl gap-8 px-4 py-10 sm:px-6">
       <div className="text-center">
-        <Link to="/" className="text-sm font-semibold text-accent-600">Church Hub</Link>
-        <h1 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">Bring your church to Church Hub</h1>
+        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Bring your church to ChurchOps</h1>
         <p className="mt-2 text-gray-500">Scheduling for every team, Kids Ministry check-in and more. Choose a plan to get started.</p>
       </div>
 
@@ -94,7 +93,7 @@ export function StartChurchPage() {
             <Field label="State" htmlFor="sc-state"><Input id="sc-state" autoComplete="address-level1" maxLength={20} placeholder="TX" required value={f.state} onChange={(e) => setF({ ...f, state: e.target.value })} /></Field>
             <Field label="Zip code" htmlFor="sc-zip"><Input id="sc-zip" inputMode="numeric" autoComplete="postal-code" maxLength={5} required value={f.zip} onChange={(e) => setF({ ...f, zip: e.target.value.replace(/\D/g, '') })} /></Field>
           </div>
-          <Field label="Billing email" htmlFor="sc-email" hint="Church Hub will contact you here to set up the subscription."><Input id="sc-email" type="email" autoComplete="email" maxLength={120} required value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field>
+          <Field label="Billing email" htmlFor="sc-email" hint="ChurchOps will contact you here to set up the subscription."><Input id="sc-email" type="email" autoComplete="email" maxLength={120} required value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field>
           <ErrorText>{error}</ErrorText>
           <Button variant="primary" type="submit" disabled={busy || !tier}>{tier ? `Start with ${TIERS.find((t: Tier) => t.id === tier)?.name}` : 'Choose a plan above'}</Button>
           <p className="text-xs text-gray-500">No payment is taken now. By continuing you agree to the <Link to="/terms" className="underline">Terms</Link> and <Link to="/privacy" className="underline">Privacy Policy</Link>.</p>

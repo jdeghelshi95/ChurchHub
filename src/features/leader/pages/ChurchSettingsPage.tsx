@@ -23,7 +23,7 @@ function Section({ title, description, children }: { title: string; description:
   );
 }
 
-/** The church's own settings for its admins: its name and location, and its Church Hub subscription. */
+/** The church's own settings for its admins: its name and location, and its ChurchOps subscription. */
 export function ChurchSettingsPage() {
   const { data, act } = useLeaderData();
   const org = data.org!;
@@ -37,7 +37,7 @@ export function ChurchSettingsPage() {
 
   return (
     <>
-      <PageHeader title="Church settings" description="Your church’s details and its Church Hub subscription. Only admins see this page." />
+      <PageHeader title="Church settings" description="Your church’s details and its ChurchOps subscription. Only admins see this page." />
       <div className="divide-y divide-gray-200 dark:divide-white/10">
         <Section title="Church details" description="People find your church by these when they sign up, so keep the city, state and zip code current.">
           <form onSubmit={save} className="grid max-w-xl grid-cols-1 gap-x-6 gap-y-6 sm:grid-cols-6">
@@ -50,7 +50,7 @@ export function ChurchSettingsPage() {
           </form>
         </Section>
 
-        <Section title="Subscription" description="Your Church Hub plan. Church Hub confirms plan changes and sets up billing with you.">
+        <Section title="Subscription" description="Your ChurchOps plan. ChurchOps confirms plan changes and sets up billing with you.">
           <div className={cn(cardClass, 'max-w-xl')}>
             <div className="px-4 py-5 sm:p-6">
               <div className="flex flex-wrap items-center gap-3">
@@ -59,7 +59,7 @@ export function ChurchSettingsPage() {
               </div>
               <div className="mt-2 max-w-xl text-sm text-gray-500 dark:text-gray-400">
                 <p>{tier?.blurb} Every plan includes every feature and unlimited volunteers.</p>
-                {requested && <p className="mt-2 font-medium text-amber-700 dark:text-amber-300">You asked to move to {requested.name} (${requested.price}/month). Church Hub will confirm it with you.</p>}
+                {requested && <p className="mt-2 font-medium text-amber-700 dark:text-amber-300">You asked to move to {requested.name} (${requested.price}/month). ChurchOps will confirm it with you.</p>}
               </div>
               {choosing ? (
                 <fieldset className="mt-5 grid gap-2">

@@ -28,7 +28,7 @@ export const BASIC_DESIGN: LabelDesign = { header: '', footer: '', age: true, ro
 /** Why this device can't print straight to the printer, and what to do instead. */
 function noUsbAdvice() {
   if (platform.ios) return 'iPhones and iPads can’t print to a USB label printer: Apple doesn’t let any app or browser reach it. Labels from this device print at the print station. Run the print station on a Mac, Windows PC, Chromebook or Android tablet that’s plugged into the printer.';
-  if (platform.mobile) return 'This browser can’t reach a USB printer. Open Church Hub in Chrome to connect the printer through a USB-C or OTG adapter, or let labels print at the print station.';
+  if (platform.mobile) return 'This browser can’t reach a USB printer. Open ChurchOps in Chrome to connect the printer through a USB-C or OTG adapter, or let labels print at the print station.';
   return 'Printing straight to a Brother label printer needs Chrome or Microsoft Edge. In this browser, labels open in the print window and use Brother’s printer driver.';
 }
 

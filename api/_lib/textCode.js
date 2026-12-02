@@ -1,4 +1,4 @@
-// Sign-in codes sent by text message. After the password or PIN checks out, Church Hub texts a 6-digit code
+// Sign-in codes sent by text message. After the password or PIN checks out, ChurchOps texts a 6-digit code
 // to the person's mobile number, and the sign-in finishes only when they type it in.
 //
 // Texts go out through Twilio as ordinary messages. The settings live in Vercel's environment variables:
@@ -49,8 +49,8 @@ async function sendText(phone, body) {
   }
 }
 
-// Each text starts with the sender's name, as carriers expect: Church Hub.
-const message = (code) => `Church Hub: ${code} is your sign-in code. It expires in ${CODE_MINUTES} minutes. Don’t share it with anyone.`;
+// Each text starts with the sender's name, as carriers expect: ChurchOps.
+const message = (code) => `ChurchOps: ${code} is your sign-in code. It expires in ${CODE_MINUTES} minutes. Don’t share it with anyone.`;
 
 /**
  * Starts a sign-in that waits for a code: texts one to the phone and returns what the screen needs.

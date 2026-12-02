@@ -16,17 +16,19 @@ export function PeoplePage() {
   const toast = useToast();
   const emails = data.emails || {};
   const [q, setQ] = useState('');
-  const [name, setName] = useState('');
+  const [name, setName] = useState({ first: '', last: '' });
   const [roles, setRoles] = useState<string[]>([]);
-  const rows = data.people.filter((p) => p.name.toLowerCase().includes(q.toLowerCase()));
+  const lastOf = (p: (typeof data.people)[number]) => p.last ?? p.name.split(' ').slice(1).join(' ');
+  const firstOf = (p: (typeof data.people)[number]) => p.first ?? p.name.split(' ')[0];
+  const rows = data.people.filter((p) => p.name.toLowerCase().includes(q.toLowerCase())).sort((a, b) => lastOf(a).localeCompare(lastOf(b)) || firstOf(a).localeCompare(firstOf(b)));
 
   const copy = async () => {
     try { await navigator.clipboard.writeText(data.people.map((p) => [p.name, emails[p.id] || ''].filter(Boolean).join(': ')).join('\n')); toast('Copied.'); } catch { toast('Copying was blocked by this browser.'); }
   };
   const add = async (e: FormEvent) => {
     e.preventDefault();
-    const ok = await act({ action: 'addPerson', name, roles: Object.fromEntries(roles.map((g) => [g, '1111'])) }, 'Volunteer added.');
-    if (ok) { setName(''); setRoles([]); }
+    const ok = await act({ action: 'addPerson', first: name.first.trim(), last: name.last.trim(), roles: Object.fromEntries(roles.map((g) => [g, '1111'])) }, 'Volunteer added.');
+    if (ok) { setName({ first: '', last: '' }); setRoles([]); }
   };
 
   return (
@@ -36,16 +38,17 @@ export function PeoplePage() {
       <TeamRequests requests={data.teamRequests} onDecide={(r, ok) => act({ action: ok ? 'approveTeam' : 'declineTeam', personId: r.personId, team: r.team }, ok ? `${r.name} is on ${r.label}.` : 'Request declined.')} />
       <Card>
         <div className="flex gap-2">
-          <Input placeholder="Search names" aria-label="Search names" value={q} onChange={(e) => setQ(e.target.value)} />
+          <Input placeholder="Search first or last name" aria-label="Search names" value={q} onChange={(e) => setQ(e.target.value)} />
           <Button onClick={copy}>Copy full list</Button>
         </div>
         <div className="-mx-4 mt-4 overflow-x-auto sm:-mx-6">
           <table className="relative min-w-full divide-y divide-gray-300 dark:divide-white/15">
-            <thead><tr className="text-left text-sm font-semibold text-gray-900 dark:text-white">{['Name', 'Sign-in email', 'Mobile', 'Access', 'Roles', ''].map((h, i) => <th key={i} scope="col" className="px-3 py-3.5 first:pl-4 last:pr-4 sm:first:pl-6 sm:last:pr-6">{h}</th>)}</tr></thead>
+            <thead><tr className="text-left text-sm font-semibold text-gray-900 dark:text-white">{['Last name', 'First name', 'Sign-in email', 'Mobile', 'Access', 'Roles', ''].map((h, i) => <th key={i} scope="col" className="px-3 py-3.5 first:pl-4 last:pr-4 sm:first:pl-6 sm:last:pr-6">{h}</th>)}</tr></thead>
             <tbody className="divide-y divide-gray-200 dark:divide-white/10">
               {rows.map((p) => (
                 <tr key={p.id} className="align-middle">
-                  <td className="py-4 pr-3 pl-4 text-sm font-medium whitespace-nowrap text-gray-900 sm:pl-6 dark:text-white">{p.name}</td>
+                  <td className="py-4 pr-3 pl-4 text-sm font-semibold whitespace-nowrap text-gray-900 sm:pl-6 dark:text-white">{lastOf(p) || <span className="font-normal text-gray-400">—</span>}</td>
+                  <td className="px-3 py-4 text-sm whitespace-nowrap text-gray-900 dark:text-white">{firstOf(p)}</td>
                   <td className="px-3 py-4 text-sm text-gray-500 dark:text-gray-400 whitespace-nowrap">
                     <EmailCell email={emails[p.id]} name={p.name} onSave={(email) => act({ action: 'setEmail', personId: p.id, email }, email ? `${p.name} can now sign in with ${email}.` : 'Sign-in email removed.')} />
                   </td>
@@ -67,7 +70,10 @@ export function PeoplePage() {
       </Card>
       <Card id="add-volunteer" className="scroll-mt-24" title="Add a volunteer" description="They start as available Friday through Monday. Add their email on their row so they can sign in.">
         <form className="grid gap-4" onSubmit={add}>
-          <Input placeholder="Full name" aria-label="Full name" required maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
+          <div className="grid grid-cols-2 gap-3">
+            <Input placeholder="First name" aria-label="First name" required maxLength={40} value={name.first} onChange={(e) => setName({ ...name, first: e.target.value })} />
+            <Input placeholder="Last name" aria-label="Last name" required maxLength={40} value={name.last} onChange={(e) => setName({ ...name, last: e.target.value })} />
+          </div>
           <div className="grid grid-cols-2 gap-x-4 sm:grid-cols-3">
             {GROUPS.map((g) => <Checkbox key={g} label={groupLabel(g)} checked={roles.includes(g)} onChange={(e) => setRoles(e.target.checked ? [...roles, g] : roles.filter((x) => x !== g))} />)}
           </div>
@@ -119,7 +125,7 @@ function PhoneCell({ phone, name, onSave }: { phone?: string; name: string; onSa
 }
 
 /**
- * People who made a Church Hub profile and asked to join this church. A volunteer is linked to their existing
+ * People who made a ChurchOps profile and asked to join this church. A volunteer is linked to their existing
  * record (or added as new); a parent is linked to their family by mobile number (or a new family is started).
  */
 function JoinRequests() {
@@ -132,7 +138,7 @@ function JoinRequests() {
   const guess = (j: (typeof joins)[number]) => people.find((p) => p.name.toLowerCase() === j.name.toLowerCase())?.id || '';
   return (
     <Card title="Join requests" aside={<span className="text-sm text-gray-500">{joins.length}</span>}
-      description="People who made a Church Hub profile and chose this church. Approve to give them access; they see nothing private until you do.">
+      description="People who made a ChurchOps profile and chose this church. Approve to give them access; they see nothing private until you do.">
       <ul className="divide-y divide-gray-100 dark:divide-white/5">
         {joins.map((j) => {
           const link = links[j.id] ?? guess(j);

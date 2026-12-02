@@ -70,7 +70,7 @@ export type StaffData = {
   busy: Record<string, Record<string, string>>;
   team: { id: string; name: string; role: StaffRole }[];
   attendance: { perDate: { date: string; count: number }[]; perKid: Record<string, { n: number; last: string; name: string }> };
-  /** Everyone in Church Hub, for leaders managing the team. */
+  /** Everyone in ChurchOps, for leaders managing the team. */
   staff: { id: string; name: string; kids: { role: StaffRole } | null; media: boolean }[];
   /** Set after creating a family, so the page can open it. */
   newFamily?: string;

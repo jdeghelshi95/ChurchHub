@@ -52,7 +52,7 @@ export function FindChurch({ onPick, pickLabel = 'Choose', exclude = [], zipFirs
               <div className="min-w-0 flex-1"><p className="font-semibold">{o.name}</p><p className="text-xs text-gray-500">{placeOf(o) || 'Location not listed'}</p></div>
               <Button size="sm" variant="primary" onClick={() => onPick(o)}>{pickLabel}</Button>
             </div>
-          )) : <p className="text-sm text-gray-500">No churches found there. Try just the state, or a nearby city. If your church isn’t on Church Hub yet, ask a leader there.</p>}
+          )) : <p className="text-sm text-gray-500">No churches found there. Try just the state, or a nearby city. If your church isn’t on ChurchOps yet, ask a leader there.</p>}
         </div>
       )}
     </div>

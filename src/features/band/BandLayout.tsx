@@ -31,7 +31,7 @@ function BandFrame() {
       ministry="band"
       canSwitch={data.me.level === 'admin'}
       eyebrow={`Band${data.editor ? ' · Leader' : ''}`}
-      title={data.me.name === 'Leader' ? 'Church Hub' : data.me.name}
+      title={data.me.name === 'Leader' ? 'ChurchOps' : data.me.name}
       base="/band"
       nav={[{ label: 'Band', pages: PAGES }]}
       onRefresh={() => act({ action: 'load' }, 'Up to date.')}

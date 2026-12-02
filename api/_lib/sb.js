@@ -1,4 +1,4 @@
-// The Supabase database: Church Hub's only database. The server connects as the database owner through
+// The Supabase database: ChurchOps's only database. The server connects as the database owner through
 // Supabase's connection pooler and keeps every church's data apart itself (each query names its church);
 // Row-Level Security also guards the tables for anything that reaches them with a signed-in user's key.
 //

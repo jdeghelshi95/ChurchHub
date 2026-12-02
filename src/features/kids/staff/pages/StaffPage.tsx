@@ -11,7 +11,7 @@ import { useKids } from '../KidsContext';
 const ROLES: StaffRole[] = ['lead', 'teacher', 'assistant', 'checkin'];
 const RoleOptions = () => <>{ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}</>;
 
-/** Who is on the Kids Team, and their roles. Leaders add people already in Church Hub, or new volunteers. */
+/** Who is on the Kids Team, and their roles. Leaders add people already in ChurchOps, or new volunteers. */
 export function StaffPage() {
   const { data, act } = useKids();
   const toast = useToast();
@@ -45,7 +45,7 @@ export function StaffPage() {
         </ul>
         {!team.length && <Empty>Nobody is on the Kids Team yet.</Empty>}
       </Card>
-      <Card title="Add someone already in Church Hub" description="They keep their other ministries and see both on their own page.">
+      <Card title="Add someone already in ChurchOps" description="They keep their other ministries and see both on their own page.">
         <form className="grid gap-2 sm:grid-cols-[1fr_auto_auto]" onSubmit={addExisting}>
           <Select aria-label="Volunteer" value={add.personId} onChange={(e) => setAdd({ ...add, personId: e.target.value })}>{others.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</Select>
           <Select aria-label="Role" value={add.role} onChange={(e) => setAdd({ ...add, role: e.target.value })}><RoleOptions /></Select>

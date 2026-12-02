@@ -1,11 +1,41 @@
-/** The logo: HUB as the body of a house under a roof with a cross in the gable, and CHURCH beneath. */
-export function Logo({ className = 'w-52' }: { className?: string }) {
+import { ChurchIcon } from './ui/icons';
+import { cn } from '@/lib/cn';
+
+/** The ChurchOps mark: the church icon on a rounded tile in the accent colour. */
+export function BrandMark({ className = 'size-9', icon = 'size-5' }: { className?: string; icon?: string }) {
   return (
-    <svg className={`${className} h-auto text-gray-900 dark:text-white`} viewBox="-14 -26 268 270" role="img" aria-label="Church Hub">
-      <path d="M-6 68 120 -14l126 82" fill="none" className="stroke-accent-600 dark:stroke-accent-400" strokeWidth="13" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M120 14v40M107 27h26" fill="none" className="stroke-accent-600 dark:stroke-accent-400" strokeWidth="8" strokeLinecap="round" />
-      <text x="120" y="182" textAnchor="middle" textLength="218" lengthAdjust="spacingAndGlyphs" fill="currentColor" style={{ font: "800 160px Inter, sans-serif", letterSpacing: '-.04em' }}>HUB</text>
-      <text x="13" y="234" textLength="214" lengthAdjust="spacing" fill="currentColor" style={{ font: '600 44px Inter, sans-serif' }}>CHURCH</text>
-    </svg>
+    <span className={cn('grid shrink-0 place-items-center rounded-xl bg-linear-to-br from-accent-400 via-accent-600 to-accent-800 text-white shadow-md shadow-accent-500/30', className)}>
+      <ChurchIcon className={icon} />
+    </span>
+  );
+}
+
+/** The ChurchOps wordmark: "Church" in the text colour, "Ops" in the accent colour. */
+export function Wordmark({ className = 'text-lg' }: { className?: string }) {
+  return (
+    <span className={cn('font-bold tracking-tight text-gray-900 dark:text-white', className)}>
+      Church<span className="text-accent-600 dark:text-accent-400">Ops</span>
+    </span>
+  );
+}
+
+/** The ChurchOps logo: the mark beside the wordmark. Used in the navbar, the dashboards and the footer. */
+export function Brand({ className, size = 'md' }: { className?: string; size?: 'sm' | 'md' | 'lg' }) {
+  const s = { sm: ['size-7 rounded-lg', 'size-4', 'text-base'], md: ['size-9', 'size-5', 'text-lg'], lg: ['size-12 rounded-2xl', 'size-7', 'text-2xl'] }[size];
+  return (
+    <span role="img" aria-label="ChurchOps" className={cn('inline-flex items-center gap-2.5', className)}>
+      <BrandMark className={s[0]} icon={s[1]} />
+      <Wordmark className={s[2]} />
+    </span>
+  );
+}
+
+/** The stacked logo, for places with room: the mark above the wordmark. */
+export function Logo({ className }: { className?: string }) {
+  return (
+    <span role="img" aria-label="ChurchOps" className={cn('inline-grid justify-items-center gap-3', className)}>
+      <BrandMark className="size-16 rounded-3xl" icon="size-9" />
+      <Wordmark className="text-3xl" />
+    </span>
   );
 }

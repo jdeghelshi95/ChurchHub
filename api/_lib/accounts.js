@@ -1,4 +1,4 @@
-// Church Hub profiles and who belongs where, in Supabase.
+// ChurchOps profiles and who belongs where, in Supabase.
 //
 // A person is a Supabase Auth user (signed in with an emailed code, or a password they chose). Their profile row
 // holds their name. Their membership row says which church they belong to (one church per person), their role
@@ -22,15 +22,18 @@ export async function accountFor(userId, email) {
 }
 export async function readAccount(userId) {
   if (!isUuid(userId)) return null;
-  const [r] = await sq('select user_id, name, email, session_salt, phone, address, city, state, zip from profiles where user_id = $1', [userId]);
-  return r ? { id: r.user_id, name: r.name || '', email: r.email || '', salt: r.session_salt, phone: r.phone || '', address: r.address || '', city: r.city || '', state: r.state || '', zip: r.zip || '' } : null;
+  const [r] = await sq('select user_id, name, first_name, last_name, email, session_salt, phone, address, city, state, zip from profiles where user_id = $1', [userId]);
+  return r ? { id: r.user_id, name: r.name || '', firstName: r.first_name || '', lastName: r.last_name || '', email: r.email || '', salt: r.session_salt, phone: r.phone || '', address: r.address || '', city: r.city || '', state: r.state || '', zip: r.zip || '' } : null;
 }
 /** A person's own details: name and mobile number (required), and their address if they give it. */
 export const setProfile = (id, p) => sq(
-  `update profiles set name = $2, phone = $3, address = $4, city = $5, state = $6, zip = $7 where user_id = $1`,
-  [id, p.name, p.phone, p.address, p.city, p.state, p.zip]);
+  `update profiles set name = $2, phone = $3, address = $4, city = $5, state = $6, zip = $7, first_name = $8, last_name = $9 where user_id = $1`,
+  [id, [p.firstName, p.lastName].filter(Boolean).join(' '), p.phone, p.address, p.city, p.state, p.zip, p.firstName, p.lastName]);
+/** Their record at their church takes the name and mobile number they gave. */
+export const syncMember = (id, p) => sq(
+  `update members set first_name = $2, last_name = $3, phone = coalesce(nullif($4, ''), phone) where user_id = $1`, [id, p.firstName, p.lastName, p.phone]);
 export const setAccountName = (id, name) => sq('update profiles set name = $2 where user_id = $1', [id, name]);
-/** Church Hub's own sign-in for a profile on this device. */
+/** ChurchOps's own sign-in for a profile on this device. */
 export const accountToken = (a) => makeToken('acct-' + a.id, a.salt);
 
 /** What the profile screen shows: who you are, and your church with where your request stands. */
@@ -42,7 +45,7 @@ export async function accountView(account) {
   );
   return {
     account: {
-      id: account.id, name: account.name, email: account.email, hasPassword: await hasPassword(account.id),
+      id: account.id, name: account.name, firstName: account.firstName || '', lastName: account.lastName || '', email: account.email, hasPassword: await hasPassword(account.id),
       phone: account.phone || '', address: account.address || '', city: account.city || '', state: account.state || '', zip: account.zip || '',
     },
     churches: rows.map((r) => ({
@@ -64,7 +67,7 @@ const churchUuid = () => {
 export async function requestJoin(account, as) {
   const C = churchUuid();
   const [m] = await sq('select m.status, m.church_id, c.name from memberships m join churches c on c.id = m.church_id where m.user_id = $1', [account.id]);
-  if (m?.status === 'active') throw err(409, m.church_id === C ? `You’re already part of ${m.name}.` : `You’re part of ${m.name} on Church Hub. Each person belongs to one church.`);
+  if (m?.status === 'active') throw err(409, m.church_id === C ? `You’re already part of ${m.name}.` : `You’re part of ${m.name} on ChurchOps. Each person belongs to one church.`);
   if (m?.status === 'declined' && m.church_id === C) throw err(409, 'A leader at this church didn’t approve your request. Ask them about it.');
   await sq(
     `insert into memberships (user_id, church_id, role, status, requested_as) values ($1, $2, 'member', 'pending', $3)
@@ -99,7 +102,7 @@ const familyUuid = async (fid) => (await sq('select id from families where churc
 export async function approveJoin(userId, { personId = '', by = '' } = {}) {
   const C = churchUuid();
   const [req] = await sq(
-    `select m.user_id, m.requested_as, p.name, p.email, p.phone from memberships m left join profiles p on p.user_id = m.user_id
+    `select m.user_id, m.requested_as, p.name, p.first_name, p.last_name, p.email, p.phone from memberships m left join profiles p on p.user_id = m.user_id
      where m.user_id = $1 and m.church_id = $2 and m.status = 'pending'`, [userId, C]);
   if (!req) throw err(404, 'That request was already handled.');
   const name = req.name || (req.email || 'New person').split('@')[0];
@@ -121,7 +124,7 @@ export async function approveJoin(userId, { personId = '', by = '' } = {}) {
   } else {
     await updateJson('people.json', (list) => {
       pid = nextPersonId(list);
-      list.push({ id: pid, name, number: String(100000 + Math.floor(Math.random() * 900000)), roles: {}, ...(req.phone ? { phone: req.phone } : {}) });
+      list.push({ id: pid, name, ...(req.first_name ? { first: req.first_name, last: req.last_name || '' } : {}), number: String(100000 + Math.floor(Math.random() * 900000)), roles: {}, ...(req.phone ? { phone: req.phone } : {}) });
     });
   }
   await linkMember(userId, C, pid, req.email);
@@ -152,9 +155,9 @@ export const declineJoin = (userId) => sq(`update memberships set status = 'decl
  */
 export async function enterOrg(account, orgId) {
   const org = await findOrg(orgId);
-  if (!org) throw err(404, 'That church isn’t on Church Hub any more.');
+  if (!org) throw err(404, 'That church isn’t on ChurchOps any more.');
   const [m] = await sq('select * from memberships where user_id = $1 and church_id = $2', [account.id, org.uuid]);
-  if (org.status === 'paused') throw err(403, `${org.name} isn’t available on Church Hub right now.`);
+  if (org.status === 'paused') throw err(403, `${org.name} isn’t available on ChurchOps right now.`);
   if (m?.status !== 'active') throw err(403, m?.status === 'pending' ? 'Your request is waiting for a leader to approve it.' : 'Ask to join this church first.');
   return forOrg(org, async () => {
     const out = { org: orgCard(org), kind: '', token: '', parentToken: '', dest: '/' };
@@ -209,8 +212,11 @@ export async function setRecordEmail({ kind, id, email, name = '' }) {
   else await sq(`update members set user_id = null, email = null, session_salt = md5(random()::text || clock_timestamp()::text) where id = $1 and ($2::uuid is null or user_id is distinct from $2)`, [target, userId]);
   if (!userId) return;
   // Their profile takes the name on their record, so they aren't asked for it.
-  await sq(`insert into profiles (user_id, email, name) values ($1, $2, $3)
-    on conflict (user_id) do update set name = case when profiles.name = '' then excluded.name else profiles.name end`, [userId, email, name]);
+  const [f1, ...rest] = String(name || '').trim().split(/\s+/);
+  await sq(`insert into profiles (user_id, email, name, first_name, last_name) values ($1, $2, $3, $4, $5)
+    on conflict (user_id) do update set name = case when profiles.name = '' then excluded.name else profiles.name end,
+      first_name = case when profiles.name = '' then excluded.first_name else profiles.first_name end,
+      last_name = case when profiles.name = '' then excluded.last_name else profiles.last_name end`, [userId, email, name, f1 || '', rest.join(' ')]);
   if (family) {
     await sq(
       `insert into memberships (user_id, church_id, family_id, role, status, requested_as) values ($1, $2, $3, 'member', 'active', 'parent')
@@ -250,7 +256,7 @@ export async function ensureOwnerAdmin(account) {
     let pid = '';
     await updateJson('people.json', (list) => {
       pid = nextPersonId(list);
-      list.push({ id: pid, name: account.name || 'Church Hub admin', number: String(100000 + Math.floor(Math.random() * 900000)), roles: {}, access: 'admin' });
+      list.push({ id: pid, name: account.name || 'ChurchOps admin', number: String(100000 + Math.floor(Math.random() * 900000)), roles: {}, access: 'admin' });
     });
     await linkMember(account.id, org.uuid, pid, account.email);
   });

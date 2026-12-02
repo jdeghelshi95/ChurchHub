@@ -1,35 +1,12 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, type CSSProperties } from 'react';
 import { Link } from 'react-router';
-import { Dialog, DialogPanel, Popover, PopoverButton, PopoverPanel } from '@headlessui/react';
-import { Bars3Icon, CalendarDaysIcon as CalendarOutline, ChartPieIcon, ChatBubbleLeftRightIcon as ChatOutline, FingerPrintIcon, PrinterIcon as PrinterOutline, QrCodeIcon as QrOutline, XMarkIcon } from '@heroicons/react/24/outline';
-import { CalendarDaysIcon, ChartBarIcon, ChatBubbleLeftRightIcon, CheckCircleIcon, ChevronDownIcon, LockClosedIcon, MagnifyingGlassIcon, PlusCircleIcon, PrinterIcon, QrCodeIcon } from '@heroicons/react/20/solid';
-import { ChurchIcon } from '@/components/ui/icons';
+import { CalendarDaysIcon, ChartBarIcon, ChatBubbleLeftRightIcon, CheckCircleIcon, LockClosedIcon, PrinterIcon, QrCodeIcon } from '@heroicons/react/20/solid';
 import { TIERS } from '../../../shared/tiers.js';
 
 // The public home page, built from Tailwind UI marketing sections (header and hero, feature list with a
-// screenshot, bento grid) with Church Hub's own content and real screenshots of the app (made-up sample data).
+// screenshot, bento grid) with ChurchOps's own content and real screenshots of the app (made-up sample data).
 
 type Tier = { id: string; name: string; price: number; blurb: string };
-
-const NAV = [
-  { name: 'Features', href: '#features' },
-  { name: 'How it works', href: '#how' },
-  { name: 'Pricing', href: '#pricing' },
-];
-
-/** What the Features menu lists: each area of Church Hub. */
-const AREAS = [
-  { name: 'Scheduling', description: 'Every team’s month, built in minutes', href: '#features', icon: CalendarOutline },
-  { name: 'Pastoral view', description: 'Each ministry’s health on one calendar', href: '#how', icon: ChartPieIcon },
-  { name: 'Kids check-in', description: 'Phone, kiosk and desk, with pickup codes', href: '#how', icon: QrOutline },
-  { name: 'Name labels', description: 'Allergies and care needs, printed for you', href: '#how', icon: PrinterOutline },
-  { name: 'Messages', description: 'Reach parents and volunteers directly', href: '#features', icon: ChatOutline },
-  { name: 'Security', description: 'Text codes at sign-in, every church kept apart', href: '#features', icon: FingerPrintIcon },
-];
-const WAYS_IN = [
-  { name: 'Find your church', to: '/join', icon: MagnifyingGlassIcon },
-  { name: 'Bring your church', to: '/start', icon: PlusCircleIcon },
-];
 
 const FEATURES = [
   { name: 'Scheduling for every team.', description: 'Build each month in minutes. Volunteers confirm, swap or mark days off, and nobody is booked in two places at once.', icon: CalendarDaysIcon },
@@ -40,7 +17,7 @@ const FEATURES = [
   { name: 'Secure by design.', description: 'One sign-in by email for everyone, leaders approve who joins, and every church’s information stays its own.', icon: LockClosedIcon },
 ];
 
-const INCLUDED = ['Every team and ministry', 'Unlimited volunteers', 'Kids check-in and name labels', 'Pastoral calendar view', 'Messages to families and teams', 'Sign-in codes by text'];
+const INCLUDED = ['Every team and ministry', 'Unlimited volunteers', 'Kids check-in and name labels', 'Pastoral calendar view', 'Messages to families and teams', 'One email sign-in for everyone'];
 
 /** The soft gradient shape behind the hero, as in the Tailwind UI hero. It drifts slowly unless motion is reduced. */
 function Glow({ className, shape }: { className: string; shape: string }) {
@@ -67,10 +44,6 @@ function useReveal() {
   return root;
 }
 
-const Mark = () => (
-  <span className="grid size-9 place-items-center rounded-xl bg-linear-to-br from-accent-400 via-accent-600 to-accent-800 text-white shadow-md"><ChurchIcon className="size-5" /></span>
-);
-
 /** A screenshot with a light and a dark version, following the device's setting. */
 const Shot = ({ name, alt, className }: { name: string; alt: string; className: string }) => (
   <>
@@ -80,88 +53,13 @@ const Shot = ({ name, alt, className }: { name: string; alt: string; className: 
 );
 
 export function HomePage() {
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const root = useReveal();
+  // Arriving from another page's navbar (like /#pricing): go to that section once the page is drawn.
+  useEffect(() => { const el = location.hash.length > 1 && document.getElementById(location.hash.slice(1)); if (el) el.scrollIntoView(); }, []);
 
   return (
     <div ref={root} className="bg-white dark:bg-gray-900">
-      {/* Header and hero */}
-      <header className="absolute inset-x-0 top-0 z-50">
-        <nav aria-label="Global" className="flex items-center justify-between p-6 lg:px-8">
-          <div className="flex lg:flex-1">
-            <Link to="/" className="-m-1.5 flex items-center gap-2 p-1.5 font-semibold tracking-tight text-gray-900 dark:text-white"><Mark />Church Hub</Link>
-          </div>
-          <div className="flex lg:hidden">
-            <button type="button" onClick={() => setMobileMenuOpen(true)} className="-m-2.5 inline-flex items-center justify-center rounded-md p-2.5 text-gray-700 dark:text-gray-200">
-              <span className="sr-only">Open main menu</span>
-              <Bars3Icon aria-hidden="true" className="size-6" />
-            </button>
-          </div>
-          <div className="hidden lg:flex lg:gap-x-12">
-            <Popover className="relative">
-              <PopoverButton className="inline-flex items-center gap-x-1 text-sm/6 font-semibold text-gray-900 dark:text-white">
-                <span>Features</span>
-                <ChevronDownIcon aria-hidden="true" className="size-5" />
-              </PopoverButton>
-              <PopoverPanel transition className="absolute left-1/2 z-10 mt-5 flex w-screen max-w-max -translate-x-1/2 bg-transparent px-4 transition data-closed:translate-y-1 data-closed:opacity-0 data-enter:duration-200 data-enter:ease-out data-leave:duration-150 data-leave:ease-in">
-                {({ close }) => (
-                  <div className="w-screen max-w-md flex-auto overflow-hidden rounded-3xl bg-white text-sm/6 shadow-lg outline-1 outline-gray-900/5 dark:bg-gray-800 dark:shadow-none dark:-outline-offset-1 dark:outline-white/10">
-                    <div className="p-4">
-                      {AREAS.map((item) => (
-                        <div key={item.name} className="group relative flex gap-x-6 rounded-lg p-4 hover:bg-gray-50 dark:hover:bg-white/5">
-                          <div className="mt-1 flex size-11 flex-none items-center justify-center rounded-lg bg-gray-50 group-hover:bg-white dark:bg-gray-700/50 dark:group-hover:bg-gray-700">
-                            <item.icon aria-hidden="true" className="size-6 text-gray-600 group-hover:text-accent-600 dark:text-gray-400 dark:group-hover:text-white" />
-                          </div>
-                          <div>
-                            <a href={item.href} onClick={() => close()} className="font-semibold text-gray-900 dark:text-white">{item.name}<span className="absolute inset-0" /></a>
-                            <p className="mt-1 text-gray-600 dark:text-gray-400">{item.description}</p>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                    <div className="grid grid-cols-2 divide-x divide-gray-900/5 bg-gray-50 dark:divide-white/10 dark:bg-gray-700/50">
-                      {WAYS_IN.map((item) => (
-                        <Link key={item.name} to={item.to} className="flex items-center justify-center gap-x-2.5 p-3 font-semibold text-gray-900 hover:bg-gray-100 dark:text-white dark:hover:bg-gray-700/50">
-                          <item.icon aria-hidden="true" className="size-5 flex-none text-gray-400 dark:text-gray-500" />{item.name}
-                        </Link>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </PopoverPanel>
-            </Popover>
-            {NAV.slice(1).map((item) => <a key={item.name} href={item.href} className="text-sm/6 font-semibold text-gray-900 dark:text-white">{item.name}</a>)}
-          </div>
-          <div className="hidden lg:flex lg:flex-1 lg:justify-end">
-            <Link to="/signin" className="text-sm/6 font-semibold text-gray-900 dark:text-white">Log in <span aria-hidden="true">&rarr;</span></Link>
-          </div>
-        </nav>
-        <Dialog open={mobileMenuOpen} onClose={setMobileMenuOpen} className="lg:hidden">
-          <div className="fixed inset-0 z-50" />
-          <DialogPanel className="fixed inset-y-0 right-0 z-50 w-full overflow-y-auto bg-white p-6 sm:max-w-sm sm:ring-1 sm:ring-gray-900/10 dark:bg-gray-900 dark:sm:ring-gray-100/10">
-            <div className="flex items-center justify-between">
-              <Link to="/" className="-m-1.5 flex items-center gap-2 p-1.5 font-semibold text-gray-900 dark:text-white"><Mark />Church Hub</Link>
-              <button type="button" onClick={() => setMobileMenuOpen(false)} className="-m-2.5 rounded-md p-2.5 text-gray-700 dark:text-gray-200">
-                <span className="sr-only">Close menu</span>
-                <XMarkIcon aria-hidden="true" className="size-6" />
-              </button>
-            </div>
-            <div className="mt-6 flow-root">
-              <div className="-my-6 divide-y divide-gray-500/10 dark:divide-white/10">
-                <div className="space-y-2 py-6">
-                  {NAV.map((item) => (
-                    <a key={item.name} href={item.href} onClick={() => setMobileMenuOpen(false)} className="-mx-3 block rounded-lg px-3 py-2 text-base/7 font-semibold text-gray-900 hover:bg-gray-50 dark:text-white dark:hover:bg-white/5">{item.name}</a>
-                  ))}
-                </div>
-                <div className="space-y-2 py-6">
-                  <Link to="/signin" className="-mx-3 block rounded-lg px-3 py-2.5 text-base/7 font-semibold text-gray-900 hover:bg-gray-50 dark:text-white dark:hover:bg-white/5">Log in</Link>
-                  <Link to="/join" className="-mx-3 block rounded-lg bg-accent-600 px-3 py-2.5 text-center text-base/7 font-semibold text-white hover:bg-accent-500">Find your church</Link>
-                </div>
-              </div>
-            </div>
-          </DialogPanel>
-        </Dialog>
-      </header>
+      {/* Hero (the shared navbar sits over it) */}
 
       <div className="relative isolate px-6 pt-14 lg:px-8">
         <Glow className="-top-40 sm:-top-80" shape="left-[calc(50%-11rem)] rotate-30 sm:left-[calc(50%-30rem)]" />
@@ -175,10 +73,10 @@ export function HomePage() {
           <div className="text-center">
             <h1 className="text-5xl font-semibold tracking-tight text-balance text-gray-900 sm:text-7xl dark:text-white">Every team, every Sunday, in one place</h1>
             <p className="mt-8 text-lg font-medium text-pretty text-gray-500 sm:text-xl/8 dark:text-gray-400">
-              Church Hub schedules your volunteers, checks children in safely, and gives your pastors a clear view of every ministry, so Sunday runs smoothly and nobody falls through the cracks.
+              ChurchOps schedules your volunteers, checks children in safely, and gives your pastors a clear view of every ministry, so Sunday runs smoothly and nobody falls through the cracks.
             </p>
             <div className="mt-10 flex flex-wrap items-center justify-center gap-x-6 gap-y-4">
-              <Link to="/join" className="rounded-md bg-accent-600 px-3.5 py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-accent-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600">Find your church</Link>
+              <Link to="/signin" className="rounded-md bg-accent-600 px-3.5 py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-accent-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600">Find your church</Link>
               <Link to="/start" className="text-sm/6 font-semibold text-gray-900 dark:text-white">Bring your church <span aria-hidden="true">→</span></Link>
             </div>
           </div>
@@ -192,12 +90,12 @@ export function HomePage() {
           <div className="mx-auto max-w-2xl sm:text-center">
             <h2 className="text-base/7 font-semibold text-accent-600 dark:text-accent-400">Everything you need</h2>
             <p className="mt-2 text-4xl font-semibold tracking-tight text-pretty text-gray-900 sm:text-5xl sm:text-balance dark:text-white">Your whole church, organized</p>
-            <p className="mt-6 text-lg/8 text-gray-600 dark:text-gray-300">From the worship team to the nursery, Church Hub keeps your people, schedules and children’s safety in one secure place that works on any phone, tablet or computer.</p>
+            <p className="mt-6 text-lg/8 text-gray-600 dark:text-gray-300">From the worship team to the nursery, ChurchOps keeps your people, schedules and children’s safety in one secure place that works on any phone, tablet or computer.</p>
           </div>
         </div>
         <div className="reveal relative overflow-hidden pt-16">
           <div className="mx-auto max-w-7xl px-6 lg:px-8">
-            <Shot name="dashboard" alt="Church Hub’s pastoral calendar, showing each ministry’s coverage" className="drift-slow mb-[-12%] w-full rounded-xl shadow-2xl ring-1 ring-gray-900/10 dark:ring-white/10" />
+            <Shot name="dashboard" alt="ChurchOps’s pastoral calendar, showing each ministry’s coverage" className="drift-slow mb-[-12%] w-full rounded-xl shadow-2xl ring-1 ring-gray-900/10 dark:ring-white/10" />
             <div aria-hidden="true" className="relative"><div className="absolute -inset-x-20 bottom-0 bg-linear-to-t from-white pt-[7%] dark:from-gray-900" /></div>
           </div>
         </div>
@@ -228,7 +126,7 @@ export function HomePage() {
                 </div>
                 <div className="@container relative min-h-120 w-full grow max-lg:mx-auto max-lg:max-w-sm">
                   <div className="absolute inset-x-10 top-10 bottom-0 overflow-hidden rounded-t-[12cqw] border-x-[3cqw] border-t-[3cqw] border-gray-700 bg-gray-900 shadow-2xl dark:shadow-none dark:outline dark:outline-white/20">
-                    <Shot name="phone" alt="A volunteer’s dates on Church Hub, on a phone" className="size-full object-cover object-top" />
+                    <Shot name="phone" alt="A volunteer’s dates on ChurchOps, on a phone" className="size-full object-cover object-top" />
                   </div>
                 </div>
               </div>
@@ -336,9 +234,9 @@ export function HomePage() {
       <div className="px-6 pb-24 sm:pb-32 lg:px-8">
         <div className="reveal relative isolate mx-auto max-w-7xl overflow-hidden rounded-3xl bg-gray-900 px-6 py-20 text-center shadow-2xl sm:px-16 dark:bg-white/5 dark:ring-1 dark:ring-white/10">
           <h2 className="text-4xl font-semibold tracking-tight text-balance text-white sm:text-5xl">Ready for a smoother Sunday?</h2>
-          <p className="mx-auto mt-6 max-w-xl text-lg/8 text-pretty text-gray-300">Find your church to join your team, or bring your church to Church Hub in a few minutes.</p>
+          <p className="mx-auto mt-6 max-w-xl text-lg/8 text-pretty text-gray-300">Find your church to join your team, or bring your church to ChurchOps in a few minutes.</p>
           <div className="mt-10 flex flex-wrap items-center justify-center gap-x-6 gap-y-4">
-            <Link to="/join" className="rounded-md bg-white px-3.5 py-2.5 text-sm font-semibold text-gray-900 shadow-xs hover:bg-gray-100">Find your church</Link>
+            <Link to="/signin" className="rounded-md bg-white px-3.5 py-2.5 text-sm font-semibold text-gray-900 shadow-xs hover:bg-gray-100">Find your church</Link>
             <Link to="/start" className="text-sm/6 font-semibold text-white">Bring your church <span aria-hidden="true">→</span></Link>
           </div>
           <svg viewBox="0 0 1024 1024" aria-hidden="true" className="aurora absolute top-1/2 left-1/2 -z-10 size-256 -translate-x-1/2 mask-[radial-gradient(closest-side,white,transparent)]">

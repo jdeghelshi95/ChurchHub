@@ -22,11 +22,11 @@ export function addMissingRoles(months) {
 }
 
 // ----- Organizations -----
-// Church Hub serves many churches ("organizations"). Each request runs for one of them, and everything it reads
+// ChurchOps serves many churches ("organizations"). Each request runs for one of them, and everything it reads
 // or saves is kept under that church's id, so churches never see each other's data.
 export const FIRST_ORG = { id: 'org_medes', name: 'Medes Church', address: '718 Central Ave', city: 'Plainfield', state: 'NJ', zip: '07060', tier: 'base', status: 'active', legacy: true };
-/** Requests about Church Hub itself (profiles, finding a church, signing a church up). */
-export const SHARED_SCOPE = { id: 'platform', name: 'Church Hub', legacy: false, status: 'active' };
+/** Requests about ChurchOps itself (profiles, finding a church, signing a church up). */
+export const SHARED_SCOPE = { id: 'platform', name: 'ChurchOps', legacy: false, status: 'active' };
 const orgContext = new AsyncLocalStorage();
 /** The church this request is for. */
 export const currentOrg = () => orgContext.getStore()?.org || FIRST_ORG;
@@ -280,8 +280,8 @@ export function route(handler, { shared = false } = {}) {
     try {
       if (shared) return await forOrg(SHARED_SCOPE, () => handler(req, res, req.body || {}));
       const org = await findOrg(String(req.headers['x-org'] || FIRST_ORG.id));
-      if (!org) return res.status(404).json({ error: 'That church isn\u2019t on Church Hub. Choose your church again.', noOrg: true });
-      if (org.status === 'paused') return res.status(403).json({ error: `${org.name} isn\u2019t available on Church Hub right now. Ask a leader at your church.`, paused: true });
+      if (!org) return res.status(404).json({ error: 'That church isn\u2019t on ChurchOps. Choose your church again.', noOrg: true });
+      if (org.status === 'paused') return res.status(403).json({ error: `${org.name} isn\u2019t available on ChurchOps right now. Ask a leader at your church.`, paused: true });
       await forOrg(org, () => handler(req, res, req.body || {}));
     } catch (e) {
       // Errors made for the person (like a wrong sign-in code) carry their own status and message.

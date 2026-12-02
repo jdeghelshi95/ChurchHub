@@ -47,6 +47,7 @@ import { OwnerPage } from '@/features/account/OwnerPage';
 // Back from an email sign-in link on any page: finish signing in on the one sign-in page.
 if (/access_token=|error_description=/.test(location.hash) && location.pathname !== '/signin') location.replace('/signin' + location.hash);
 import { SiteFooter } from '@/components/SiteFooter';
+import { SiteNav } from '@/components/SiteNav';
 
 // Links shared before the move to React used #leader, #parent, #kids and #band. Send them to the new pages.
 const OLD = { '#leader': '/leader', '#parent': '/parent', '#kids': '/kids', '#band': '/band', '#diaconado': '/diaconado' } as Record<string, string>;
@@ -57,6 +58,7 @@ export function App() {
     <ToastProvider>
       <BrowserRouter>
         <MemberProvider>
+          <SiteNav />
           <Routes>
             <Route path="/" element={<MemberPage />} />
             <Route path="/signin" element={<SignInPage />} />

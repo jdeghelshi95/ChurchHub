@@ -54,7 +54,7 @@ export function MembersPage() {
       </Card>
       {data.editor && (
         <>
-          <Card title="Add someone already in Church Hub">
+          <Card title="Add someone already in ChurchOps">
             <form className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]" onSubmit={addExisting}>
               <Select aria-label="Volunteer" value={add.personId} onChange={(e) => setAdd({ ...add, personId: e.target.value })}>{data.others.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</Select>
               <Input aria-label="Instrument or voice" placeholder="Instrument or voice" maxLength={40} value={add.part} onChange={(e) => setAdd({ ...add, part: e.target.value })} />

@@ -7,7 +7,8 @@ import { TEAMS, type TeamId } from '@/lib/roles';
 import { cn } from '@/lib/cn';
 import { MINISTRY_PATH } from './MinistrySwitcher';
 import { ThemePicker } from './ThemePicker';
-import { ChurchIcon, TeamIcon } from './ui/icons';
+import { TeamIcon } from './ui/icons';
+import { Brand } from './Logo';
 
 /** A group of dashboard pages. count shows a badge, like waiting requests or unread messages. */
 export type ShellSection = { label: string; icon?: ComponentType<{ className?: string }>; pages: { path: string; label: string; count?: number }[] };
@@ -43,8 +44,8 @@ export function AppShell({
 
   const sidebar = (
     <div className="flex grow flex-col gap-y-5 overflow-y-auto border-r border-gray-200 bg-white px-6 pb-4 dark:border-white/10 dark:bg-gray-900">
-      <div className="flex h-16 shrink-0 items-center gap-3">
-        <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-linear-to-br from-accent-400 via-accent-600 to-accent-800 text-white shadow-md shadow-accent-500/30"><ChurchIcon className="size-5" /></span>
+      <Link to="/" className="flex h-16 shrink-0 items-center"><Brand /></Link>
+      <div className="-mt-2 flex shrink-0 items-center gap-3">
         <div className="min-w-0">
           <p className="truncate text-xs font-medium text-gray-500 dark:text-gray-400">{eyebrow}</p>
           <p className="truncate text-base font-semibold tracking-tight text-gray-900 dark:text-white">{title}</p>

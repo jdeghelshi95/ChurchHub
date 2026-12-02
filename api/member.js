@@ -62,7 +62,7 @@ export default route(async (req, res, body) => {
   // The old ways in (member number or username with a PIN or password, and text codes) are switched off:
   // everyone signs in with an email code. LEGACY_SIGNIN=1 turns them back on (local tests only).
   if (['start', 'setPin', 'login', 'sendCode', 'resendCode', 'checkCode'].includes(action) && process.env.LEGACY_SIGNIN !== '1') {
-    return res.status(410).json({ error: 'Church Hub now signs you in with an email code. Go to Sign in.' });
+    return res.status(410).json({ error: 'ChurchOps now signs you in with an email code. Go to Sign in.' });
   }
 
   if (action === 'start' || action === 'setPin' || action === 'login') {

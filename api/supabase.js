@@ -1,4 +1,4 @@
-// Church Hub's move to Supabase.
+// ChurchOps's move to Supabase.
 //  /api/supabase          applies any new migrations (supabase/migrations/*.sql, each once, in order) and reports
 //                         the tables, any without Row-Level Security, and which sign-in methods are turned on.
 //  /api/supabase?copy=1   also copies every church from the old database (Neon) into the Supabase tables and
@@ -46,7 +46,7 @@ async function signIn() {
   }
 }
 
-// Whether Church Hub sends sign-in emails itself, and whether the mail server accepts its sign-in (nothing is sent).
+// Whether ChurchOps sends sign-in emails itself, and whether the mail server accepts its sign-in (nothing is sent).
 async function mailCheck() {
   const out = { sender: process.env.SMTP_PASS ? 'church mailbox' : 'supabase', host: process.env.SMTP_HOST || '', port: process.env.SMTP_PORT || '', user: process.env.SMTP_USER || '', passwordSet: !!process.env.SMTP_PASS };
   if (!process.env.SMTP_PASS) return out;

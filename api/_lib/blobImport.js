@@ -54,7 +54,7 @@ async function copy(orgId) {
   // rather than carry on with an empty church.
   if (!paths.length && onVercel()) {
     await q(`update blob_imports set status = 'done', files = 0, finished_at = now() where org_id = $1`, [orgId]);
-    throw Object.assign(new Error('Church Hub couldn’t read its saved files. Try again in a minute.'), { status: 503 });
+    throw Object.assign(new Error('ChurchOps couldn’t read its saved files. Try again in a minute.'), { status: 503 });
   }
   let files = 0;
   for (let i = 0; i < paths.length; i += 25) {

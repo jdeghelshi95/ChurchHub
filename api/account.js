@@ -1,10 +1,10 @@
-// Church Hub profiles: sign in with an emailed code (or a password you chose), find a church by zip code, city or
+// ChurchOps profiles: sign in with an emailed code (or a password you chose), find a church by zip code, city or
 // state, ask to join it, and open your church once a leader there has approved you or added your email.
 import { route, tokenId, tokenValid, searchOrgs, findOrg, forOrg, orgCard, createOrg, load, updateJson, nextPersonId } from './_lib/store.js';
 import { TIERS } from '../shared/tiers.js';
 import { stateCode } from './_lib/places.js';
 import { cleanEmail, sendCode, checkCode, checkLink, checkPassword, setPassword } from './_lib/emailAuth.js';
-import { readAccount, accountFor, accountToken, setAccountName, setProfile, accountView, requestJoin, cancelJoin, enterOrg, ensureOwnerAdmin, setRecordEmail } from './_lib/accounts.js';
+import { readAccount, accountFor, accountToken, setAccountName, setProfile, syncMember, accountView, requestJoin, cancelJoin, enterOrg, ensureOwnerAdmin, setRecordEmail } from './_lib/accounts.js';
 
 const bad = (res, status, error) => res.status(status).json({ error });
 const text = (v, max) => String(v ?? '').trim().slice(0, max);
@@ -65,7 +65,7 @@ async function handle(req, res, body) {
     return res.json(await signedIn(await checkPassword(email, String(body.password))));
   }
   // The old ways in (phone and password profiles) are gone.
-  if (['signup', 'login', 'checkCode', 'resendCode'].includes(action)) return bad(res, 410, 'Church Hub now signs you in with your email. Go to Sign in.');
+  if (['signup', 'login', 'checkCode', 'resendCode'].includes(action)) return bad(res, 410, 'ChurchOps now signs you in with your email. Go to Sign in.');
 
   // ----- Everything else needs a signed-in profile -----
   const a = await readAccount(tokenId(body.token).replace(/^acct-/, ''));
@@ -80,19 +80,21 @@ async function handle(req, res, body) {
   }
   if (action === 'setProfile') {
     // Name and mobile number are required; the address is optional and only used to find churches nearby.
-    const name = text(body.name, 60) || a.name;
+    const firstName = 'firstName' in body ? text(body.firstName, 40) : a.firstName;
+    const lastName = 'lastName' in body ? text(body.lastName, 40) : a.lastName;
     const phone = String(body.phone ?? a.phone).replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '');
-    if (!name) return bad(res, 400, 'Enter your full name.');
+    if (!firstName || !lastName) return bad(res, 400, 'Enter your first and last name.');
     if (phone.length !== 10) return bad(res, 400, 'Enter your 10-digit mobile number.');
     const has = (k) => k in body;
     const zip = has('zip') ? String(body.zip || '').replace(/\D/g, '').slice(0, 5) : a.zip;
     if (zip && zip.length !== 5) return bad(res, 400, 'Enter a 5-digit zip code.');
     await setProfile(a.id, {
-      name, phone, zip,
+      firstName, lastName, phone, zip,
       address: has('address') ? text(body.address, 100) : a.address,
       city: has('city') ? text(body.city, 60) : a.city,
       state: has('state') ? stateCode(body.state) : a.state,
     });
+    await syncMember(a.id, { firstName, lastName, phone });
     return res.json(await accountView(await readAccount(a.id)));
   }
   if (action === 'nearby') {
@@ -133,7 +135,7 @@ async function handle(req, res, body) {
     if (!name) return bad(res, 400, 'Enter the church’s name.');
     if (!city || !state || zip.length !== 5) return bad(res, 400, 'Enter the church’s city, state and 5-digit zip code.');
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return bad(res, 400, 'Enter an email address for billing.');
-    if ((await accountView(a)).churches.some((c) => c.status === 'approved')) return bad(res, 409, 'You’re already part of a church on Church Hub. Each person belongs to one church.');
+    if ((await accountView(a)).churches.some((c) => c.status === 'approved')) return bad(res, 409, 'You’re already part of a church on ChurchOps. Each person belongs to one church.');
     const org = await createOrg({ name, address, city, state, zip, tier, status: 'pending', contactName: a.name, contactEmail: email, contactPhone: '' });
     await forOrg(org, async () => {
       await load();

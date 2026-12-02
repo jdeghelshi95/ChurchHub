@@ -234,7 +234,7 @@ export default route(async (req, res, body) => {
   // ----- Parents -----
   // Parents sign in with an email code now; the old phone-and-PIN sign-in is switched off (LEGACY_SIGNIN=1 for tests).
   if (['register', 'plogin', 'presendCode', 'pcheckCode'].includes(action) && process.env.LEGACY_SIGNIN !== '1') {
-    return bad(res, 410, 'Church Hub now signs you in with an email code. Go to Sign in.');
+    return bad(res, 410, 'ChurchOps now signs you in with an email code. Go to Sign in.');
   }
   if (action === 'register') {
     const parent = text(body.parent, 60);

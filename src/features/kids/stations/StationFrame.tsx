@@ -1,7 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { Button } from '@/components/ui/Button';
-import { ChurchIcon, XIcon } from '@/components/ui/icons';
+import { XIcon } from '@/components/ui/icons';
+import { BrandMark } from '@/components/Logo';
 import { useNow } from '@/hooks/useNow';
 import { cn } from '@/lib/cn';
 import { Keypad } from './Keypad';
@@ -22,9 +23,9 @@ export function StationFrame({ title, children, wide, aside }: { title: string; 
     <div className="min-h-dvh">
       <div className={cn('mx-auto grid gap-5 px-4 pt-4 pb-10 sm:px-6', wide ? 'max-w-[110rem]' : 'max-w-3xl')}>
         <header className="flex items-center gap-3">
-          <span className="grid size-10 place-items-center rounded-xl bg-linear-to-br from-accent-400 via-accent-600 to-accent-800 text-white shadow-md"><ChurchIcon /></span>
+          <BrandMark className="size-10" />
           <div className="min-w-0 flex-1">
-            <p className="text-xs font-medium text-gray-500 dark:text-gray-400">Kids Ministry</p>
+            <p className="text-xs font-medium text-gray-500 dark:text-gray-400">ChurchOps · Kids Ministry</p>
             <h1 className="truncate text-lg font-semibold tracking-tight">{title}</h1>
           </div>
           {aside}

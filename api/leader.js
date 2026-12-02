@@ -110,7 +110,8 @@ export default route(async (req, res, body) => {
     extra.adminToken = makeToken(person.id, salt);
     extra.adminUsername = username;
   } else if (action === 'addPerson') {
-    const name = String(body.name || '').trim().slice(0, 60);
+    const first = String(body.first || '').trim().slice(0, 40), last = String(body.last || '').trim().slice(0, 40);
+    const name = first ? [first, last].filter(Boolean).join(' ') : String(body.name || '').trim().slice(0, 60);
     const roles = {};
     for (const g of new Set(Object.values(GROUP))) if (/^[01]{4}$/.test(body.roles?.[g] || '')) roles[g] = body.roles[g];
     if (!name) return res.status(400).json({ error: 'Enter a name.' });
@@ -118,7 +119,7 @@ export default route(async (req, res, body) => {
     let number;
     do number = String(randomInt(100000, 1000000)); while (people.some((p) => p.number === number));
     const nextId = nextPersonId(people);
-    people.push({ id: nextId, name, number, roles });
+    people.push({ id: nextId, name, ...(first ? { first, last } : {}), number, roles });
     await write('people.json', people);
   } else if (action === 'setPerson') {
     const person = people.find((p) => p.id === personId);
@@ -152,7 +153,7 @@ export default route(async (req, res, body) => {
     await setRecordEmail({ kind: 'person', id: person.id, email, name: person.name });
     people.splice(0, people.length, ...((await read('people.json')) || []));
   } else if (action === 'approveJoin') {
-    // Someone asked to join with their Church Hub profile: link them to a volunteer (or add them), or their family.
+    // Someone asked to join with their ChurchOps profile: link them to a volunteer (or add them), or their family.
     await approveJoin(String(body.accountId || ''), { personId: String(body.linkTo || ''), by: 'an admin' });
     people.splice(0, people.length, ...((await read('people.json')) || []));
   } else if (action === 'declineJoin') {
@@ -166,7 +167,7 @@ export default route(async (req, res, body) => {
     // The dashboard's reply below shows the church as it now is.
     Object.assign(currentOrg(), await updateOrg(currentOrg().id, { name, address: String(body.address || '').trim().slice(0, 100), city: String(body.city || '').trim().slice(0, 60), state: stateCode(body.state), zip }));
   } else if (action === 'requestPlan') {
-    // Asks Church Hub to move the church to another plan; the owner confirms it on the owner page.
+    // Asks ChurchOps to move the church to another plan; the owner confirms it on the owner page.
     if (!TIERS.some((t) => t.id === body.tier)) return res.status(400).json({ error: 'Choose a plan.' });
     const org = currentOrg();
     Object.assign(org, await updateOrg(org.id, { requestedTier: body.tier === org.tier ? '' : body.tier }));

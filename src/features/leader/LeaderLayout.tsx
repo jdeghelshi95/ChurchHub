@@ -46,7 +46,7 @@ function Dashboard({ ministry }: { ministry: TeamId }) {
       <AdminSetup />
       {data.level === 'admin' && data.org?.status === 'pending' && (
         <p role="status" className="rounded-2xl bg-amber-50 p-4 text-sm text-amber-900 ring-1 ring-amber-600/20 dark:bg-amber-400/10 dark:text-amber-200">
-          <b>Your subscription is pending.</b> Church Hub will contact you to set up billing. Everything works meanwhile.
+          <b>Your subscription is pending.</b> ChurchOps will contact you to set up billing. Everything works meanwhile.
         </p>
       )}
       <Outlet />

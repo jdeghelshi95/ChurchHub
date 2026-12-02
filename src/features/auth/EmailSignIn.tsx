@@ -21,7 +21,7 @@ async function goOn(r: Signed, back = '') {
 }
 
 /**
- * The one way into Church Hub, for everyone: admins, staff, volunteers and parents.
+ * The one way into ChurchOps, for everyone: admins, staff, volunteers and parents.
  * - First time: email me a code, type it, then make a password (and give your name).
  * - Every time after: sign in with your password, or have a sign-in link emailed.
  * - Forgot your password: a code is emailed; type it, then choose a new password.
@@ -35,7 +35,7 @@ export function EmailSignIn({ message = '', next = '' }: { message?: string; nex
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [password, setPassword] = useState('');
-  const [f, setF] = useState({ name: '', phone: '', next: '', again: '' });
+  const [f, setF] = useState({ first: '', last: '', phone: '', next: '', again: '' });
   const [signed, setSigned] = useState<Signed | null>(null);
   const [error, setError] = useState(message);
   const [busy, setBusy] = useState(false);
@@ -50,7 +50,7 @@ export function EmailSignIn({ message = '', next = '' }: { message?: string; nex
   /** Signed in. Anyone missing a password, name or mobile number (or resetting their password) finishes setting up first. */
   const done = async (r: Signed, reset = false) => {
     accountToken.set(r.token);
-    if (reset || !r.account.hasPassword || !r.account.name || !r.account.phone) { setSigned(r); setF({ name: r.account.name, phone: r.account.phone, next: '', again: '' }); setStep('finish'); setBusy(false); return; }
+    if (reset || !r.account.hasPassword || !r.account.firstName || !r.account.lastName || !r.account.phone) { setSigned(r); setF({ first: r.account.firstName, last: r.account.lastName, phone: r.account.phone, next: '', again: '' }); setStep('finish'); setBusy(false); return; }
     await goOn(r, next);
   };
   const sendCode = (why: 'first' | 'reset') => run(null, async () => { await accountApi.emailStart(email); setPurpose(why); setCode(''); setStep('code'); setBusy(false); });
@@ -72,23 +72,28 @@ export function EmailSignIn({ message = '', next = '' }: { message?: string; nex
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   if (linking && !error && step === 'signin') return <AuthLayout title="Signing you in" subtitle="One moment."><p className="text-sm text-gray-500">Checking your sign-in link…</p></AuthLayout>;
 
-  // Finishing setup: a password (required), and a name if Church Hub doesn't have one.
+  // Finishing setup: a password (required), and a name if ChurchOps doesn't have one.
   if (step === 'finish' && signed) {
     const reset = purpose === 'reset' && signed.account.hasPassword;
-    const needName = !signed.account.name;
+    const needName = !signed.account.firstName || !signed.account.lastName;
     const needPhone = !signed.account.phone;
     const needPassword = reset || !signed.account.hasPassword;
     const finish = (e: FormEvent) => run(e, async () => {
       if (needPassword && f.next !== f.again) throw new Error('Those passwords don’t match.');
       let r = signed;
-      if (needName || needPhone) r = { ...signed, ...(await accountApi.setProfile({ name: f.name.trim(), phone: f.phone })) };
+      if (needName || needPhone) r = { ...signed, ...(await accountApi.setProfile({ firstName: f.first.trim(), lastName: f.last.trim(), phone: f.phone })) };
       if (needPassword) await accountApi.setPassword(f.next);
       await goOn({ ...r, token: signed.token, account: { ...r.account, hasPassword: true } }, next);
     });
     return (
       <AuthLayout title={reset ? 'Choose a new password' : 'Your details'} subtitle={reset ? signed.account.email : 'So your church can reach you. You’ll also make a password for signing in quickly next time.'}>
         <form className="grid gap-4" onSubmit={finish}>
-          {needName && <Field label="Full name" htmlFor="si-name"><Input id="si-name" autoComplete="name" maxLength={60} required autoFocus value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>}
+          {needName && (
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="First name" htmlFor="si-first"><Input id="si-first" autoComplete="given-name" maxLength={40} required autoFocus value={f.first} onChange={(e) => setF({ ...f, first: e.target.value })} /></Field>
+              <Field label="Last name" htmlFor="si-last"><Input id="si-last" autoComplete="family-name" maxLength={40} required value={f.last} onChange={(e) => setF({ ...f, last: e.target.value })} /></Field>
+            </div>
+          )}
           {needPhone && <Field label="Mobile number" htmlFor="si-phone"><Input id="si-phone" type="tel" inputMode="tel" autoComplete="tel-national" required placeholder="(555) 555-5555" autoFocus={!needName} value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></Field>}
           {needPassword && <>
             <Field label="New password" htmlFor="si-new" hint="At least 8 characters, with a letter and a number.">
@@ -126,7 +131,7 @@ export function EmailSignIn({ message = '', next = '' }: { message?: string; nex
       <AuthLayout title="Check your email" subtitle={`We emailed a sign-in link to ${email}. It may take a minute to arrive.`}
         footer={<>{back}<Button variant="link" disabled={busy} onClick={sendLink}>Send a new link</Button></>}>
         <div className="grid gap-4">
-          <p className="rounded-xl bg-accent-50 p-4 text-sm text-accent-900 ring-1 ring-accent-600/20 dark:bg-accent-400/10 dark:text-accent-100">Open the email on this device and tap <b>Sign in to Church Hub</b>. It signs you in and opens your page.</p>
+          <p className="rounded-xl bg-accent-50 p-4 text-sm text-accent-900 ring-1 ring-accent-600/20 dark:bg-accent-400/10 dark:text-accent-100">Open the email on this device and tap <b>Sign in to ChurchOps</b>. It signs you in and opens your page.</p>
           <ErrorText>{error}</ErrorText>
           <Button variant="ghost" onClick={() => { setPurpose('first'); setCode(''); go('code'); }}>Type the code from the email instead</Button>
         </div>
@@ -152,8 +157,8 @@ export function EmailSignIn({ message = '', next = '' }: { message?: string; nex
   // Signing in: a password, or a link by email.
   const needEmail = () => { if (!email) { setError('Enter your email address first.'); return false; } return true; };
   return (
-    <AuthLayout title="Sign in to Church Hub" subtitle="Admins, staff, volunteers and parents all sign in here."
-      footer={<Link to="/start" className="text-xs font-medium text-gray-500 hover:underline">Church not on Church Hub? Bring it here</Link>}>
+    <AuthLayout title="Sign in to ChurchOps" subtitle="Admins, staff, volunteers and parents all sign in here."
+      footer={<Link to="/start" className="text-xs font-medium text-gray-500 hover:underline">Church not on ChurchOps? Bring it here</Link>}>
       <form className="grid gap-4" onSubmit={(e) => run(e, async () => done(await accountApi.passwordLogin(email, password)))}>
         {emailField(true)}
         <Field label="Password" htmlFor="si-pass"><Input id="si-pass" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></Field>

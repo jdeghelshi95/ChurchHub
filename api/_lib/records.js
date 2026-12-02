@@ -97,7 +97,7 @@ async function readPeople(c, ch) {
   for (const r of tm) (byMember[r.member_id] ||= []).push(r);
   const account = Object.fromEntries(links.map((r) => [r.member_id, r.user_id]));
   return rows.map((r) => {
-    const p = { id: r.legacy_id, name: joinName(r), number: r.number || '', roles: {} };
+    const p = { id: r.legacy_id, name: joinName(r), first: r.first_name || '', last: r.last_name || '', number: r.number || '', roles: {} };
     if (r.phone) p.phone = r.phone;
     if (r.theme) p.theme = r.theme;
     if (r.app_role === 'admin') p.access = 'admin';
@@ -121,7 +121,9 @@ async function writePeople(c, ch, list) {
   let pos = 0;
   for (const p of list) {
     if (!p?.id) continue;
-    const [first, last] = split(p.name);
+    // First and last name as given, when they still make up the name; otherwise split the name at its first space.
+    const given = p.first != null && [p.first, p.last].filter(Boolean).join(' ') === String(p.name || '').trim();
+    const [first, last] = given ? [p.first, p.last || ''] : split(p.name);
     const onAny = Object.keys(p.roles || {}).length || p.kids || p.band;
     const role = p.access === 'admin' ? 'admin' : p.access === 'supervisor' ? 'staff' : onAny ? 'volunteer' : 'member';
     let id = toId[p.id];

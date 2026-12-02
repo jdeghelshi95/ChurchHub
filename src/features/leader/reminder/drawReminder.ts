@@ -33,7 +33,7 @@ export function drawReminder(canvas: HTMLCanvasElement, s: Service, nameFor: (ro
   x.textBaseline = 'middle';
   x.fillStyle = 'rgba(255,255,255,.75)';
   x.font = `600 32px ${FONT}`;
-  x.fillText('Church Hub', P, 62);
+  x.fillText('ChurchOps', P, 62);
   x.fillStyle = '#fff';
   x.font = `700 64px ${FONT}`;
   x.fillText(dayName(s.date), P, 128);
