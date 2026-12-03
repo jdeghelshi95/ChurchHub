@@ -1,9 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Link, Navigate } from 'react-router';
+import { Link, Navigate, useSearchParams } from 'react-router';
 import { Badge } from '@/components/ui/Badge';
 import { Card, Empty } from '@/components/ui/Card';
-import { Segmented } from '@/components/ui/Segmented';
-import { TeamIcon } from '@/components/ui/icons';
 import { parentToken } from '@/lib/session';
 import { accountApi, type Entered } from '@/features/account/accountApi';
 import { memberToken } from '@/lib/storage';
@@ -30,13 +28,17 @@ import { ServingTeams } from './components/ServingTeams';
 /** The volunteer's home: their dates, the lineup, days they can serve, and guides. */
 export function MemberPage() {
   const { data, token, loading, message } = useMember();
-  const [tab, setTab] = useState<Tab>(() => (new URLSearchParams(location.search).get('tab') === 'serving' ? 'serving' : 'home'));
+  // The tab comes from the address (/?tab=schedule), so the top bar's links and the back button both work.
+  const [params, setParams] = useSearchParams();
+  const asked = params.get('tab');
+  const tab: Tab = asked === 'serving' || asked === 'schedule' || asked === 'guides' ? asked : 'home';
+  const setTab = (next: Tab, replace = false) => setParams(next === 'home' ? {} : { tab: next }, { replace });
   // Schedules and guides stay hidden until someone is on a team.
   const onTeam = !!data && (data.teams?.some((t) => t.joined) || data.months.some((m) => m.services.some((s) => Object.values(s.slots).some((v) => v.me))));
   // Someone new, not on any team yet, starts on Serving to pick their teams.
   const [opened, setOpened] = useState(false);
-  useEffect(() => { if (data && !opened) { setOpened(true); if (!onTeam && !data.access && !data.home?.parent && !data.home?.pastor && !data.teams?.some((t) => t.requested)) setTab('serving'); } }, [data, opened, onTeam]);
-  useEffect(() => { if (!onTeam && (tab === 'schedule' || tab === 'guides')) setTab('home'); }, [onTeam, tab]);
+  useEffect(() => { if (data && !opened) { setOpened(true); if (tab === 'home' && !onTeam && !data.access && !data.home?.parent && !data.home?.pastor && !data.teams?.some((t) => t.requested)) setTab('serving', true); } }, [data, opened, onTeam]);
+  useEffect(() => { if (data && !onTeam && (tab === 'schedule' || tab === 'guides')) setTab('home', true); }, [data, onTeam, tab]); // eslint-disable-line react-hooks/exhaustive-deps
   // Signed out, the home page explains ChurchOps; a sign-in that just expired goes straight back to signing in.
   if (!token || (!data && !loading)) return message ? <GoSignIn message={message} /> : <HomePage />;
   if (!data) return <Loading />;
@@ -48,18 +50,7 @@ export function MemberPage() {
 
   return (
     <div className="mx-auto grid max-w-5xl gap-5 px-4 pt-6 pb-10 sm:px-6 lg:px-8">
-      <h1 className="text-2xl font-semibold tracking-tight text-gray-900 dark:text-white">{t.welcome}, {data.me.name}</h1>
-
-      {(data.access || data.kids || data.band) && (
-        <nav aria-label="My ministries" className="flex flex-wrap gap-2">
-          {data.access && <Link to="/leader" className="inline-flex items-center gap-2 rounded-xl bg-accent-600 px-3.5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-accent-500"><TeamIcon team="production" className="size-4.5" />Team dashboard</Link>}
-          {data.kids && <Link to="/kids" className="inline-flex items-center gap-2 rounded-xl bg-white px-3.5 py-2.5 text-sm font-semibold text-gray-900 shadow-sm ring-1 ring-gray-300 hover:bg-gray-50 dark:bg-white/10 dark:text-white dark:ring-white/10"><TeamIcon team="kids" className="size-4.5" />Kids Ministry</Link>}
-          {data.band && <Link to="/band" className="inline-flex items-center gap-2 rounded-xl bg-white px-3.5 py-2.5 text-sm font-semibold text-gray-900 shadow-sm ring-1 ring-gray-300 hover:bg-gray-50 dark:bg-white/10 dark:text-white dark:ring-white/10"><TeamIcon team="band" className="size-4.5" />Band</Link>}
-        </nav>
-      )}
-
-
-      <Segmented label="View" value={tab} onChange={setTab} options={[{ value: 'home', label: 'Home' }, ...(onTeam ? [{ value: 'schedule' as Tab, label: 'My schedule' }] : []), { value: 'serving', label: 'Serving' }, ...(onTeam ? [{ value: 'guides' as Tab, label: 'Guides' }] : [])]} />
+      <h1 className="text-2xl font-semibold tracking-tight text-gray-900 dark:text-white">{tab === 'home' ? `${t.welcome}, ${data.me.name}` : tab === 'schedule' ? 'My schedule' : tab === 'guides' ? 'My guides' : 'Serving teams'}</h1>
 
       <div key={tab} className="stagger grid gap-5">
         {tab === 'home' ? <HomeTab next={upcoming[0]} onTeam={onTeam} go={setTab} /> : tab === 'serving' ? <ServingTeams /> : tab === 'guides' ? <MyGuides /> : (

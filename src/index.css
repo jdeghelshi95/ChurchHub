@@ -139,3 +139,8 @@
 @keyframes cancel-glow { 0%, 100% { box-shadow: 0 4px 12px -4px rgb(225 29 72 / .6) } 50% { box-shadow: 0 6px 20px -2px rgb(225 29 72 / .9) } }
 .cancel-btn { box-shadow: 0 4px 12px -4px rgb(225 29 72 / .6); }
 @media (prefers-reduced-motion: no-preference) { .cancel-btn { animation: cancel-glow 2.2s ease-in-out infinite; } }
+
+/* Panels that open at once and close at once (the workspace switcher, search): a short rise as they appear. */
+@keyframes pop-in { from { opacity: 0; transform: translateY(6px) scale(0.98); } }
+.pop-in { animation: pop-in 160ms ease-out; }
+@media (prefers-reduced-motion: reduce) { .pop-in { animation: none; } }

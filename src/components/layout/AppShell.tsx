@@ -1,107 +1,249 @@
-import type { ComponentType, SVGProps } from 'react';
-import { Link, useLocation } from 'react-router';
-import { Menu, MenuButton, MenuItem, MenuItems, Popover, PopoverButton, PopoverPanel } from '@headlessui/react';
-import { BellIcon, FaceSmileIcon, HeartIcon, HomeIcon, UserCircleIcon } from '@heroicons/react/24/outline';
-import { FaceSmileIcon as FaceSmileSolid, HeartIcon as HeartSolid, HomeIcon as HomeSolid, UserCircleIcon as UserCircleSolid } from '@heroicons/react/24/solid';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router';
+import { Combobox, ComboboxInput, ComboboxOption, ComboboxOptions, Dialog, DialogBackdrop, DialogPanel, DialogTitle, Menu, MenuButton, MenuItem, MenuItems, Popover, PopoverButton, PopoverPanel } from '@headlessui/react';
+import { BellIcon, CheckIcon, MagnifyingGlassIcon, Squares2X2Icon, XMarkIcon } from '@heroicons/react/24/outline';
 import { BrandMark } from '@/components/Logo';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { cn } from '@/lib/cn';
 import { t } from '@/lib/strings';
-import { memberToken } from '@/lib/storage';
+import { leaderCode, memberToken } from '@/lib/storage';
+import { signOutEverywhere } from '@/lib/session';
+import { isOpen, lastWorkspace, locate, workspacesFor, type Workspace, type WsTab } from '@/lib/workspaces';
 import { useMember } from '@/features/member/MemberContext';
 import { memberApi } from '@/features/member/memberApi';
-import { hasSiteNav } from '@/components/SiteNav';
 
-type Icon = ComponentType<SVGProps<SVGSVGElement>>;
-/** The main sections, defined once and used by both the top bar and the bottom tabs. */
-export const navItems: { label: string; to: string; icon: Icon; solid: Icon; also?: string[] }[] = [
-  { label: t.home, to: '/', icon: HomeIcon, solid: HomeSolid, also: ['/events', '/roll', '/leading'] },
-  { label: t.giving, to: '/giving', icon: HeartIcon, solid: HeartSolid, also: ['/finance'] },
-  { label: t.kids, to: '/parent', icon: FaceSmileIcon, solid: FaceSmileSolid },
-  { label: t.profile, to: '/profile', icon: UserCircleIcon, solid: UserCircleSolid },
-];
-const activeOn = (item: (typeof navItems)[number], pathname: string) => (item.to === '/' ? pathname === '/' : pathname === item.to || pathname.startsWith(item.to + '/')) || !!item.also?.some((p) => pathname === p || pathname.startsWith(p + '/'));
+// The workspace used last time, read before this visit starts changing it.
+const cameFrom = lastWorkspace.get();
+const DASHBOARDS = ['/leader', '/kids', '/band', '/diaconado'];
+const under = (pathname: string, bases: string[]) => bases.some((p) => pathname === p || pathname.startsWith(p + '/'));
+/** True on the ministry dashboards, which add a sidebar for the current tab's sub-pages. */
+export const isDashboard = (pathname: string) => under(pathname, DASHBOARDS);
 
-/** Whether this page sits inside the member shell: signed in, and not a dashboard, a station or the sign-in page. */
+/** Whether this page sits inside the app shell: signed in, and not a full-screen station or a sign-in page. */
 export function useShell() {
   const { pathname } = useLocation();
   const { token } = useMember();
-  return !!(token || memberToken.get()) && hasSiteNav(pathname) && !['/signin', '/start', '/churches', '/owner'].some((p) => pathname.startsWith(p));
+  if (pathname.startsWith('/station/') || under(pathname, ['/signin', '/start', '/churches', '/owner', '/terms', '/privacy', '/sms'])) return false;
+  return !!(token || memberToken.get()) || (isDashboard(pathname) && !!leaderCode.get());
 }
 
-/** The bar across the top of every signed-in page: the church, the main sections (on wider screens), the bell and your menu. */
+/** The workspaces this person has, and the workspace and tab the open page belongs to. */
+export function useWorkspace() {
+  const { pathname, search } = useLocation();
+  const { data } = useMember();
+  const staffOnly = !memberToken.get() && !!leaderCode.get();
+  const list = useMemo(() => workspacesFor(data, staffOnly), [data, staffOnly]);
+  const at = locate(list, pathname, search);
+  const ws = at?.ws || list.find((w) => w.id === lastWorkspace.get()) || list[0];
+  useEffect(() => { if (at) lastWorkspace.set(at.ws.id); }, [at?.ws.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  return { list, ws, tab: at?.tab as WsTab | undefined, pathname, search };
+}
+
+const ring = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600';
+const iconBtn = cn('relative grid size-10 shrink-0 place-items-center rounded-full text-gray-600 hover:bg-gray-900/5 dark:text-gray-300 dark:hover:bg-white/10', ring);
+
+/**
+ * The bar across the top of every signed-in page: the church, the active workspace's tabs, search, the bell,
+ * the workspace switcher and your menu. Below it on smaller screens, the current tab's sub-pages.
+ */
 export function TopNav() {
-  const { pathname } = useLocation();
-  const { data, token, signOut, patch } = useMember();
-  if (!useShell()) return null;
+  const { data, token, patch } = useMember();
+  const shell = useShell();
+  const { list, ws, tab, pathname, search } = useWorkspace();
+  const go = useNavigate();
+  const [switching, setSwitching] = useState(false);
+  const [finding, setFinding] = useState(false);
+  // Cmd/Ctrl+K opens search from anywhere.
+  useEffect(() => {
+    if (!shell) return;
+    const key = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setFinding(true); } };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, [shell]);
+  // Opening the app fresh goes back to the workspace used last.
+  useEffect(() => {
+    if (!shell || !data) return;
+    let first = false;
+    try { first = !sessionStorage.getItem('opened'); sessionStorage.setItem('opened', '1'); } catch { /* private window */ }
+    const last = list.find((w) => w.id === cameFrom);
+    if (first && pathname === '/' && !search && last && last.id !== 'my') go(last.tabs[0].to, { replace: true });
+  }, [shell, !!data]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!shell) return null;
+
   const church = data?.churchHome?.church.name || 'ChurchOps';
   const notes = data?.notifications || [];
   const unread = notes.filter((n) => n.unread).length;
   const initials = (data?.me.name || '').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('') || '·';
-  const menu = [{ label: t.profile, to: '/profile' }, ...(data?.access ? [{ label: t.admin, to: '/leader' }] : [])];
-  const ring = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600';
+  const menu = [{ label: 'My Profile', to: '/profile' }, { label: t.giving, to: '/giving' }, ...(data?.access === 'admin' ? [{ label: t.settings, to: '/leader/church' }] : [])];
+  const signOut = () => { signOutEverywhere(); location.assign('/'); };
+  const subs = tab?.sub?.flatMap((s) => s.pages) || [];
   return (
     <header className="pt-safe sticky top-0 z-40 border-b border-gray-200 bg-white/85 backdrop-blur-xl dark:border-white/10 dark:bg-gray-900/85 print:hidden">
-      <div className="mx-auto flex h-(--nav-h) max-w-7xl items-center gap-4 px-4 sm:px-6 lg:px-8">
-        <Link to="/" className={cn('flex min-w-0 items-center gap-2.5 rounded-lg', ring)}>
+      <div className="mx-auto flex h-(--nav-h) max-w-[96rem] items-center gap-2 px-4 sm:gap-3 sm:px-6 lg:px-8">
+        <Link to="/" className={cn('flex min-w-0 shrink items-center gap-2.5 rounded-lg', ring)}>
           <BrandMark className="size-9 shrink-0" />
-          <span className="truncate text-base font-semibold tracking-tight text-gray-900 dark:text-white">{church}</span>
+          <span className="truncate text-base font-semibold tracking-tight text-gray-900 sm:max-w-44 dark:text-white">{church}</span>
         </Link>
-        <nav aria-label="Primary" className="ml-4 hidden items-center gap-1 md:flex">
-          {navItems.map((item) => {
-            const on = activeOn(item, pathname);
-            return <Link key={item.to} to={item.to} aria-current={on ? 'page' : undefined} className={cn('rounded-full px-3.5 py-2 text-sm font-semibold transition', ring, on ? 'bg-accent-50 text-accent-700 dark:bg-accent-400/15 dark:text-accent-300' : 'text-gray-600 hover:bg-gray-900/5 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-white/10 dark:hover:text-white')}>{item.label}</Link>;
+        <nav aria-label="Primary" className="ml-2 hidden min-w-0 items-center gap-0.5 md:flex">
+          {ws.tabs.map((x) => {
+            const on = x === tab;
+            return <Link key={x.to} to={x.to} aria-current={on ? 'page' : undefined} className={cn('rounded-full px-3 py-2 text-sm font-semibold whitespace-nowrap transition', ring, on ? 'bg-accent-50 text-accent-700 dark:bg-accent-400/15 dark:text-accent-300' : 'text-gray-600 hover:bg-gray-900/5 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-white/10 dark:hover:text-white')}>{x.label}</Link>;
           })}
-          {data?.access && <Link to="/leader" className={cn('rounded-full px-3.5 py-2 text-sm font-semibold text-gray-600 transition hover:bg-gray-900/5 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-white/10 dark:hover:text-white', ring)}>{t.admin}</Link>}
         </nav>
-        <div className="ml-auto flex items-center gap-1.5">
-          <Popover className="relative">
-            <PopoverButton aria-label={unread ? `${t.notifications} (${unread})` : t.notifications} className={cn('relative grid size-11 place-items-center rounded-full text-gray-600 hover:bg-gray-900/5 dark:text-gray-300 dark:hover:bg-white/10', ring)}>
-              <BellIcon aria-hidden="true" className="size-6" />
-              {unread > 0 && <span aria-hidden="true" className="absolute top-2 right-2 grid min-w-4.5 place-items-center rounded-full bg-rose-500 px-1 text-[0.65rem] font-bold text-white ring-2 ring-white dark:ring-gray-900">{unread}</span>}
-            </PopoverButton>
-            <PopoverPanel transition anchor={{ to: 'bottom end', gap: 8 }} className="z-50 w-80 max-w-[calc(100vw-2rem)] rounded-2xl bg-white p-4 shadow-lg ring-1 ring-gray-900/10 transition data-closed:translate-y-1 data-closed:opacity-0 dark:bg-gray-800 dark:ring-white/10">
-              <div className="flex items-center justify-between gap-3">
-                <p className="text-sm font-semibold text-gray-900 dark:text-white">{t.notifications}</p>
-                {unread > 0 && token && <button type="button" className="text-xs font-semibold text-accent-600 dark:text-accent-300" onClick={async () => patch(await memberApi.readNotifications(token))}>{t.markRead}</button>}
-              </div>
-              {notes.length === 0 ? <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">{t.noNotifications}</p> : (
-                <ul className="mt-2 grid max-h-80 gap-2 overflow-y-auto">
-                  {notes.map((n) => <li key={n.id} className={cn('flex gap-2 text-sm', n.unread ? 'font-medium text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400')}><span aria-hidden="true" className={cn('mt-1.5 size-2 shrink-0 rounded-full', n.unread ? 'bg-rose-500' : 'bg-gray-300 dark:bg-white/20')} />{n.body}</li>)}
-                </ul>
-              )}
-            </PopoverPanel>
-          </Popover>
+        <div className="ml-auto flex shrink-0 items-center gap-1">
+          <button type="button" onClick={() => setFinding(true)} aria-label="Search (Ctrl+K)" className={cn(iconBtn, 'xl:flex xl:w-auto xl:gap-2 xl:rounded-full xl:bg-gray-900/5 xl:px-3 xl:text-sm xl:text-gray-500 dark:xl:bg-white/10 dark:xl:text-gray-400')}>
+            <MagnifyingGlassIcon aria-hidden="true" className="size-5" /><span className="hidden xl:flex xl:items-center xl:gap-2">Search<kbd className="rounded bg-white px-1.5 text-xs font-medium text-gray-500 ring-1 ring-gray-900/10 dark:bg-white/10 dark:text-gray-300 dark:ring-white/10">⌘K</kbd></span>
+          </button>
+          {data && (
+            <Popover className="relative">
+              <PopoverButton aria-label={unread ? `${t.notifications} (${unread})` : t.notifications} className={iconBtn}>
+                <BellIcon aria-hidden="true" className="size-6" />
+                {unread > 0 && <span aria-hidden="true" className="absolute top-1.5 right-1.5 grid min-w-4.5 place-items-center rounded-full bg-rose-500 px-1 text-[0.65rem] font-bold text-white ring-2 ring-white dark:ring-gray-900">{unread}</span>}
+              </PopoverButton>
+              <PopoverPanel transition anchor={{ to: 'bottom end', gap: 8 }} className="z-50 w-80 max-w-[calc(100vw-2rem)] rounded-2xl bg-white p-4 shadow-lg ring-1 ring-gray-900/10 transition data-closed:translate-y-1 data-closed:opacity-0 dark:bg-gray-800 dark:ring-white/10">
+                <div className="flex items-center justify-between gap-3">
+                  <p className="text-sm font-semibold text-gray-900 dark:text-white">{t.notifications}</p>
+                  {unread > 0 && token && <button type="button" className="text-xs font-semibold text-accent-600 dark:text-accent-300" onClick={async () => patch(await memberApi.readNotifications(token))}>{t.markRead}</button>}
+                </div>
+                {notes.length === 0 ? <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">{t.noNotifications}</p> : (
+                  <ul className="mt-2 grid max-h-80 gap-2 overflow-y-auto">
+                    {notes.map((n) => <li key={n.id} className={cn('flex gap-2 text-sm', n.unread ? 'font-medium text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400')}><span aria-hidden="true" className={cn('mt-1.5 size-2 shrink-0 rounded-full', n.unread ? 'bg-rose-500' : 'bg-gray-300 dark:bg-white/20')} />{n.body}</li>)}
+                  </ul>
+                )}
+              </PopoverPanel>
+            </Popover>
+          )}
+          {list.length > 1 && (
+            <button type="button" onClick={() => setSwitching(true)} aria-label={`Switch workspace. Now in ${ws.name}`} aria-haspopup="dialog" className={cn('flex h-10 shrink-0 items-center gap-2 rounded-full px-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-900/5 dark:text-gray-200 dark:hover:bg-white/10', ring)}>
+              <span className="relative"><Squares2X2Icon aria-hidden="true" className="size-6" /><span aria-hidden="true" className="absolute -top-0.5 -right-0.5 size-2.5 rounded-full bg-emerald-500 ring-2 ring-white sm:hidden dark:ring-gray-900" /></span>
+              <span className="hidden items-center gap-1.5 sm:flex"><span aria-hidden="true" className="size-2 rounded-full bg-emerald-500" />{ws.name}</span>
+            </button>
+          )}
           <Menu as="div" className="relative">
             <MenuButton aria-label={t.openMenu} className={cn('grid size-10 place-items-center rounded-full bg-accent-600 text-sm font-semibold text-white', ring)}>{initials}</MenuButton>
             <MenuItems transition anchor={{ to: 'bottom end', gap: 8 }} className="z-50 w-52 rounded-2xl bg-white p-1.5 shadow-lg ring-1 ring-gray-900/10 transition focus:outline-none data-closed:scale-95 data-closed:opacity-0 dark:bg-gray-800 dark:ring-white/10">
               {data && <p className="truncate px-3 py-2 text-sm font-semibold text-gray-900 dark:text-white">{data.me.name}</p>}
-              {menu.map((m) => <MenuItem key={m.to}><Link to={m.to} className="block rounded-lg px-3 py-2 text-sm text-gray-700 data-focus:bg-gray-100 dark:text-gray-200 dark:data-focus:bg-white/10">{m.label}</Link></MenuItem>)}
-              <MenuItem><button type="button" onClick={() => signOut()} className="block w-full rounded-lg px-3 py-2 text-left text-sm text-gray-700 data-focus:bg-gray-100 dark:text-gray-200 dark:data-focus:bg-white/10">{t.signOut}</button></MenuItem>
+              {data && menu.map((m) => <MenuItem key={m.to}><Link to={m.to} className="block rounded-lg px-3 py-2 text-sm text-gray-700 data-focus:bg-gray-100 dark:text-gray-200 dark:data-focus:bg-white/10">{m.label}</Link></MenuItem>)}
+              <MenuItem><button type="button" onClick={signOut} className="block w-full rounded-lg px-3 py-2 text-left text-sm text-gray-700 data-focus:bg-gray-100 dark:text-gray-200 dark:data-focus:bg-white/10">{t.signOut}</button></MenuItem>
             </MenuItems>
           </Menu>
         </div>
       </div>
+      {subs.length > 1 && (
+        <nav aria-label={`${tab!.label} pages`} className={cn('flex gap-1.5 overflow-x-auto border-t border-gray-100 px-4 py-2 sm:px-6 dark:border-white/5', isDashboard(pathname) && 'lg:hidden')}>
+          {subs.map((p) => {
+            const on = isOpen(p.to, pathname, search);
+            return <Link key={p.to} to={p.to} aria-current={on ? 'page' : undefined} className={cn('rounded-full px-3 py-1.5 text-sm font-medium whitespace-nowrap', ring, on ? 'bg-gray-900 text-white dark:bg-white dark:text-gray-900' : 'bg-gray-900/5 text-gray-700 dark:bg-white/10 dark:text-gray-200')}>{p.label}</Link>;
+          })}
+        </nav>
+      )}
+      <Switcher open={switching} close={() => setSwitching(false)} list={list} active={ws} />
+      <Search open={finding} close={() => setFinding(false)} list={list} />
     </header>
   );
 }
 
-/** The four tabs along the bottom on phones, with room left so the bar never covers the end of a page. */
+/** The workspace tiles: a panel under the grid button on wide screens, a full-screen sheet on phones. */
+function Switcher({ open, close, list, active }: { open: boolean; close: () => void; list: Workspace[]; active: Workspace }) {
+  const go = useNavigate();
+  const pick = (w: Workspace) => { lastWorkspace.set(w.id); close(); go(w.tabs[0].to); };
+  return (
+    <Dialog open={open} onClose={close} className="relative z-50">
+      <DialogBackdrop className="fixed inset-0 bg-gray-900/40" />
+      <div className="fixed inset-0 flex justify-end sm:items-start sm:p-4 sm:pt-18">
+        <DialogPanel className="pop-in pt-safe pb-safe w-full overflow-y-auto bg-white p-5 shadow-2xl sm:max-h-[calc(100dvh-6rem)] sm:w-[30rem] sm:rounded-3xl sm:p-5 sm:ring-1 sm:ring-gray-900/10 dark:bg-gray-900 dark:sm:ring-white/10">
+          <div className="flex items-center justify-between">
+            <DialogTitle className="text-lg font-semibold text-gray-900 dark:text-white">Workspaces</DialogTitle>
+            <button type="button" onClick={close} aria-label="Close" className={iconBtn}><XMarkIcon aria-hidden="true" className="size-6" /></button>
+          </div>
+          {(['My Church', 'Ministries'] as const).map((group) => {
+            const tiles = list.filter((w) => w.group === group);
+            if (!tiles.length) return null;
+            return (
+              <section key={group} className="mt-4">
+                <h3 className="text-xs font-semibold tracking-wide text-gray-500 uppercase dark:text-gray-400">{group}</h3>
+                <ul className="mt-2 grid gap-2 sm:grid-cols-2">
+                  {tiles.map((w) => {
+                    const on = w.id === active.id;
+                    return (
+                      <li key={w.id} className="grid">
+                        <button type="button" onClick={() => pick(w)} aria-current={on ? 'true' : undefined}
+                          className={cn('relative flex items-start gap-3 rounded-2xl p-3 text-left transition', ring, on ? 'bg-emerald-50 outline-2 -outline-offset-2 outline-emerald-500 dark:bg-emerald-400/10' : 'ring-1 ring-gray-900/10 hover:bg-gray-50 dark:ring-white/10 dark:hover:bg-white/5')}>
+                          <AppIcon icon={w.icon} tint={w.tint} className="size-11" />
+                          <span className="min-w-0 flex-1">
+                            <span className="flex items-center gap-1.5 text-sm font-semibold text-gray-900 dark:text-white">{on && <span aria-hidden="true" className="size-2 rounded-full bg-emerald-500" />}{w.name}{on && <span className="sr-only"> (active)</span>}</span>
+                            <span className="mt-0.5 block text-xs/5 text-gray-500 dark:text-gray-400">{w.about}</span>
+                            {!on && w.badge && <span className="mt-1.5 inline-block rounded-full bg-gray-900 px-2 py-0.5 text-xs font-semibold text-white dark:bg-white dark:text-gray-900">{w.badge}</span>}
+                          </span>
+                          {on && <CheckIcon aria-hidden="true" className="size-5 shrink-0 text-emerald-600 dark:text-emerald-400" />}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            );
+          })}
+        </DialogPanel>
+      </div>
+    </Dialog>
+  );
+}
+
+/** Jump to any page in any of your workspaces by typing part of its name. */
+function Search({ open, close, list }: { open: boolean; close: () => void; list: Workspace[] }) {
+  const go = useNavigate();
+  const [q, setQ] = useState('');
+  const pages = useMemo(() => {
+    const seen = new Set<string>();
+    return list.flatMap((w) => w.tabs.flatMap((x) => [{ label: x.label, to: x.to, where: w.name }, ...(x.sub || []).flatMap((s) => s.pages.map((p) => ({ label: p.label, to: p.to, where: `${w.name} · ${x.label}` })))]))
+      .filter((p) => (seen.has(p.to) ? false : (seen.add(p.to), true)));
+  }, [list]);
+  const term = q.trim().toLowerCase();
+  const found = term ? pages.filter((p) => `${p.label} ${p.where}`.toLowerCase().includes(term)) : pages;
+  const done = () => { setQ(''); close(); };
+  return (
+    <Dialog open={open} onClose={done} className="relative z-50">
+      <DialogBackdrop className="fixed inset-0 bg-gray-900/40" />
+      <div className="fixed inset-0 overflow-y-auto p-4 sm:p-6 md:pt-24">
+        <DialogPanel className="pop-in mx-auto max-w-xl overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-gray-900/10 dark:bg-gray-900 dark:ring-white/10">
+          <Combobox<(typeof pages)[number] | null> value={null} onChange={(p) => { if (p) { done(); go(p.to); } }}>
+            <div className="grid grid-cols-1 border-b border-gray-100 dark:border-white/10">
+              <ComboboxInput autoFocus aria-label="Search pages" placeholder="Search pages…" autoComplete="off" className="col-start-1 row-start-1 h-12 w-full bg-transparent pr-4 pl-11 text-base text-gray-900 outline-hidden placeholder:text-gray-400 dark:text-white" value={q} onChange={(e) => setQ(e.target.value)} />
+              <MagnifyingGlassIcon aria-hidden="true" className="pointer-events-none col-start-1 row-start-1 ml-4 size-5 self-center text-gray-400" />
+            </div>
+            <ComboboxOptions static className="max-h-80 overflow-y-auto p-2 text-sm">
+              {found.length === 0 && <li className="px-3 py-6 text-center text-gray-500 dark:text-gray-400">Nothing by that name.</li>}
+              {found.map((p) => (
+                <ComboboxOption key={p.to} value={p} className="flex cursor-default items-center justify-between gap-3 rounded-lg px-3 py-2 text-gray-900 select-none data-focus:bg-accent-600 data-focus:text-white dark:text-gray-200">
+                  <span className="truncate font-medium">{p.label}</span><span className="shrink-0 text-xs opacity-70">{p.where}</span>
+                </ComboboxOption>
+              ))}
+            </ComboboxOptions>
+          </Combobox>
+        </DialogPanel>
+      </div>
+    </Dialog>
+  );
+}
+
+/** The active workspace's tabs along the bottom on phones, with room left so the bar never covers the end of a page. */
 export function BottomNav() {
-  const { pathname } = useLocation();
-  if (!useShell()) return null;
+  const shell = useShell();
+  const { ws, tab } = useWorkspace();
+  if (!shell) return null;
   return (
     <>
       <div aria-hidden="true" className="h-[calc(var(--tabbar-h)+env(safe-area-inset-bottom))] md:hidden print:hidden" />
       <nav aria-label="Primary" className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-gray-200 bg-white/95 backdrop-blur-xl md:hidden dark:border-white/10 dark:bg-gray-900/95 print:hidden">
-        <ul className="mx-auto grid h-(--tabbar-h) max-w-md grid-cols-4">
-          {navItems.map((item) => {
-            const on = activeOn(item, pathname);
-            const I = on ? item.solid : item.icon;
+        <ul className="mx-auto flex h-(--tabbar-h) max-w-lg">
+          {ws.tabs.map((x) => {
+            const on = x === tab;
             return (
-              <li key={item.to} className="grid">
-                <Link to={item.to} aria-current={on ? 'page' : undefined} className={cn('flex min-h-11 flex-col items-center justify-center gap-0.5 text-xs font-medium whitespace-nowrap focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-600', on ? 'text-accent-600 dark:text-accent-300' : 'text-gray-500 dark:text-gray-400')}>
-                  <I aria-hidden="true" className="size-6" />
-                  {item.label}
+              <li key={x.to} className="grid min-w-0 flex-1">
+                <Link to={x.to} aria-current={on ? 'page' : undefined} className={cn('relative flex min-h-11 items-center justify-center px-1 text-center text-xs/4 font-semibold focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-600', on ? 'text-accent-600 dark:text-accent-300' : 'text-gray-500 dark:text-gray-400')}>
+                  {on && <span aria-hidden="true" className="absolute inset-x-3 top-0 h-0.5 rounded-full bg-accent-600 dark:bg-accent-300" />}
+                  {x.label}
                 </Link>
               </li>
             );

@@ -3,11 +3,14 @@ import { autoSwap, mySlots } from './_lib/swap.js';
 import { myOtherDates } from './_lib/busy.js';
 import { MONDAY_ROLES, GROUP } from '../shared/roles.js';
 import { load, read, write, updateJson, route, keyOf, answersPath, pinPath, offPath, onPath, isServiceDate, hashPin, weakPassword, PASSWORD_RULE, makeToken, tokenId, tokenValid, SHIRT_SIZES, cutoffAt, pastCutoff } from './_lib/store.js';
-import { requestedBy, request as requestTeam, cancel as cancelTeamRequest, onTeam, isTeam, serving, TEAM_LIST } from './_lib/teamRequests.js';
+import { pending as pendingTeams, requestedBy, request as requestTeam, cancel as cancelTeamRequest, onTeam, isTeam, serving, TEAM_LIST } from './_lib/teamRequests.js';
 import { markableDates, roster, mark, finish, notificationsFor, readNotifications } from './_lib/attendance.js';
 import { panel, saveReport, leaderNote } from './_lib/cells.js';
 import { givingFor, giveOnline, financeBoard, recordGift, voidGift, connectStart, connectCheck, audit } from './_lib/giving.js';
 import { churchHome } from './_lib/churchHome.js';
+import { sq } from './_lib/sb.js';
+import { currentOrg } from './_lib/store.js';
+import { pendingJoins } from './_lib/accounts.js';
 import { myFamily, addChild, searchMembers, requestLink, inviteLink, respondLink, cancelLink } from './_lib/family.js';
 import { myRoles, profileOf, saveProfile, joinEncounter, setMilestone } from './_lib/care.js';
 import { codesOn, startCheck, startNeedingPhone, sendToNew, resend, checkCode } from './_lib/textCode.js';
@@ -272,6 +275,11 @@ export default route(async (req, res, body) => {
   out.notifications = await notificationsFor(me.id);
   out.churchHome = await churchHome();
   out.family = await myFamily(me.id);
+  // What's waiting in the workspaces this person runs, shown on their tiles.
+  if (me.access === 'admin') {
+    const [{ n }] = await sq(`select count(*)::int as n from absence_status where church_id = $1 and state = 'absent'`, [currentOrg().uuid]);
+    out.badges = { requests: (await pendingJoins()).length + (await pendingTeams()).length, followUp: n };
+  }
   out.profile = await profileOf(me.id, out.teams.some((t) => t.joined));
   res.json(out);
 });

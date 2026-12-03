@@ -111,6 +111,8 @@ export type MemberData = {
   /** What else this person is, for their home screen. */
   home?: { pastor: boolean; finance: boolean; cellLeader: boolean; parent: boolean; canMark?: boolean };
   notifications?: { id: string; kind: string; body: string; at: string; unread: boolean }[];
+  /** Counts of things waiting, for the workspace tiles. */
+  badges?: { requests?: number; followUp?: number };
   /** Their household, and family requests waiting either way. */
   family?: MyFamily | null;
   /** Every team at the church someone can serve on, and whether they're on it. */
