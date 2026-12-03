@@ -2,6 +2,7 @@
 import { sq } from './sb.js';
 import { currentOrg } from './store.js';
 import { today, careBoard, addNote } from './attendance.js';
+import { placesFor } from './spaces.js';
 
 const church = () => currentOrg().uuid;
 const bad = (status, message) => Object.assign(new Error(message), { status });
@@ -37,7 +38,9 @@ async function reports(cellIds, limit = 60) {
                            (select count(*)::int from cell_attendance a where a.report_id = r.id) as total
                          from cell_reports r where r.church_id = $1 and r.cell_id = any($2::uuid[]) order by r.week_of desc limit $3`, [church(), cellIds, limit]);
   const here = await sq(`select a.report_id, m.legacy_id as pid from cell_attendance a join members m on m.id = a.member_id where a.church_id = $1 and a.present and a.report_id = any($2::uuid[])`, [church(), rows.map((r) => r.id)]);
-  return rows.map((r) => ({ cellId: r.cell_id, weekOf: r.week, guests: r.guests, offering: r.offering_cents / 100, notes: r.notes, present: r.present, total: r.total, here: here.filter((h) => h.report_id === r.id).map((h) => h.pid) }));
+  // Where the cell met that week, when it reserved a space.
+  const places = await placesFor(cellIds, [...new Set(rows.map((r) => r.week))]);
+  return rows.map((r) => ({ place: places[`${r.cell_id}|${r.week}`]?.room || '', cellId: r.cell_id, weekOf: r.week, guests: r.guests, offering: r.offering_cents / 100, notes: r.notes, present: r.present, total: r.total, here: here.filter((h) => h.report_id === r.id).map((h) => h.pid) }));
 }
 
 /** For admins: every cell with its people and reports, and the sermons. */
@@ -81,10 +84,10 @@ export async function saveSermon(body) {
 }
 
 /** A cell leader's panel: their cells, each person's standing, this week's sermon, reports and numbers. */
-export async function panel(pid) {
+export async function panel(pid, emptyOk = false) {
   const me = await uuidOf(pid);
   const cells = me ? await cellList(me) : [];
-  if (!cells.length) return null;
+  if (!cells.length) return emptyOk ? { week: weekOf(), sermon: (await sermons(1))[0] || null, cells: [] } : null;
   const board = await careBoard();
   const reps = await reports(cells.map((c) => c.id), 24);
   const week = weekOf();

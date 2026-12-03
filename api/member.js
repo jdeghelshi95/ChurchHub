@@ -9,6 +9,7 @@ import { panel, saveReport, leaderNote } from './_lib/cells.js';
 import { givingFor, giveOnline, financeBoard, recordGift, voidGift, connectStart, connectCheck, audit } from './_lib/giving.js';
 import { churchHome } from './_lib/churchHome.js';
 import { calendar, calendarMeta, saveEntry, removeEntry, restoreEntry, teamNeeds, unfilled, setNeed, saveRoom, removeRoom } from './_lib/calendar.js';
+import { spaces, takenOn, book, editBooking, cancelBooking, setBlockedDays, allBookings } from './_lib/spaces.js';
 import { sq } from './_lib/sb.js';
 import { currentOrg } from './_lib/store.js';
 import { pendingJoins } from './_lib/accounts.js';
@@ -251,7 +252,7 @@ export default route(async (req, res, body) => {
   if (['panel', 'cellReport', 'cellNote'].includes(action)) {
     if (action === 'cellReport') await saveReport(me.id, body);
     if (action === 'cellNote') await leaderNote(me.id, String(body.personId || ''), String(body.method || ''), body.note);
-    const p = await panel(me.id);
+    const p = await panel(me.id, me.access === 'admin');
     if (!p) return res.status(403).json({ error: 'The Leadership Panel is for cell leaders.' });
     return res.json(p);
   }
@@ -261,16 +262,31 @@ export default route(async (req, res, body) => {
   if (action === 'myStep') await setMilestone(me.id, String(body.kind || ''), body.done ? 'completed' : '', String(body.date || ''));
   if (action === 'encounter') await joinEncounter(me.id, String(body.event || ''), !!body.going);
   // The services calendar. Anyone signed in can look; only admins change it. Team leaders report how filling a date is going.
-  if (['calendar', 'calSave', 'calRemove', 'calRestore', 'roomSave', 'roomRemove'].includes(action)) {
+  if (['calendar', 'calSave', 'calRemove', 'calRestore'].includes(action)) {
     const admin = me.access === 'admin';
     if (action !== 'calendar' && !admin) return res.status(403).json({ error: 'Only an admin can change the calendar.' });
     if (action === 'calSave') await saveEntry(body);
     if (action === 'calRemove') await removeEntry(body.key, String(body.scope || 'one'));
     if (action === 'calRestore') await restoreEntry(body.key);
-    if (action === 'roomSave') await saveRoom(body);
-    if (action === 'roomRemove') await removeRoom(body.id);
     if (action !== 'calendar') await audit(me.name, action, 'church', '', { title: String(body.title || body.name || '').slice(0, 60), date: String(body.date || ''), scope: String(body.scope || '') });
     return res.json({ entries: await calendar(String(body.from || ''), String(body.to || ''), admin), ...(await calendarMeta()), canEdit: admin, unfilled: admin ? await unfilled() : [] });
+  }
+  // Cell meeting spaces: a cell's leaders reserve for their own cells; admins for any cell, and they manage the rooms.
+  if (['spaces', 'spaceTimes', 'spaceBook', 'spaceEdit', 'spaceCancel', 'spaceDays', 'roomSave', 'roomRemove'].includes(action)) {
+    const admin = me.access === 'admin';
+    if (!admin && !(await myRoles(me.id)).cellLeader) return res.status(403).json({ error: 'Cell leaders reserve spaces for their cells.' });
+    if (action === 'spaceTimes') return res.json({ taken: await takenOn(body.roomId, String(body.date || '')) });
+    if (['spaceDays', 'roomSave', 'roomRemove'].includes(action)) {
+      if (!admin) return res.status(403).json({ error: 'Only an admin can change the rooms.' });
+      if (action === 'spaceDays') await setBlockedDays(body.days);
+      if (action === 'roomSave') await saveRoom(body);
+      if (action === 'roomRemove') await removeRoom(body.id);
+      await audit(me.name, action, 'church', '', { name: String(body.name || '').slice(0, 60) });
+    }
+    if (action === 'spaceBook') await book(me.id, admin, body);
+    if (action === 'spaceEdit') await editBooking(me.id, admin, body);
+    if (action === 'spaceCancel') await cancelBooking(me.id, admin, body.id, !!body.following);
+    return res.json({ ...(await spaces(me.id, admin)), all: admin ? await allBookings() : [] });
   }
   if (action === 'needs' || action === 'needSet') {
     if (action === 'needSet') await setNeed(me, String(body.key || ''), String(body.team || ''), String(body.status || ''));

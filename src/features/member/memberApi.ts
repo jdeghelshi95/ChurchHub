@@ -1,5 +1,5 @@
 import { post } from '@/lib/api';
-import type { CalendarData, TeamNeed, Answer, FinanceBoard, LeaderPanel, MemberData, MyGiving, Roster } from '@/lib/types';
+import type { SpacesData, CalendarData, TeamNeed, Answer, FinanceBoard, LeaderPanel, MemberData, MyGiving, Roster } from '@/lib/types';
 
 const call = <T,>(body: object) => post<T>('/api/member', body);
 
@@ -40,8 +40,14 @@ export const memberApi = {
   calSave: (token: string, from: string, to: string, entry: Record<string, unknown>) => call<CalendarData>({ action: 'calSave', token, from, to, ...entry }),
   calRemove: (token: string, from: string, to: string, key: string, scope: string) => call<CalendarData>({ action: 'calRemove', token, from, to, key, scope }),
   calRestore: (token: string, from: string, to: string, key: string) => call<CalendarData>({ action: 'calRestore', token, from, to, key }),
-  roomSave: (token: string, from: string, to: string, room: Record<string, unknown>) => call<CalendarData>({ action: 'roomSave', token, from, to, ...room }),
-  roomRemove: (token: string, from: string, to: string, id: string) => call<CalendarData>({ action: 'roomRemove', token, from, to, id }),
+  spaces: (token: string) => call<SpacesData>({ action: 'spaces', token }),
+  spaceTimes: (token: string, roomId: string, date: string) => call<{ taken: { id: string; start: string; end: string }[] }>({ action: 'spaceTimes', token, roomId, date }),
+  spaceBook: (token: string, b: Record<string, unknown>) => call<SpacesData>({ action: 'spaceBook', token, ...b }),
+  spaceEdit: (token: string, b: Record<string, unknown>) => call<SpacesData>({ action: 'spaceEdit', token, ...b }),
+  spaceCancel: (token: string, id: string, following = false) => call<SpacesData>({ action: 'spaceCancel', token, id, following }),
+  spaceDays: (token: string, days: number[]) => call<SpacesData>({ action: 'spaceDays', token, days }),
+  roomSave: (token: string, room: Record<string, unknown>) => call<SpacesData>({ action: 'roomSave', token, ...room }),
+  roomRemove: (token: string, id: string) => call<SpacesData>({ action: 'roomRemove', token, id }),
   needs: (token: string, only = '') => call<{ needs: TeamNeed[] }>({ action: 'needs', token, only }),
   needSet: (token: string, only: string, key: string, team: string, status: string) => call<{ needs: TeamNeed[] }>({ action: 'needSet', token, only, key, team, status }),
   cancelTeam: (token: string, team: string) => call<MemberData>({ action: 'cancelTeam', token, team }),

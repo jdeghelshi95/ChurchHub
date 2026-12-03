@@ -20,6 +20,7 @@ import { FollowUpPage } from '@/features/leader/pages/FollowUpPage';
 import { DirectoryPage } from '@/features/leader/pages/DirectoryPage';
 import { CellsPage } from '@/features/leader/pages/CellsPage';
 import { LeadPage } from '@/features/member/LeadPage';
+import { RoomsPage } from '@/features/cells/SpacePage';
 import { FinancePage, GivingPage } from '@/features/member/GivingPages';
 import { ActivityPage } from '@/features/leader/pages/ActivityPage';
 import { LeaderFamiliesPage } from '@/features/leader/pages/LeaderFamiliesPage';
@@ -81,7 +82,8 @@ export function App() {
             <Route path="/profile" element={<MyProfilePage />} />
             <Route path="/events" element={<EventsPage />} />
             <Route path="/calendar" element={<CalendarPage />} />
-            <Route path="/leading" element={<LeadPage />} />
+            <Route path="/leading/:tab?" element={<LeadPage />} />
+            <Route path="/rooms" element={<RoomsPage />} />
             <Route path="/giving" element={<GivingPage />} />
             <Route path="/finance" element={<FinancePage />} />
             <Route path="/leader" element={<LeaderProvider><LeaderLayout /></LeaderProvider>}>

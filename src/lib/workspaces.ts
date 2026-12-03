@@ -86,8 +86,8 @@ export function workspacesFor(data: MemberData | null, staffOnly = false): Works
   });
 
   if (data?.home?.cellLeader || (admin && !staffOnly)) out.push({
-    id: 'cells', name: 'Cells', about: 'Your cell, this week’s lesson and the weekly report', icon: UserGroupIcon, tint: 'green', group: 'Ministries',
-    tabs: [{ label: 'My Cell', to: '/leading' }],
+    id: 'cells', name: 'Cells', about: 'Your cell, the lesson, weekly reports and a space to meet', icon: UserGroupIcon, tint: 'green', group: 'Ministries',
+    tabs: [{ label: 'My Cell', to: '/leading' }, { label: 'Lesson Plan', to: '/leading/lesson' }, { label: 'Reports', to: '/leading/reports' }, { label: 'Reserve a Space', to: '/leading/space' }, { label: 'Stats', to: '/leading/stats' }],
   });
 
   if (admin) out.push({
@@ -102,9 +102,10 @@ export function workspacesFor(data: MemberData | null, staffOnly = false): Works
   });
 
   if (admin || data?.home?.finance) out.push({
-    id: 'admin', name: 'Admin', about: admin ? 'People, services, giving and settings' : 'The giving ledger', icon: Cog6ToothIcon, tint: 'gray', group: 'Ministries', badge: plural(n.requests, 'request', 'requests'),
+    id: 'admin', name: 'Admin', about: admin ? 'People, services, rooms, giving and settings' : 'The giving ledger', icon: Cog6ToothIcon, tint: 'gray', group: 'Ministries', badge: plural(n.requests, 'request', 'requests'),
     tabs: [
       ...only(admin, { label: 'People', to: '/leader/people' }, { label: 'Services', to: '/calendar', sub: [{ pages: [page('Calendar', '/calendar'), page('Weekly times', '/leader/services')] }] }),
+      ...only(admin && !staffOnly, { label: 'Rooms', to: '/rooms' }),
       { label: 'Giving', to: '/finance' },
       ...only(admin, { label: 'Settings', to: '/leader/church', sub: [{ pages: [page('Church settings', '/leader/church'), page('Activity log', '/leader/activity')] }] }),
     ],

@@ -148,7 +148,7 @@ export type CareBoard = {
 export type Roster = { dates: string[]; date: string; closed: boolean; services?: { id: string; name: string; start: string }[]; people: { id: string; name: string; status: '' | 'present' | 'excused'; service?: string }[] };
 
 export type Sermon = { weekOf: string; title: string; scripture: string; video: string; study: string };
-export type CellReport = { cellId: string; weekOf: string; guests: number; offering: number; notes: string; present: number; total: number; here: string[] };
+export type CellReport = { place?: string; cellId: string; weekOf: string; guests: number; offering: number; notes: string; present: number; total: number; here: string[] };
 export type Cell = { id: string; name: string; meets: string; people: { id: string; name: string; phone: string; leader: boolean }[] };
 export type CellsBoard = { cells: Cell[]; reports: CellReport[]; sermons: Sermon[]; week: string };
 export type LeaderPanel = {
@@ -195,3 +195,6 @@ export type CalEntry = {
 export type TeamNeed = { key: string; team: string; label: string; status: NeedStatus; date: string; title: string; start: string; canSet: boolean };
 export type Room = { id: string; name: string; location: string; capacity: number; bookable: boolean };
 export type CalendarData = { entries: CalEntry[]; rooms: Room[]; teams: { id: string; label: string }[]; services: { name: string; start: string; end: string }[]; canEdit: boolean; unfilled: TeamNeed[] };
+
+export type Booking = { id: string; roomId: string; room: string; cellId: string; cell: string; date: string; start: string; end: string; expected: number; weekly: boolean; seriesId: string };
+export type SpacesData = { rooms: Room[]; blockedDays: number[]; cells: { id: string; name: string }[]; bookings: Booking[]; all: Booking[]; maxMinutes: number; today: string; admin: boolean };
