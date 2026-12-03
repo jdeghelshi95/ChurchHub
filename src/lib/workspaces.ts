@@ -42,7 +42,7 @@ export function workspacesFor(data: MemberData | null, staffOnly = false): Works
   const out: Workspace[] = [{
     id: 'my', name: 'My Church', about: 'Home, your profile, giving and kids check-in', icon: BuildingLibraryIcon, tint: 'indigo', group: 'My Church',
     tabs: [
-      { label: 'Home', to: '/', also: ['/events', '/roll'] },
+      { label: 'Home', to: '/', also: ['/events', '/roll', '/calendar'] },
       { label: 'My Profile', to: '/profile', also: ['/?tab=serving'] },
       { label: 'Giving', to: '/giving' },
       { label: 'Kids Check-in', to: '/parent' },
@@ -104,7 +104,7 @@ export function workspacesFor(data: MemberData | null, staffOnly = false): Works
   if (admin || data?.home?.finance) out.push({
     id: 'admin', name: 'Admin', about: admin ? 'People, services, giving and settings' : 'The giving ledger', icon: Cog6ToothIcon, tint: 'gray', group: 'Ministries', badge: plural(n.requests, 'request', 'requests'),
     tabs: [
-      ...only(admin, { label: 'People', to: '/leader/people' }, { label: 'Services', to: '/leader/services' }),
+      ...only(admin, { label: 'People', to: '/leader/people' }, { label: 'Services', to: '/calendar', sub: [{ pages: [page('Calendar', '/calendar'), page('Weekly times', '/leader/services')] }] }),
       { label: 'Giving', to: '/finance' },
       ...only(admin, { label: 'Settings', to: '/leader/church', sub: [{ pages: [page('Church settings', '/leader/church'), page('Activity log', '/leader/activity')] }] }),
     ],
@@ -125,8 +125,9 @@ export function locate(list: Workspace[], pathname: string, search: string) {
   const last = lastWorkspace.get();
   let best: { ws: Workspace; tab: WsTab; score: number } | null = null;
   for (const ws of list) for (const tab of ws.tabs) {
-    const targets = [tab.to, ...(tab.also || []), ...(tab.sub || []).flatMap((s) => s.pages.map((p) => p.to))];
-    const score = Math.max(...targets.map((x) => fit(x, pathname, search)));
+    // A tab's own pages beat a page it only borrows (`also`).
+    const own = [tab.to, ...(tab.sub || []).flatMap((s) => s.pages.map((p) => p.to))];
+    const score = Math.max(...own.map((x) => { const n = fit(x, pathname, search); return n ? n + 0.5 : 0; }), ...(tab.also || []).map((x) => fit(x, pathname, search)));
     if (score && (!best || score > best.score || (score === best.score && ws.id === last && best.ws.id !== last))) best = { ws, tab, score };
   }
   return best;

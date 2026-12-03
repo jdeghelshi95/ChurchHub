@@ -12,6 +12,7 @@ import { EmailSignIn, GoSignIn } from '@/features/auth/EmailSignIn';
 import { storage } from '@/lib/storage';
 import { HomePage } from '@/features/home/HomePage';
 import { FamilyRequests } from './components/FamilyCard';
+import { TeamNeeds } from '@/features/calendar/TeamNeeds';
 import { ChurchCalendar, NextService, Skeleton, UpcomingEvents, WeeklySchedule } from './ChurchHome';
 import { t } from '@/lib/strings';
 import { AppIcon } from '@/components/ui/AppIcon';
@@ -56,6 +57,7 @@ export function MemberPage() {
         {tab === 'home' ? <HomeTab next={upcoming[0]} onTeam={onTeam} go={setTab} /> : tab === 'serving' ? <ServingTeams /> : tab === 'guides' ? <MyGuides /> : (
           <>
             {!data.shirt && <ShirtPicker />}
+            <TeamNeeds team="" />
             {data.other.length > 0 && (
               <Card title="My other ministries" description="Dates you serve outside Production. You won’t be scheduled in two places on the same day.">
                 <ul className="divide-y divide-gray-100 dark:divide-white/5">
@@ -170,7 +172,7 @@ function HomeTab({ next, onTeam, go }: { next?: { date: string; role: string }; 
             <span className="block text-sm text-gray-500 dark:text-gray-400">Record gifts and see the church’s giving.</span></span>
         </Link>
       )}
-      {home && <div className="grid gap-5 lg:grid-cols-3"><div className="grid content-start gap-5 lg:col-span-2"><ChurchCalendar home={home} /></div><div className="grid content-start gap-5 lg:col-span-1"><UpcomingEvents home={home} /><WeeklySchedule home={home} /></div></div>}
+      {home && <div className="grid gap-5 lg:grid-cols-3"><div className="grid content-start gap-5 lg:col-span-2"><ChurchCalendar home={home} /><Link to="/calendar" className="text-sm font-semibold text-accent-600 hover:text-accent-500 dark:text-accent-300">Open the full calendar →</Link></div><div className="grid content-start gap-5 lg:col-span-1"><UpcomingEvents home={home} /><WeeklySchedule home={home} /></div></div>}
     </>
   );
 }

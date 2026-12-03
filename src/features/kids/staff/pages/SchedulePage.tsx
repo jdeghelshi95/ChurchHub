@@ -1,3 +1,4 @@
+import { TeamNeeds } from '@/features/calendar/TeamNeeds';
 import { useState, type FormEvent } from 'react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -26,6 +27,7 @@ export function KidsSchedulePage({ edit }: { edit?: boolean }) {
   return (
     <>
       <PageHeader title={edit ? 'Build the Kids schedule' : 'Kids schedule'} description={edit ? 'A month adds every Saturday and Sunday. Each service gets a teacher and an assistant for every room, plus the check-in desk. Anyone already serving in another ministry that day can’t be picked here.' : 'Who is serving in each room at upcoming services.'} />
+      <TeamNeeds team="kids" />
       {edit ? (
         <Card>
           <form className="flex flex-wrap gap-2" onSubmit={(e: FormEvent) => { e.preventDefault(); act({ action: 'schedMonth', month }, 'Month added. Pick people, or fill the open spots.'); }}>

@@ -145,7 +145,7 @@ export type CareBoard = {
   history: Record<string, { missed: number; started: string; returned: string }[]>;
   expected: Record<string, string[]>;
 };
-export type Roster = { dates: string[]; date: string; closed: boolean; people: { id: string; name: string; status: '' | 'present' | 'excused' }[] };
+export type Roster = { dates: string[]; date: string; closed: boolean; services?: { id: string; name: string; start: string }[]; people: { id: string; name: string; status: '' | 'present' | 'excused'; service?: string }[] };
 
 export type Sermon = { weekOf: string; title: string; scripture: string; video: string; study: string };
 export type CellReport = { cellId: string; weekOf: string; guests: number; offering: number; notes: string; present: number; total: number; here: string[] };
@@ -186,3 +186,12 @@ export type FamiliesBoard = {
   duplicates: { a: string; b: string; why: string }[];
   merges: { kept: string; merged: string; by: string; at: string }[];
 };
+
+export type NeedStatus = 'needed' | 'in_progress' | 'filled';
+export type CalEntry = {
+  key: string; source: 'series' | 'event' | 'encounter'; kind: 'service' | 'event' | 'retreat'; title: string; date: string; endDate: string; start: string; end: string;
+  location: string; roomId: string; notes: string; teams: { team: string; label: string; status: NeedStatus }[]; repeats: boolean; until: string; skipped: boolean; changed: boolean;
+};
+export type TeamNeed = { key: string; team: string; label: string; status: NeedStatus; date: string; title: string; start: string; canSet: boolean };
+export type Room = { id: string; name: string; location: string; capacity: number; bookable: boolean };
+export type CalendarData = { entries: CalEntry[]; rooms: Room[]; teams: { id: string; label: string }[]; services: { name: string; start: string; end: string }[]; canEdit: boolean; unfilled: TeamNeed[] };

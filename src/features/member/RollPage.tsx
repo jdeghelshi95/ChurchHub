@@ -19,6 +19,8 @@ export function RollPage() {
   const [error, setError] = useState('');
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState(false);
+  // Which of the day's services is being marked. Someone here at any of them counts as present for the day.
+  const [service, setService] = useState('');
   useEffect(() => { if (token) memberApi.attLoad(token).then(setR, (e) => setError((e as Error).message)); }, [token]);
   if (!signedIn || !token) return <Shell><Empty>Please <Link className="font-semibold text-accent-600" to="/signin?next=/roll">sign in</Link> to take attendance.</Empty></Shell>;
   if (error) return <Shell><Empty>{error}</Empty></Shell>;
@@ -29,9 +31,11 @@ export function RollPage() {
   const tap = (id: string, status: 'present' | 'excused', now: string) => {
     // Show the tap straight away, then save it.
     const next = now === status ? '' : status;
-    setR({ ...r, people: r.people.map((p) => (p.id === id ? { ...p, status: next } : p)) });
-    run(memberApi.attMark(token, r.date, id, next));
+    setR({ ...r, people: r.people.map((p) => (p.id === id ? { ...p, status: next, service: next ? at : '' } : p)) });
+    run(memberApi.attMark(token, r.date, id, next, at));
   };
+  const services = r.services || [];
+  const at = services.some((x) => x.id === service) ? service : services[0]?.id || '';
   const present = r.people.filter((p) => p.status === 'present').length;
   const excused = r.people.filter((p) => p.status === 'excused').length;
   const shown = r.people.filter((p) => p.name.toLowerCase().includes(q.trim().toLowerCase()));
@@ -44,6 +48,14 @@ export function RollPage() {
           <span className={cn('rounded-full px-2.5 py-0.5 text-xs font-semibold', r.closed ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300' : 'bg-amber-100 text-amber-700 dark:bg-amber-400/15 dark:text-amber-300')}>{r.closed ? 'Finished' : 'In progress'}</span>
           <Button className="ml-auto" variant={r.closed ? 'secondary' : 'primary'} disabled={busy} onClick={async () => { setBusy(true); await run(memberApi.attFinish(token, r.date, !r.closed), r.closed ? 'Reopened.' : 'Attendance finished.'); setBusy(false); }}>{r.closed ? 'Reopen' : 'Finish attendance'}</Button>
         </div>
+        {services.length > 1 && (
+          <div className="mb-3 flex flex-wrap items-center gap-2" role="group" aria-label="Which service">
+            {services.map((x) => {
+              const n = r.people.filter((p) => p.status === 'present' && p.service === x.id).length;
+              return <button key={x.id} type="button" aria-pressed={at === x.id} onClick={() => setService(x.id)} className={cn('rounded-full px-3 py-1.5 text-sm font-semibold ring-1', at === x.id ? 'bg-accent-600 text-white ring-accent-600' : 'text-gray-700 ring-gray-300 dark:text-gray-200 dark:ring-white/20')}>{x.name} · {n}</button>;
+            })}
+          </div>
+        )}
         <Input type="search" placeholder="Search by name" aria-label="Search people" value={q} onChange={(e) => setQ(e.target.value)} />
         <ul className="mt-3 divide-y divide-gray-100 dark:divide-white/5">
           {shown.map((p) => (

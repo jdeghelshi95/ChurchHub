@@ -1,3 +1,4 @@
+import { TeamNeeds } from '@/features/calendar/TeamNeeds';
 import { Link } from 'react-router';
 import { Badge } from '@/components/ui/Badge';
 import { Card, Empty, PageHeader } from '@/components/ui/Card';
@@ -24,6 +25,7 @@ export function DiaconadoPage() {
   return (
     <>
       <PageHeader title="Diaconado" description="Ushers, greeters, offering and communion at each upcoming service. Volunteers confirm their dates on their own page, just like Production." />
+      <TeamNeeds team="diaconado" />
       <StatGrid>
         <Stat label="Upcoming services" value={services.length} />
         <Stat label="Confirmed" value={ok} />

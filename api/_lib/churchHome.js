@@ -11,7 +11,7 @@ const t = (v, n) => String(v || '').trim().slice(0, n);
 
 export async function serviceTimes() {
   return (await sq(`select id, name, day_of_week as day, to_char(start_time, 'HH24:MI') as start, to_char(end_time, 'HH24:MI') as "end", language, location
-                    from service_times where church_id = $1 and active order by day_of_week, start_time, sort_order`, [church()]))
+                    from service_times where church_id = $1 and active and kind = 'service' and (starts_on is null or starts_on <= current_date + 6) and (until is null or until >= current_date) order by day_of_week, start_time, sort_order`, [church()]))
     .map((r) => ({ id: r.id, name: r.name, day: r.day, start: r.start, end: r.end || '', language: r.language, location: r.location }));
 }
 

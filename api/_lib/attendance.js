@@ -42,22 +42,27 @@ export async function roster(date) {
   if (!isDate(date)) throw bad(400, 'Pick a service date.');
   const [e] = await sq(`select id, attendance_closed_at from events where church_id = $1 and service_date = $2::date`, [church(), date]);
   const rows = await sq(
-    `select m.legacy_id as id, m.first_name, m.last_name, a.status from members m
+    `select m.legacy_id as id, m.first_name, m.last_name, a.status, a.service_time_id as service from members m
      left join service_attendance a on a.member_id = m.id and a.event_id = $2
      where m.church_id = $1 and m.legacy_id is not null order by lower(m.last_name), lower(m.first_name)`, [church(), e?.id || null]);
-  return { date, closed: !!e?.attendance_closed_at, people: rows.map((r) => ({ id: r.id, name: `${r.first_name} ${r.last_name}`.trim(), status: r.status || '' })) };
+  // That day's services, so each mark can say which one the person was at.
+  const services = await sq(`select t.id, coalesce(x.name, t.name) as name, to_char(coalesce(x.start_time, t.start_time), 'HH24:MI') as start from service_times t
+      left join service_exceptions x on x.service_time_id = t.id and x.on_date = $2::date
+     where t.church_id = $1 and t.active and t.kind = 'service' and t.day_of_week = extract(dow from $2::date) and (t.starts_on is null or t.starts_on <= $2::date) and (t.until is null or t.until >= $2::date)
+       and not coalesce(x.skipped, false) order by 3`, [church(), date]);
+  return { date, closed: !!e?.attendance_closed_at, services, people: rows.map((r) => ({ id: r.id, name: `${r.first_name} ${r.last_name}`.trim(), status: r.status || '', service: r.status ? r.service || '' : '' })) };
 }
 
 /** Marks one person present or excused, or clears the mark (status ''). */
-export async function mark(date, pid, status, byUser = null) {
+export async function mark(date, pid, status, byUser = null, serviceId = '') {
   if (!isDate(date) || date > today()) throw bad(400, 'Pick a service date that has happened.');
   if (!['', 'present', 'excused'].includes(status)) throw bad(400, 'Pick present or excused.');
   const [m] = await sq('select id from members where church_id = $1 and legacy_id = $2', [church(), pid]);
   if (!m) throw bad(404, 'That person isn’t on the list any more.');
   const ev = await openService(date);
   if (!status) await sq('delete from service_attendance where event_id = $1 and member_id = $2', [ev, m.id]);
-  else await sq(`insert into service_attendance (church_id, event_id, member_id, status, marked_by) values ($1, $2, $3, $4, $5)
-                 on conflict (event_id, member_id) do update set status = excluded.status, marked_by = excluded.marked_by, updated_at = now()`, [church(), ev, m.id, status, byUser]);
+  else await sq(`insert into service_attendance (church_id, event_id, member_id, status, marked_by, service_time_id) values ($1, $2, $3, $4, $5, (select id from service_times where church_id = $1 and id::text = $6))
+                 on conflict (event_id, member_id) do update set status = excluded.status, marked_by = excluded.marked_by, service_time_id = excluded.service_time_id, updated_at = now()`, [church(), ev, m.id, status, byUser, String(serviceId || '')]);
   const [e] = await sq('select attendance_closed_at as c from events where id = $1', [ev]);
   if (e.c) await recompute();
 }

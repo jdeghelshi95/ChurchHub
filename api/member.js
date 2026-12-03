@@ -8,6 +8,7 @@ import { markableDates, roster, mark, finish, notificationsFor, readNotification
 import { panel, saveReport, leaderNote } from './_lib/cells.js';
 import { givingFor, giveOnline, financeBoard, recordGift, voidGift, connectStart, connectCheck, audit } from './_lib/giving.js';
 import { churchHome } from './_lib/churchHome.js';
+import { calendar, calendarMeta, saveEntry, removeEntry, restoreEntry, teamNeeds, unfilled, setNeed, saveRoom, removeRoom } from './_lib/calendar.js';
 import { sq } from './_lib/sb.js';
 import { currentOrg } from './_lib/store.js';
 import { pendingJoins } from './_lib/accounts.js';
@@ -231,7 +232,7 @@ export default route(async (req, res, body) => {
     if (!dates.length) return res.status(403).json({ error: 'Attendance is taken by the diáconos and leaders serving that day.' });
     const date = String(body.date || dates[0]);
     if (!dates.includes(date)) return res.status(403).json({ error: 'You aren’t serving on that date.' });
-    if (action === 'attMark') await mark(date, String(body.personId || ''), String(body.status || ''));
+    if (action === 'attMark') await mark(date, String(body.personId || ''), String(body.status || ''), null, String(body.service || ''));
     if (action === 'attFinish') await finish(date, body.done !== false);
     return res.json({ dates, ...(await roster(date)) });
   }
@@ -259,6 +260,22 @@ export default route(async (req, res, body) => {
   // Someone marking a step they've already done (or taking that back).
   if (action === 'myStep') await setMilestone(me.id, String(body.kind || ''), body.done ? 'completed' : '', String(body.date || ''));
   if (action === 'encounter') await joinEncounter(me.id, String(body.event || ''), !!body.going);
+  // The services calendar. Anyone signed in can look; only admins change it. Team leaders report how filling a date is going.
+  if (['calendar', 'calSave', 'calRemove', 'calRestore', 'roomSave', 'roomRemove'].includes(action)) {
+    const admin = me.access === 'admin';
+    if (action !== 'calendar' && !admin) return res.status(403).json({ error: 'Only an admin can change the calendar.' });
+    if (action === 'calSave') await saveEntry(body);
+    if (action === 'calRemove') await removeEntry(body.key, String(body.scope || 'one'));
+    if (action === 'calRestore') await restoreEntry(body.key);
+    if (action === 'roomSave') await saveRoom(body);
+    if (action === 'roomRemove') await removeRoom(body.id);
+    if (action !== 'calendar') await audit(me.name, action, 'church', '', { title: String(body.title || body.name || '').slice(0, 60), date: String(body.date || ''), scope: String(body.scope || '') });
+    return res.json({ entries: await calendar(String(body.from || ''), String(body.to || ''), admin), ...(await calendarMeta()), canEdit: admin, unfilled: admin ? await unfilled() : [] });
+  }
+  if (action === 'needs' || action === 'needSet') {
+    if (action === 'needSet') await setNeed(me, String(body.key || ''), String(body.team || ''), String(body.status || ''));
+    return res.json({ needs: await teamNeeds(me, String(body.only || '')) });
+  }
   // My Family: children, and asking another adult to join. A request changes nothing until it's accepted.
   if (action === 'familySearch') return res.json({ people: await searchMembers(me.id, body.q) });
   if (action === 'familyAddChild') await addChild(me.id, body);

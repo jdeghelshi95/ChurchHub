@@ -1,3 +1,4 @@
+import { TeamNeeds } from '@/features/calendar/TeamNeeds';
 import { useState } from 'react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -48,6 +49,7 @@ export function SchedulePage() {
   return (
     <>
       <PageHeader title="Schedule" description="Post a month, see who replied, and change any slot." />
+      <TeamNeeds team="production" />
       <Card>
         <div className="flex flex-wrap items-center gap-3">
           <MonthSelect live className="max-w-xs flex-1" />

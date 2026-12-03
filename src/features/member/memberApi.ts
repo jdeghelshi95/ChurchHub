@@ -1,5 +1,5 @@
 import { post } from '@/lib/api';
-import type { Answer, FinanceBoard, LeaderPanel, MemberData, MyGiving, Roster } from '@/lib/types';
+import type { CalendarData, TeamNeed, Answer, FinanceBoard, LeaderPanel, MemberData, MyGiving, Roster } from '@/lib/types';
 
 const call = <T,>(body: object) => post<T>('/api/member', body);
 
@@ -17,7 +17,7 @@ export const memberApi = {
   myStep: (token: string, kind: string, done: boolean, date = '') => call<MemberData>({ action: 'myStep', token, kind, done, date }),
   encounter: (token: string, event: string, going: boolean) => call<MemberData>({ action: 'encounter', token, event, going }),
   attLoad: (token: string, date = '') => call<Roster>({ action: 'attLoad', token, date }),
-  attMark: (token: string, date: string, personId: string, status: string) => call<Roster>({ action: 'attMark', token, date, personId, status }),
+  attMark: (token: string, date: string, personId: string, status: string, service = '') => call<Roster>({ action: 'attMark', token, date, personId, status, service }),
   attFinish: (token: string, date: string, done: boolean) => call<Roster>({ action: 'attFinish', token, date, done }),
   readNotifications: (token: string) => call<MemberData>({ action: 'readNotifications', token }),
   panel: (token: string) => call<LeaderPanel>({ action: 'panel', token }),
@@ -36,5 +36,13 @@ export const memberApi = {
   familyInvite: (token: string, email: string, relation: string) => call<MemberData>({ action: 'familyInvite', token, email, relation }),
   familyRespond: (token: string, id: string, accept: boolean) => call<MemberData>({ action: 'familyRespond', token, id, accept }),
   familyCancel: (token: string, id: string) => call<MemberData>({ action: 'familyCancel', token, id }),
+  calendar: (token: string, from: string, to: string) => call<CalendarData>({ action: 'calendar', token, from, to }),
+  calSave: (token: string, from: string, to: string, entry: Record<string, unknown>) => call<CalendarData>({ action: 'calSave', token, from, to, ...entry }),
+  calRemove: (token: string, from: string, to: string, key: string, scope: string) => call<CalendarData>({ action: 'calRemove', token, from, to, key, scope }),
+  calRestore: (token: string, from: string, to: string, key: string) => call<CalendarData>({ action: 'calRestore', token, from, to, key }),
+  roomSave: (token: string, from: string, to: string, room: Record<string, unknown>) => call<CalendarData>({ action: 'roomSave', token, from, to, ...room }),
+  roomRemove: (token: string, from: string, to: string, id: string) => call<CalendarData>({ action: 'roomRemove', token, from, to, id }),
+  needs: (token: string, only = '') => call<{ needs: TeamNeed[] }>({ action: 'needs', token, only }),
+  needSet: (token: string, only: string, key: string, team: string, status: string) => call<{ needs: TeamNeed[] }>({ action: 'needSet', token, only, key, team, status }),
   cancelTeam: (token: string, team: string) => call<MemberData>({ action: 'cancelTeam', token, team }),
 };

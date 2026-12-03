@@ -26,6 +26,7 @@ import { LeaderFamiliesPage } from '@/features/leader/pages/LeaderFamiliesPage';
 import { ServicesPage } from '@/features/leader/pages/ServicesPage';
 import { ProfilePage as MyProfilePage } from '@/features/member/ProfilePage';
 import { EventsPage } from '@/features/member/ChurchHome';
+import { CalendarPage } from '@/features/calendar/CalendarPage';
 import { RollPage } from '@/features/member/RollPage';
 import { ShirtsPage } from '@/features/leader/pages/ShirtsPage';
 import { ChurchSettingsPage } from '@/features/leader/pages/ChurchSettingsPage';
@@ -79,6 +80,7 @@ export function App() {
             <Route path="/roll" element={<RollPage />} />
             <Route path="/profile" element={<MyProfilePage />} />
             <Route path="/events" element={<EventsPage />} />
+            <Route path="/calendar" element={<CalendarPage />} />
             <Route path="/leading" element={<LeadPage />} />
             <Route path="/giving" element={<GivingPage />} />
             <Route path="/finance" element={<FinancePage />} />

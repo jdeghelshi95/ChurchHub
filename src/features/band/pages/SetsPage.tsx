@@ -1,3 +1,4 @@
+import { TeamNeeds } from '@/features/calendar/TeamNeeds';
 import { useState, type FormEvent } from 'react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -23,6 +24,7 @@ export function SetsPage() {
   };
   return (
     <>
+      <TeamNeeds team="band" />
       <PageHeader title="Schedule and setlists" description="What we’re playing at each service, and who’s on." />
       {data.editor && (
         <Card title="Add a service">
