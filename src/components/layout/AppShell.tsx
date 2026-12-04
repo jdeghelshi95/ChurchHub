@@ -80,41 +80,11 @@ export function TopNav() {
   const subs = tab?.sub?.flatMap((s) => s.pages) || [];
   return (
     <header className="pt-safe sticky top-0 z-40 border-b border-gray-200 bg-white/85 backdrop-blur-xl dark:border-white/10 dark:bg-gray-900/85 print:hidden">
-      <div className="mx-auto flex h-(--nav-h) max-w-[96rem] items-center gap-2 px-4 sm:gap-3 sm:px-6 lg:px-8">
+      <div className="mx-auto flex h-16 max-w-[96rem] items-center gap-2 px-4 sm:gap-3 sm:px-6 lg:px-8">
         <Link to="/" className={cn('flex min-w-0 shrink items-center gap-2.5 rounded-lg', ring)}>
           <BrandMark className="size-9 shrink-0" />
           <span className="truncate text-base font-semibold tracking-tight text-gray-900 sm:max-w-44 dark:text-white">{church}</span>
         </Link>
-        <PopoverGroup as="nav" aria-label="Primary" className="ml-2 hidden min-w-0 items-center gap-0.5 md:flex">
-          {ws.tabs.map((x) => {
-            const on = x === tab;
-            const look = cn('rounded-full px-3 py-2 text-sm font-semibold whitespace-nowrap transition', ring, on ? 'bg-accent-50 text-accent-700 dark:bg-accent-400/15 dark:text-accent-300' : 'text-gray-600 hover:bg-gray-900/5 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-white/10 dark:hover:text-white');
-            const pages = x.sub?.flatMap((g) => g.pages) || [];
-            if (pages.length < 2) return <Link key={x.to} to={x.to} aria-current={on ? 'page' : undefined} className={look}>{x.label}</Link>;
-            // A tab with pages under it opens a menu of them.
-            return (
-              <Popover key={x.to} className="relative">
-                <PopoverButton aria-current={on ? 'page' : undefined} className={cn(look, 'group flex items-center gap-1 data-open:bg-gray-900/5 dark:data-open:bg-white/10')}>
-                  {x.label}<ChevronDownIcon aria-hidden="true" className="size-4 opacity-60 transition group-data-open:rotate-180" />
-                </PopoverButton>
-                <PopoverPanel transition anchor={{ to: 'bottom start', gap: 10 }} className="z-50 w-80 max-w-[calc(100vw-2rem)] rounded-3xl bg-white p-2 shadow-lg ring-1 ring-gray-900/10 transition data-closed:translate-y-1 data-closed:opacity-0 data-enter:duration-150 data-leave:duration-100 dark:bg-gray-800 dark:ring-white/10">
-                  {pages.map((pg) => {
-                    const here = isOpen(pg.to, pathname, search);
-                    return (
-                      <CloseButton as={Link} key={pg.to} to={pg.to} aria-current={here ? 'page' : undefined} className={cn('flex items-start gap-3 rounded-2xl px-3 py-2.5 hover:bg-gray-50 dark:hover:bg-white/5', ring, here && 'bg-accent-50 dark:bg-accent-400/10')}>
-                        <span aria-hidden="true" className={cn('mt-1.5 size-2 shrink-0 rounded-full', here ? 'bg-accent-600 dark:bg-accent-300' : 'bg-gray-300 dark:bg-white/20')} />
-                        <span className="min-w-0">
-                          <span className={cn('block text-sm font-semibold', here ? 'text-accent-700 dark:text-accent-300' : 'text-gray-900 dark:text-white')}>{pg.label}</span>
-                          {pg.about && <span className="mt-0.5 block text-sm text-gray-600 dark:text-gray-400">{pg.about}</span>}
-                        </span>
-                      </CloseButton>
-                    );
-                  })}
-                </PopoverPanel>
-              </Popover>
-            );
-          })}
-        </PopoverGroup>
         <div className="ml-auto flex shrink-0 items-center gap-1">
           <button type="button" onClick={() => setFinding(true)} aria-label="Search (Ctrl+K)" className={cn(iconBtn, 'xl:flex xl:w-auto xl:gap-2 xl:rounded-full xl:bg-gray-900/5 xl:px-3 xl:text-sm xl:text-gray-500 dark:xl:bg-white/10 dark:xl:text-gray-400')}>
             <MagnifyingGlassIcon aria-hidden="true" className="size-5" /><span className="hidden xl:flex xl:items-center xl:gap-2">Search<kbd className="rounded bg-white px-1.5 text-xs font-medium text-gray-500 ring-1 ring-gray-900/10 dark:bg-white/10 dark:text-gray-300 dark:ring-white/10">⌘K</kbd></span>
@@ -162,6 +132,39 @@ export function TopNav() {
             </MenuItems>
           </Menu>
         </div>
+      </div>
+      {/* The view's own bar: its tabs and their menus stay in reach on every page. Phones use the bottom tabs. */}
+      <div className="hidden border-t border-gray-100 md:block dark:border-white/5">
+        <PopoverGroup as="nav" aria-label="Primary" className="mx-auto flex h-12 max-w-[96rem] items-center gap-0.5 overflow-x-auto px-3 sm:px-5 lg:px-7">
+          {ws.tabs.map((x) => {
+            const on = x === tab;
+            const look = cn('rounded-full px-3 py-2 text-sm font-semibold whitespace-nowrap transition', ring, on ? 'bg-accent-50 text-accent-700 dark:bg-accent-400/15 dark:text-accent-300' : 'text-gray-600 hover:bg-gray-900/5 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-white/10 dark:hover:text-white');
+            const pages = x.sub?.flatMap((g) => g.pages) || [];
+            if (pages.length < 2) return <Link key={x.to} to={x.to} aria-current={on ? 'page' : undefined} className={look}>{x.label}</Link>;
+            // A tab with pages under it opens a menu of them.
+            return (
+              <Popover key={x.to} className="relative">
+                <PopoverButton aria-current={on ? 'page' : undefined} className={cn(look, 'group flex items-center gap-1 data-open:bg-gray-900/5 dark:data-open:bg-white/10')}>
+                  {x.label}{on && (() => { const here = pages.find((pg) => isOpen(pg.to, pathname, search)); return here && here.label !== x.label ? <span className="font-medium opacity-70">· {here.label}</span> : null; })()}<ChevronDownIcon aria-hidden="true" className="size-4 opacity-60 transition group-data-open:rotate-180" />
+                </PopoverButton>
+                <PopoverPanel transition anchor={{ to: 'bottom start', gap: 10 }} className="z-50 w-80 max-w-[calc(100vw-2rem)] rounded-3xl bg-white p-2 shadow-lg ring-1 ring-gray-900/10 transition data-closed:translate-y-1 data-closed:opacity-0 data-enter:duration-150 data-leave:duration-100 dark:bg-gray-800 dark:ring-white/10">
+                  {pages.map((pg) => {
+                    const here = isOpen(pg.to, pathname, search);
+                    return (
+                      <CloseButton as={Link} key={pg.to} to={pg.to} aria-current={here ? 'page' : undefined} className={cn('flex items-start gap-3 rounded-2xl px-3 py-2.5 hover:bg-gray-50 dark:hover:bg-white/5', ring, here && 'bg-accent-50 dark:bg-accent-400/10')}>
+                        <span aria-hidden="true" className={cn('mt-1.5 size-2 shrink-0 rounded-full', here ? 'bg-accent-600 dark:bg-accent-300' : 'bg-gray-300 dark:bg-white/20')} />
+                        <span className="min-w-0">
+                          <span className={cn('block text-sm font-semibold', here ? 'text-accent-700 dark:text-accent-300' : 'text-gray-900 dark:text-white')}>{pg.label}</span>
+                          {pg.about && <span className="mt-0.5 block text-sm text-gray-600 dark:text-gray-400">{pg.about}</span>}
+                        </span>
+                      </CloseButton>
+                    );
+                  })}
+                </PopoverPanel>
+              </Popover>
+            );
+          })}
+        </PopoverGroup>
       </div>
       {subs.length > 1 && (
         <nav aria-label={`${tab!.label} pages`} className="flex gap-1.5 overflow-x-auto border-t border-gray-100 px-4 py-2 sm:px-6 md:hidden dark:border-white/5">
