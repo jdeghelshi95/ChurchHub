@@ -16,8 +16,7 @@ const METHOD = { cash: 'Cash', check: 'Check', card: 'Card', ach: 'Bank' } as Re
 function Shell({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="mx-auto grid max-w-3xl gap-5 px-4 pt-4 pb-16">
-      <Link to="/" className="text-sm font-semibold text-accent-600 hover:text-accent-500 dark:text-accent-300 print:hidden">← Home</Link>
-      <h1 className="text-xl font-semibold tracking-tight text-gray-900 dark:text-white">{title}</h1>
+      <h1 className="text-2xl/7 font-bold text-gray-900 sm:text-3xl sm:tracking-tight dark:text-white">{title}</h1>
       {children}
     </div>
   );

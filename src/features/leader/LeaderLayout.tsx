@@ -36,7 +36,6 @@ function Dashboard({ ministry }: { ministry: TeamId }) {
       ministry={ministry}
       canSwitch={isAdmin}
       eyebrow={`${hello}${data.level === 'admin' ? '' : ' · Supervisor'}${data.org ? ` · ${data.org.name}` : ''}`}
-      title={ministry === 'diaconado' ? 'Diaconado' : 'Production'}
       base={ministry === 'production' ? '/leader' : undefined}
       nav={ministry === 'production' ? nav : undefined}
       onRefresh={() => act({ action: 'load' }, 'Up to date.')}

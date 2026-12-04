@@ -49,7 +49,7 @@ export function LeadPage() {
     : p.cells.map((c) => <CellPanel key={c.id} mode={tab === 'reports' ? 'report' : 'cell'} cell={c} week={p.week} token={token} onChange={setP} spaces={sp} />);
   return (
     <div className="mx-auto grid max-w-3xl gap-5 px-4 pt-4 pb-16">
-      <h1 className="text-xl font-semibold tracking-tight text-gray-900 dark:text-white">{TITLES[tab] || 'My Cell'}</h1>
+      <h1 className="text-2xl/7 font-bold text-gray-900 sm:text-3xl sm:tracking-tight dark:text-white">{TITLES[tab] || 'My Cell'}</h1>
       {body}
     </div>
   );

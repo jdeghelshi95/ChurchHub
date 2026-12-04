@@ -68,7 +68,7 @@ export function CalendarPage() {
   return (
     <Frame>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold tracking-tight text-gray-900 dark:text-white">Calendar</h1>
+        <h1 className="text-2xl/7 font-bold text-gray-900 sm:text-3xl sm:tracking-tight dark:text-white">Calendar</h1>
         <Segmented label="View" value={view} onChange={setView} options={[{ value: 'month', label: 'Month' }, { value: 'week', label: 'Week' }]} />
       </div>
       <Card>

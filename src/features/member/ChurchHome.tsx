@@ -152,7 +152,7 @@ export function EventsPage() {
   const home = data?.churchHome;
   return (
     <div className="mx-auto grid max-w-3xl gap-5 px-4 pt-6 pb-10 sm:px-6">
-      <h1 className="text-xl font-semibold tracking-tight text-gray-900 dark:text-white">{t.events}</h1>
+      <h1 className="text-2xl/7 font-bold text-gray-900 sm:text-3xl sm:tracking-tight dark:text-white">{t.events}</h1>
       {!home ? (loading || !message ? <Skeleton /> : <Card><Empty>{t.loadError}</Empty><button type="button" onClick={() => reload()} className="mt-2 rounded-full bg-accent-600 px-4 py-2 text-sm font-semibold text-white">{t.retry}</button></Card>)
         : <Card>{home.events.length === 0 ? <Empty>{t.noEvents}</Empty> : <ul className="divide-y divide-gray-100 dark:divide-white/5">{home.events.map((e) => <EventRow key={e.id} e={e} full />)}</ul>}</Card>}
     </div>

@@ -158,7 +158,7 @@ export function RoomsPage() {
   const run = async (p: Promise<SpacesData>, done: string) => { try { setD(await p); toast(done); } catch (e) { toast((e as Error).message); } };
   return (
     <div className="mx-auto grid max-w-3xl gap-5 px-4 pt-4 pb-16">
-      <h1 className="text-xl font-semibold tracking-tight text-gray-900 dark:text-white">Rooms</h1>
+      <h1 className="text-2xl/7 font-bold text-gray-900 sm:text-3xl sm:tracking-tight dark:text-white">Rooms</h1>
       {!signedIn || !token ? <Empty>Please <Link className="font-semibold text-accent-600" to="/signin?next=/rooms">sign in</Link>.</Empty> : error ? <Empty>{error}</Empty> : !d ? <Empty>Loading…</Empty> : !d.admin ? <Empty>Only an admin can change the rooms.</Empty> : (
         <>
           <Card title="Rooms" description="Cells can reserve a room only when “Cells can reserve” is on. Services stay in the Main Auditorium.">

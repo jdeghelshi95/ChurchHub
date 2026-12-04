@@ -51,7 +51,7 @@ export function MemberPage() {
 
   return (
     <div className="mx-auto grid max-w-5xl gap-5 px-4 pt-6 pb-10 sm:px-6 lg:px-8">
-      <h1 className="text-2xl font-semibold tracking-tight text-gray-900 dark:text-white">{tab === 'home' ? `${t.welcome}, ${data.me.name}` : tab === 'schedule' ? 'My schedule' : tab === 'guides' ? 'My guides' : 'Serving teams'}</h1>
+      <h1 className="text-2xl/7 font-bold text-gray-900 sm:text-3xl sm:tracking-tight dark:text-white">{tab === 'home' ? `${t.welcome}, ${data.me.name}` : tab === 'schedule' ? 'My schedule' : tab === 'guides' ? 'My guides' : 'Serving teams'}</h1>
 
       <div key={tab} className="stagger grid gap-5">
         {tab === 'home' ? <HomeTab next={upcoming[0]} onTeam={onTeam} go={setTab} /> : tab === 'serving' ? <ServingTeams /> : tab === 'guides' ? <MyGuides /> : (

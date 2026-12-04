@@ -76,7 +76,7 @@ export function RollPage() {
 function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div className="mx-auto grid max-w-3xl gap-5 px-4 pt-4 pb-16">
-      <Link to="/" className="text-sm font-semibold text-accent-600 hover:text-accent-500 dark:text-accent-300">← Home</Link>
+      <h1 className="text-2xl/7 font-bold text-gray-900 sm:text-3xl sm:tracking-tight dark:text-white">Attendance</h1>
       {children}
     </div>
   );

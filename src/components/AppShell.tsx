@@ -17,7 +17,8 @@ export function AppShell({
 }: {
   ministry?: TeamId;
   eyebrow: ReactNode;
-  title: ReactNode;
+  /** The bold line of the heading. Left out, it's the name of the view that's open. */
+  title?: ReactNode;
   canSwitch?: boolean;
   /** The path the nav's page paths are relative to, like /kids. Used for the badges on sidebar links. */
   base?: string;
@@ -28,7 +29,7 @@ export function AppShell({
   children: ReactNode;
   wide?: boolean;
 }) {
-  const { pathname } = useWorkspace();
+  const { pathname, ws } = useWorkspace();
   const iconBtn = 'grid size-9 place-items-center rounded-full text-gray-500 transition hover:bg-gray-900/5 hover:text-gray-900 active:scale-95 dark:text-gray-400 dark:hover:bg-white/10 dark:hover:text-white';
   const page = pathname.split('/')[2] || '';
 
@@ -39,7 +40,7 @@ export function AppShell({
           <div className="flex items-center gap-2 print:hidden">
             <div className="min-w-0 flex-1">
               <p className="truncate text-xs font-medium text-gray-500 dark:text-gray-400">{eyebrow}</p>
-              <p className="truncate text-base font-semibold tracking-tight text-gray-900 dark:text-white">{title}</p>
+              <p className="truncate text-base font-semibold tracking-tight text-gray-900 dark:text-white">{title ?? ws.name}</p>
             </div>
             <ThemePicker save={saveTheme} />
             {onRefresh && <button type="button" aria-label="Refresh" title="Refresh" onClick={onRefresh} className={iconBtn}><ArrowPathIcon className="size-5" /></button>}
