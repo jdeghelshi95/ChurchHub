@@ -1,3 +1,4 @@
+import { setTabCount } from '@/lib/tabCounts';
 import { GoSignIn } from '@/features/auth/EmailSignIn';
 import { hasStaffAuth } from '@/lib/session';
 import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router';
@@ -39,7 +40,10 @@ function KidsFrame() {
       </div>
     );
   }
-  const nav = kidsNav(isLead, data.chats.filter((c) => c.unread).length);
+  const unread = data.chats.filter((c) => c.unread).length;
+  const nav = kidsNav(isLead, unread);
+  // The top bar shows unread parent messages on the Roster tab and its Messages page.
+  queueMicrotask(() => setTabCount('/kids/messages', unread));
   const page = pathname.split('/')[2] || '';
   if (!nav.some((s) => s.pages.some((p) => p.path === page))) return <Navigate to="/kids/today" replace />;
   const token = memberToken.get();

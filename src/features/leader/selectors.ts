@@ -42,8 +42,13 @@ export function createSelectors(d: LeaderData) {
       if (!p.roles[g]) continue;
       (gone[p.id] && p.id !== cur ? away : saidNo(p.id, s.date) ? cant : p.id !== cur && on.includes(p.id) ? busy : picked(p, g, s.date) ? free : other).push(p);
     }
-    free.sort((a, b) => (counts[a.id] || 0) - (counts[b.id] || 0));
-    return { free, other, cant, busy, away, gone, counts };
+    // When each person last served before this date, in any month.
+    const last: Record<string, string> = {};
+    for (const m of Object.values(d.months)) for (const x of m.services) if (x.date < s.date) for (const id of Object.values(x.slots)) if (id && x.date > (last[id] || '')) last[id] = x.date;
+    // Fewest dates this month first; between equals, whoever served longest ago (or never).
+    const byTurn = (a: Person, b: Person) => (counts[a.id] || 0) - (counts[b.id] || 0) || (last[a.id] || '').localeCompare(last[b.id] || '') || a.name.localeCompare(b.name);
+    free.sort(byTurn); other.sort(byTurn);
+    return { free, other, cant, busy, away, gone, counts, last };
   };
 
   /** A slot's status for upcoming dates. */

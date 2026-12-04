@@ -112,6 +112,11 @@ function HomeTab({ next, onTeam, go }: { next?: { date: string; role: string }; 
   return (
     <>
       <FamilyRequests />
+      {next && (
+        <Card title="My schedule" description="Your next date. Let your leader know if you can make it." aside={<button type="button" onClick={() => go('schedule')} className="text-sm font-semibold text-accent-600 dark:text-accent-300">All my dates →</button>}>
+          <MyDateCard date={next.date} role={next.role} />
+        </Card>
+      )}
       {home ? <NextService home={home} /> : <Skeleton rows={1} />}
       <h2 className="-mb-2 text-sm font-semibold text-gray-500 dark:text-gray-400">{t.forYou}</h2>
       <button type="button" disabled={busy} onClick={kids} className="group relative flex items-center gap-4 overflow-hidden rounded-3xl bg-linear-to-br from-pink-500 to-rose-600 p-5 text-left text-white shadow-lg shadow-rose-500/30 transition active:scale-[.98] disabled:opacity-70">

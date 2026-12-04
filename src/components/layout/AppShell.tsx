@@ -11,6 +11,8 @@ import { t } from '@/lib/strings';
 import { leaderCode, memberToken } from '@/lib/storage';
 import { signOutEverywhere } from '@/lib/session';
 import { isOpen, lastWorkspace, locate, workspacesFor, type Workspace, type WsTab } from '@/lib/workspaces';
+import { useTabCounts } from '@/lib/tabCounts';
+import type { Tint } from '@/components/ui/AppIcon';
 import { useMember } from '@/features/member/MemberContext';
 import { memberApi } from '@/features/member/memberApi';
 
@@ -41,6 +43,16 @@ export function useWorkspace() {
   return { list, ws, tab: at?.tab as WsTab | undefined, pathname, search };
 }
 
+// The tab bar takes a light wash of the view's colour, with a line of it along the bottom, so you can tell
+// which ministry you're in without reading.
+const WASH: Record<Tint, string> = {
+  indigo: 'bg-indigo-50/70 shadow-[inset_0_-2px_0] shadow-indigo-400/60 dark:bg-indigo-400/10', blue: 'bg-sky-50/70 shadow-[inset_0_-2px_0] shadow-sky-400/60 dark:bg-sky-400/10',
+  purple: 'bg-violet-50/70 shadow-[inset_0_-2px_0] shadow-violet-400/60 dark:bg-violet-400/10', pink: 'bg-pink-50/70 shadow-[inset_0_-2px_0] shadow-pink-400/60 dark:bg-pink-400/10',
+  red: 'bg-rose-50/70 shadow-[inset_0_-2px_0] shadow-rose-400/60 dark:bg-rose-400/10', orange: 'bg-amber-50/70 shadow-[inset_0_-2px_0] shadow-amber-400/60 dark:bg-amber-400/10',
+  green: 'bg-emerald-50/70 shadow-[inset_0_-2px_0] shadow-emerald-400/60 dark:bg-emerald-400/10', teal: 'bg-teal-50/70 shadow-[inset_0_-2px_0] shadow-teal-400/60 dark:bg-teal-400/10',
+  gray: 'bg-gray-100/70 shadow-[inset_0_-2px_0] shadow-gray-400/60 dark:bg-white/5',
+};
+
 const ring = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600';
 const iconBtn = cn('relative grid size-10 shrink-0 place-items-center rounded-full text-gray-600 hover:bg-gray-900/5 dark:text-gray-300 dark:hover:bg-white/10', ring);
 
@@ -53,6 +65,7 @@ export function TopNav() {
   const shell = useShell();
   const { list, ws, tab, pathname, search } = useWorkspace();
   const go = useNavigate();
+  const waiting = useTabCounts();
   const [switching, setSwitching] = useState(false);
   const [finding, setFinding] = useState(false);
   // Cmd/Ctrl+K opens search from anywhere.
@@ -136,19 +149,20 @@ export function TopNav() {
         </div>
       </div>
       {/* The view's own bar: its tabs and their menus stay in reach on every page. Phones use the bottom tabs. */}
-      <div className="hidden border-t border-gray-100 md:block dark:border-white/5">
+      <div className={cn('hidden border-t border-gray-100 md:block dark:border-white/5', WASH[ws.tint])}>
         <PopoverGroup as="nav" aria-label="Primary" className="mx-auto flex h-12 max-w-[96rem] items-center gap-0.5 overflow-x-auto px-3 sm:px-5 lg:px-7">
           {ws.tabs.map((x) => {
             const on = x === tab;
             const look = cn('rounded-full px-3 py-2 text-sm font-semibold whitespace-nowrap transition', ring, on ? 'bg-accent-50 text-accent-700 dark:bg-accent-400/15 dark:text-accent-300' : 'text-gray-600 hover:bg-gray-900/5 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-white/10 dark:hover:text-white');
             const pages = x.sub?.flatMap((g) => g.pages) || [];
-            const dot = x.count ? <span aria-label={`${x.count} waiting`} className="ml-1.5 rounded-full bg-rose-500 px-1.5 py-px text-xs font-semibold text-white">{x.count}</span> : null;
+            const count = x.count || pages.reduce((n, pg) => n + (waiting[pg.to] || 0), 0);
+            const dot = count ? <span aria-label={`${count} waiting`} className="ml-1.5 rounded-full bg-rose-500 px-1.5 py-px text-xs font-semibold text-white">{count}</span> : null;
             if (pages.length < 2) return <Link key={x.to} to={x.to} aria-current={on ? 'page' : undefined} className={cn(look, 'flex items-center')}>{x.label}{dot}</Link>;
             // A tab with pages under it opens a menu of them.
             return (
               <Popover key={x.to} className="relative">
                 <PopoverButton aria-current={on ? 'page' : undefined} className={cn(look, 'group flex items-center gap-1 data-open:bg-gray-900/5 dark:data-open:bg-white/10')}>
-                  {x.label}{on && (() => { const here = pages.find((pg) => isOpen(pg.to, pathname, search)); return here && here.label !== x.label ? <span className="font-medium opacity-70">· {here.label}</span> : null; })()}<ChevronDownIcon aria-hidden="true" className="size-4 opacity-60 transition group-data-open:rotate-180" />
+                  {x.label}{dot}{on && (() => { const here = pages.find((pg) => isOpen(pg.to, pathname, search)); return here && here.label !== x.label ? <span className="font-medium opacity-70">· {here.label}</span> : null; })()}<ChevronDownIcon aria-hidden="true" className="size-4 opacity-60 transition group-data-open:rotate-180" />
                 </PopoverButton>
                 <PopoverPanel transition anchor={{ to: 'bottom start', gap: 10 }} className="z-50 w-80 max-w-[calc(100vw-2rem)] rounded-3xl bg-white p-2 shadow-lg ring-1 ring-gray-900/10 transition data-closed:translate-y-1 data-closed:opacity-0 data-enter:duration-150 data-leave:duration-100 dark:bg-gray-800 dark:ring-white/10">
                   {pages.map((pg) => {
@@ -157,7 +171,7 @@ export function TopNav() {
                       <CloseButton as={Link} key={pg.to} to={pg.to} aria-current={here ? 'page' : undefined} className={cn('flex items-start gap-3 rounded-2xl px-3 py-2.5 hover:bg-gray-50 dark:hover:bg-white/5', ring, here && 'bg-accent-50 dark:bg-accent-400/10')}>
                         <span aria-hidden="true" className={cn('mt-1.5 size-2 shrink-0 rounded-full', here ? 'bg-accent-600 dark:bg-accent-300' : 'bg-gray-300 dark:bg-white/20')} />
                         <span className="min-w-0">
-                          <span className={cn('block text-sm font-semibold', here ? 'text-accent-700 dark:text-accent-300' : 'text-gray-900 dark:text-white')}>{pg.label}</span>
+                          <span className={cn('block text-sm font-semibold', here ? 'text-accent-700 dark:text-accent-300' : 'text-gray-900 dark:text-white')}>{pg.label}{!!waiting[pg.to] && <span aria-label={`${waiting[pg.to]} waiting`} className="ml-1.5 rounded-full bg-rose-500 px-1.5 py-px text-xs font-semibold text-white">{waiting[pg.to]}</span>}</span>
                           {pg.about && <span className="mt-0.5 block text-sm text-gray-600 dark:text-gray-400">{pg.about}</span>}
                         </span>
                       </CloseButton>
