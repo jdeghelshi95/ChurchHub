@@ -43,32 +43,35 @@ export function SetupPage() {
     <>
       <PageHeader title="Rooms and labels" description="Set up rooms by age, design the printed labels, and print the door poster." />
       <Card title="Rooms and age groups" description="Children are placed in a room by age. Capacity is how many children a room can take; the live board turns yellow near it and red when full. Leave it blank for no limit.">
-        <div className="grid gap-2">
+        <div className="grid gap-4 sm:gap-2">
           {rooms.map((r, i) => (
             <div key={r.id} className="flex flex-wrap items-center gap-2">
-              <Input aria-label="Room name" maxLength={40} className="min-w-40 flex-1" value={r.name} onChange={(e) => setRoom(i, 'name', e.target.value)} />
+              <Input aria-label="Room name" maxLength={40} className="w-auto min-w-0 flex-1 basis-40" value={r.name} onChange={(e) => setRoom(i, 'name', e.target.value)} />
+              {/* On a phone the numbers get a line of their own, under the name. */}
+              <div className="flex items-center gap-2 max-sm:order-2 max-sm:basis-full">
               <span className="text-xs text-gray-500">Ages</span>
-              <Input aria-label="Youngest age" type="number" min={0} max={17} className="w-20" value={r.min} onChange={(e) => setRoom(i, 'min', e.target.value)} />
+              <Input aria-label="Youngest age" type="number" min={0} max={17} className="w-16 sm:w-20" value={r.min} onChange={(e) => setRoom(i, 'min', e.target.value)} />
               <span className="text-xs text-gray-500">to</span>
-              <Input aria-label="Oldest age" type="number" min={0} max={17} className="w-20" value={r.max} onChange={(e) => setRoom(i, 'max', e.target.value)} />
+              <Input aria-label="Oldest age" type="number" min={0} max={17} className="w-16 sm:w-20" value={r.max} onChange={(e) => setRoom(i, 'max', e.target.value)} />
               <span className="text-xs text-gray-500">Capacity</span>
-              <Input aria-label="Capacity" type="number" min={0} max={200} placeholder="Any" className="w-20" value={r.cap || ''} onChange={(e) => setRoom(i, 'cap', e.target.value)} />
-              <ConfirmButton variant="link" className="text-rose-600" confirmLabel="Tap again to delete" onConfirm={() => act({ action: 'setRooms', rooms: rooms.filter((x) => x.id !== r.id) }, 'Room deleted.')}>Delete</ConfirmButton>
+              <Input aria-label="Capacity" type="number" min={0} max={200} placeholder="Any" className="w-16 sm:w-20" value={r.cap || ''} onChange={(e) => setRoom(i, 'cap', e.target.value)} />
+              </div>
+              <ConfirmButton variant="link" className="text-rose-600 max-sm:order-1" confirmLabel="Tap again to delete" onConfirm={() => act({ action: 'setRooms', rooms: rooms.filter((x) => x.id !== r.id) }, 'Room deleted.')}>Delete</ConfirmButton>
             </div>
           ))}
         </div>
         <Button variant="primary" className="mt-3" onClick={() => act({ action: 'setRooms', rooms }, 'Rooms saved.')}>Save rooms</Button>
         <form className="mt-4 flex flex-wrap gap-2 border-t border-gray-100 pt-4 dark:border-white/5" onSubmit={addRoom}>
-          <Input aria-label="New room name" placeholder="New room name" maxLength={40} required className="min-w-40 flex-1" value={nr.name} onChange={(e) => setNr({ ...nr, name: e.target.value })} />
-          <Input aria-label="Youngest age" type="number" min={0} max={17} placeholder="From" required className="w-20" value={nr.min} onChange={(e) => setNr({ ...nr, min: e.target.value })} />
-          <Input aria-label="Oldest age" type="number" min={0} max={17} placeholder="To" required className="w-20" value={nr.max} onChange={(e) => setNr({ ...nr, max: e.target.value })} />
-          <Input aria-label="Capacity" type="number" min={0} max={200} placeholder="Capacity" className="w-24" value={nr.cap} onChange={(e) => setNr({ ...nr, cap: e.target.value })} />
+          <Input aria-label="New room name" placeholder="New room name" maxLength={40} required className="w-auto min-w-0 flex-1 basis-40 max-sm:basis-full" value={nr.name} onChange={(e) => setNr({ ...nr, name: e.target.value })} />
+          <Input aria-label="Youngest age" type="number" min={0} max={17} placeholder="From" required className="w-20 max-sm:flex-1" value={nr.min} onChange={(e) => setNr({ ...nr, min: e.target.value })} />
+          <Input aria-label="Oldest age" type="number" min={0} max={17} placeholder="To" required className="w-20 max-sm:flex-1" value={nr.max} onChange={(e) => setNr({ ...nr, max: e.target.value })} />
+          <Input aria-label="Capacity" type="number" min={0} max={200} placeholder="Capacity" className="w-24 max-sm:flex-1" value={nr.cap} onChange={(e) => setNr({ ...nr, cap: e.target.value })} />
           <Button type="submit">Add room</Button>
         </form>
       </Card>
 
       <Card title="Label design" description="Choose what prints on each child’s label. The name, pickup code and QR code always print.">
-        <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); act({ action: 'setLabel', label }, 'Label design saved.'); }}>
+        <form className="grid grid-cols-1 gap-4" onSubmit={(e) => { e.preventDefault(); act({ action: 'setLabel', label }, 'Label design saved.'); }}>
           <Field label="Label size" htmlFor="labsize" hint="The Brother DK roll in the printer. Set the printer’s paper size on the computer to the same roll.">
             <Select id="labsize" value={label.size || DEFAULT_LABEL_SIZE} onChange={(e) => setLabel({ ...label, size: e.target.value })}>
               {LABEL_SIZES.map((s) => <option key={s.id} value={s.id}>{s.roll} · {s.name}</option>)}
@@ -76,11 +79,11 @@ export function SetupPage() {
           </Field>
           <Field label="Top line" htmlFor="labhead"><Input id="labhead" maxLength={40} placeholder="For example: your church or ministry name" value={label.header} onChange={(e) => setLabel({ ...label, header: e.target.value })} /></Field>
           {on62 && (
-            <div className="grid gap-1.5">
+            <div className="grid grid-cols-1 gap-1.5">
               <span className="text-sm font-medium">Which way the label reads</span>
               <Segmented label="Which way the label reads" value={label.tall ? 'tall' : 'wide'} onChange={(v) => setLabel({ ...label, tall: v === 'tall' })}
-                options={[{ value: 'wide', label: 'Wide (100 × 62 mm)' }, { value: 'tall', label: 'Upright (62 × 100 mm)' }]} />
-              <p className="text-xs text-gray-500">Wide lays the text along the tape, so the label reads sideways as it comes out of the printer.</p>
+                options={[{ value: 'wide', label: 'Wide' }, { value: 'tall', label: 'Upright' }]} />
+              <p className="text-xs text-gray-500">Wide is 100 × 62 mm, upright is 62 × 100 mm. Wide lays the text along the tape, so the label reads sideways as it comes out of the printer.</p>
             </div>
           )}
           <div className="grid grid-cols-2 gap-x-4 sm:grid-cols-3">

@@ -31,12 +31,12 @@ export function KidsSchedulePage({ edit }: { edit?: boolean }) {
       {edit ? (
         <Card>
           <form className="flex flex-wrap gap-2" onSubmit={(e: FormEvent) => { e.preventDefault(); act({ action: 'schedMonth', month }, 'Month added. Pick people, or fill the open spots.'); }}>
-            <Input type="month" aria-label="Month" required className="flex-1" value={month} onChange={(e) => setMonth(e.target.value)} />
+            <Input type="month" aria-label="Month" required className="w-auto min-w-0 flex-1" value={month} onChange={(e) => setMonth(e.target.value)} />
             <Button variant="primary" type="submit">Add month</Button>
           </form>
           <form className="mt-3 flex flex-wrap gap-2" onSubmit={(e: FormEvent) => { e.preventDefault(); act({ action: 'schedService', ...special }, 'Special service added.'); }}>
             <Input type="date" aria-label="Special service date" required className="w-auto" value={special.date} onChange={(e) => setSpecial({ ...special, date: e.target.value })} />
-            <Input aria-label="Special service name" placeholder="Special service name" maxLength={60} className="flex-1" value={special.title} onChange={(e) => setSpecial({ ...special, title: e.target.value })} />
+            <Input aria-label="Special service name" placeholder="Special service name" maxLength={60} className="w-auto min-w-40 flex-1" value={special.title} onChange={(e) => setSpecial({ ...special, title: e.target.value })} />
             <Button type="submit">Add special service</Button>
           </form>
           {up.some((x) => x.slots.some((y) => !y.personId)) && <Button className="mt-3" onClick={() => act({ action: 'schedFill' }, 'Filled every spot it could.')}>Fill open spots automatically</Button>}

@@ -30,7 +30,7 @@ const CHEVRON = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/sv
 /** A label above a control, with an optional hint below. */
 export function Field({ label, hint, htmlFor, children }: { label: ReactNode; hint?: ReactNode; htmlFor?: string; children: ReactNode }) {
   return (
-    <div className="grid gap-2">
+    <div className="grid min-w-0 grid-cols-1 gap-2">
       <label htmlFor={htmlFor} className="block text-sm/6 font-medium text-gray-900 dark:text-white">{label}</label>
       {children}
       {hint && <p className="-mt-0.5 text-sm/6 text-gray-500 dark:text-gray-400">{hint}</p>}
