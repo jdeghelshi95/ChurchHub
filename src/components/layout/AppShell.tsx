@@ -91,19 +91,32 @@ export function TopNav() {
   const initials = (data?.me.name || '').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('') || '·';
   const menu = [{ label: 'My Profile', to: '/profile' }, { label: t.giving, to: '/giving' }, ...(data?.access === 'admin' ? [{ label: t.settings, to: '/leader/church' }] : [])];
   const signOut = () => { signOutEverywhere(); location.assign('/'); };
-  const subs = tab?.sub?.flatMap((s) => s.pages) || [];
+  // Where you are, in a few words: the open page of the open tab.
+  const openPage = tab?.sub?.flatMap((g) => g.pages).find((pg) => isOpen(pg.to, pathname, search));
+  const here = tab ? (openPage && openPage.label !== tab.label ? `${tab.label} · ${openPage.label}` : tab.label) : ws.name;
+  const count = ws.tabs.reduce((n, x) => n + (x.count || 0) + (x.sub?.flatMap((g) => g.pages).reduce((m, pg) => m + (waiting[pg.to] || 0), 0) || 0), 0);
   return (
     <header className="pt-safe sticky top-0 z-40 border-b border-gray-200 bg-white/85 backdrop-blur-xl dark:border-white/10 dark:bg-gray-900/85 print:hidden">
       <div className="mx-auto flex h-16 max-w-[96rem] items-center gap-2 px-4 sm:gap-3 sm:px-6 lg:px-8">
         <Link to="/" className={cn('flex min-w-0 shrink items-center gap-2.5 rounded-lg', ring)}>
           <BrandMark className="size-9 shrink-0" />
-          <span className="truncate text-base font-semibold tracking-tight text-gray-900 sm:max-w-44 dark:text-white">{church}</span>
+          <span className="hidden truncate text-base font-semibold tracking-tight text-gray-900 sm:max-w-44 md:block dark:text-white">{church}</span>
         </Link>
-        <div className="ml-auto flex shrink-0 items-center gap-1">
-          <button type="button" onClick={() => setFinding(true)} aria-label="Search (Ctrl+K)" className={cn(iconBtn, 'xl:flex xl:w-auto xl:gap-2 xl:rounded-full xl:bg-gray-900/5 xl:px-3 xl:text-sm xl:text-gray-500 dark:xl:bg-white/10 dark:xl:text-gray-400')}>
+        {/* Phones: one button that says where you are and opens the one menu for everything. */}
+        <button type="button" onClick={() => setSwitching(true)} aria-haspopup="dialog" aria-label={`Menu. You’re in ${ws.name}, ${here}`} className={cn('flex h-11 min-w-0 flex-1 items-center gap-2 rounded-full bg-gray-900/5 pr-3 pl-1.5 text-left md:hidden dark:bg-white/10', ring)}>
+          <AppIcon icon={ws.icon} tint={ws.tint} className="size-8" />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-[0.7rem]/3 font-medium text-gray-500 dark:text-gray-400">{ws.name}</span>
+            <span className="block truncate text-sm/5 font-semibold text-gray-900 dark:text-white">{here}</span>
+          </span>
+          {count > 0 && <span aria-hidden="true" className="rounded-full bg-rose-500 px-1.5 py-px text-xs font-semibold text-white">{count}</span>}
+          <ChevronDownIcon aria-hidden="true" className="size-5 shrink-0 text-gray-500" />
+        </button>
+        <div className="flex shrink-0 items-center gap-1 md:ml-auto">
+          <button type="button" onClick={() => setFinding(true)} aria-label="Search (Ctrl+K)" className={cn(iconBtn, 'max-md:hidden xl:flex xl:w-auto xl:gap-2 xl:rounded-full xl:bg-gray-900/5 xl:px-3 xl:text-sm xl:text-gray-500 dark:xl:bg-white/10 dark:xl:text-gray-400')}>
             <MagnifyingGlassIcon aria-hidden="true" className="size-5" /><span className="hidden xl:flex xl:items-center xl:gap-2">Search<kbd className="rounded bg-white px-1.5 text-xs font-medium text-gray-500 ring-1 ring-gray-900/10 dark:bg-white/10 dark:text-gray-300 dark:ring-white/10">⌘K</kbd></span>
           </button>
-          <ThemePicker save={token ? (theme) => memberApi.setTheme(token, theme) : undefined} />
+          <div className="max-md:hidden"><ThemePicker save={token ? (theme) => memberApi.setTheme(token, theme) : undefined} /></div>
           {data && (
             <Popover className="relative">
               <PopoverButton aria-label={unread ? `${t.notifications} (${unread})` : t.notifications} className={iconBtn}>
@@ -131,7 +144,7 @@ export function TopNav() {
                 <span className="hidden sm:block">{ws.name}</span>
               </>
             );
-            const look = 'flex h-10 shrink-0 items-center gap-2 rounded-full pr-2.5 pl-1 text-sm font-semibold text-gray-700 dark:text-gray-200';
+            const look = 'hidden h-10 shrink-0 items-center gap-2 rounded-full pr-2.5 pl-1 text-sm font-semibold text-gray-700 md:flex dark:text-gray-200';
             return list.length > 1 ? (
               <button type="button" onClick={() => setSwitching(true)} aria-label={`Switch workspace. Now in ${ws.name}`} aria-haspopup="dialog" className={cn(look, 'hover:bg-gray-900/5 dark:hover:bg-white/10', ring)}>
                 {inner}<ChevronDownIcon aria-hidden="true" className="hidden size-4 opacity-60 sm:block" />
@@ -183,23 +196,22 @@ export function TopNav() {
           })}
         </PopoverGroup>
       </div>
-      {subs.length > 1 && (
-        <nav aria-label={`${tab!.label} pages`} className="flex gap-1.5 overflow-x-auto border-t border-gray-100 px-4 py-2 sm:px-6 md:hidden dark:border-white/5">
-          {subs.map((p) => {
-            const on = isOpen(p.to, pathname, search);
-            return <Link key={p.to} to={p.to} aria-current={on ? 'page' : undefined} className={cn('rounded-full px-3 py-1.5 text-sm font-medium whitespace-nowrap', ring, on ? 'bg-gray-900 text-white dark:bg-white dark:text-gray-900' : 'bg-gray-900/5 text-gray-700 dark:bg-white/10 dark:text-gray-200')}>{p.label}</Link>;
-          })}
-        </nav>
-      )}
-      <Switcher open={switching} close={() => setSwitching(false)} list={list} active={ws} />
+      <Switcher open={switching} close={() => setSwitching(false)} list={list} active={ws} tab={tab} waiting={waiting} onSearch={() => { setSwitching(false); setFinding(true); }} saveTheme={token ? (theme) => memberApi.setTheme(token, theme) : undefined} />
       <Search open={finding} close={() => setFinding(false)} list={list} />
     </header>
   );
 }
 
 /** The workspace tiles: a panel under the grid button on wide screens, a full-screen sheet on phones. */
-function Switcher({ open, close, list, active }: { open: boolean; close: () => void; list: Workspace[]; active: Workspace }) {
+function Switcher({ open, close, list, active, tab, waiting, onSearch, saveTheme }: { open: boolean; close: () => void; list: Workspace[]; active: Workspace; tab?: WsTab; waiting: Record<string, number>; onSearch: () => void; saveTheme?: (theme: string) => Promise<unknown> }) {
   const go = useNavigate();
+  const { pathname, search } = useLocation();
+  const row = (to: string, label: string, on: boolean, n = 0, nested = false) => (
+    <Link key={to} to={to} onClick={close} aria-current={on ? 'page' : undefined} className={cn('flex min-h-11 items-center gap-3 rounded-xl px-3 text-base', ring, nested ? 'ml-4 font-medium' : 'font-semibold', on ? 'bg-accent-50 text-accent-700 dark:bg-accent-400/15 dark:text-accent-300' : 'text-gray-900 dark:text-white')}>
+      <span className="min-w-0 flex-1 truncate">{label}</span>
+      {n > 0 && <span aria-label={`${n} waiting`} className="rounded-full bg-rose-500 px-1.5 py-px text-xs font-semibold text-white">{n}</span>}
+    </Link>
+  );
   const pick = (w: Workspace) => { lastWorkspace.set(w.id); close(); go(w.tabs[0].to); };
   return (
     <Dialog open={open} onClose={close} className="relative z-50">
@@ -207,12 +219,36 @@ function Switcher({ open, close, list, active }: { open: boolean; close: () => v
       <div className="fixed inset-0 flex justify-end sm:items-start sm:p-4 sm:pt-18">
         <DialogPanel className="pop-in pt-safe pb-safe w-full overflow-y-auto bg-white p-5 shadow-2xl sm:max-h-[calc(100dvh-6rem)] sm:w-[30rem] sm:rounded-3xl sm:p-5 sm:ring-1 sm:ring-gray-900/10 dark:bg-gray-900 dark:sm:ring-white/10">
           <div className="flex items-center justify-between">
-            <DialogTitle className="text-lg font-semibold text-gray-900 dark:text-white">Workspaces</DialogTitle>
-            <button type="button" onClick={close} aria-label="Close" className={iconBtn}><XMarkIcon aria-hidden="true" className="size-6" /></button>
+            <DialogTitle className="text-lg font-semibold text-gray-900 dark:text-white"><span className="md:hidden">Menu</span><span className="max-md:hidden">Workspaces</span></DialogTitle>
+            <div className="flex items-center gap-1">
+              <button type="button" onClick={onSearch} aria-label="Search" className={cn(iconBtn, 'md:hidden')}><MagnifyingGlassIcon aria-hidden="true" className="size-5" /></button>
+              <div className="md:hidden"><ThemePicker save={saveTheme} /></div>
+              <button type="button" onClick={close} aria-label="Close" className={iconBtn}><XMarkIcon aria-hidden="true" className="size-6" /></button>
+            </div>
           </div>
+          {/* Phones: every page of the view you're in, in one list. */}
+          <nav aria-label={`${active.name} pages`} className="mt-3 md:hidden">
+            <div className="flex items-center gap-2.5 px-1 pb-2">
+              <AppIcon icon={active.icon} tint={active.tint} className="size-8" />
+              <h3 className="text-sm font-semibold text-gray-900 dark:text-white">{active.name}</h3>
+            </div>
+            <div className="grid gap-0.5">
+              {active.tabs.map((x) => {
+                const pages = x.sub?.flatMap((g) => g.pages) || [];
+                if (pages.length < 2) return row(x.to, x.label, x === tab, x.count);
+                return (
+                  <div key={x.to} className="grid gap-0.5">
+                    <p className="px-3 pt-3 pb-1 text-xs font-semibold tracking-wide text-gray-500 uppercase dark:text-gray-400">{x.label}</p>
+                    {pages.map((pg) => row(pg.to, pg.label, isOpen(pg.to, pathname, search), waiting[pg.to], true))}
+                  </div>
+                );
+              })}
+            </div>
+            {list.length > 1 && <p className="mt-5 border-t border-gray-200 px-1 pt-4 text-sm font-semibold text-gray-900 dark:border-white/10 dark:text-white">Switch view</p>}
+          </nav>
           {(['My Church', 'Ministries'] as const).map((group) => {
             const tiles = list.filter((w) => w.group === group);
-            if (!tiles.length) return null;
+            if (!tiles.length || list.length < 2) return null;
             return (
               <section key={group} className="mt-4">
                 <h3 className="text-xs font-semibold tracking-wide text-gray-500 uppercase dark:text-gray-400">{group}</h3>
@@ -281,29 +317,7 @@ function Search({ open, close, list }: { open: boolean; close: () => void; list:
   );
 }
 
-/** The active workspace's tabs along the bottom on phones, with room left so the bar never covers the end of a page. */
+/** Phones used to have tabs along the bottom. Everything is in the top bar's menu now, so this draws nothing. */
 export function BottomNav() {
-  const shell = useShell();
-  const { ws, tab } = useWorkspace();
-  if (!shell) return null;
-  return (
-    <>
-      <div aria-hidden="true" className="h-[calc(var(--tabbar-h)+env(safe-area-inset-bottom))] md:hidden print:hidden" />
-      <nav aria-label="Primary" className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-gray-200 bg-white/95 backdrop-blur-xl md:hidden dark:border-white/10 dark:bg-gray-900/95 print:hidden">
-        <ul className="mx-auto flex h-(--tabbar-h) max-w-lg">
-          {ws.tabs.map((x) => {
-            const on = x === tab;
-            return (
-              <li key={x.to} className="grid min-w-0 flex-1">
-                <Link to={x.to} aria-current={on ? 'page' : undefined} className={cn('relative flex min-h-11 items-center justify-center px-1 text-center text-xs/4 font-semibold focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-600', on ? 'text-accent-600 dark:text-accent-300' : 'text-gray-500 dark:text-gray-400')}>
-                  {on && <span aria-hidden="true" className="absolute inset-x-3 top-0 h-0.5 rounded-full bg-accent-600 dark:bg-accent-300" />}
-                  {x.label}
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      </nav>
-    </>
-  );
+  return null;
 }
