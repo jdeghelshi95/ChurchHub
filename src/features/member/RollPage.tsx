@@ -1,3 +1,4 @@
+import { PageFrame } from '@/components/AppShell';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { Button } from '@/components/ui/Button';
@@ -75,9 +76,9 @@ export function RollPage() {
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="mx-auto grid max-w-3xl gap-5 px-4 pt-4 pb-16">
+    <PageFrame>
       <h1 className="text-2xl/7 font-bold text-gray-900 sm:text-3xl sm:tracking-tight dark:text-white">Attendance</h1>
       {children}
-    </div>
+    </PageFrame>
   );
 }

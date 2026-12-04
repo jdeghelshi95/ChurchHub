@@ -13,6 +13,8 @@ export type WsTab = WsPage & {
   also?: string[];
   /** Sub-pages for the sidebar, under short headings. */
   sub?: { heading?: string; pages: WsPage[] }[];
+  /** How many things are waiting behind this tab. */
+  count?: number;
 };
 export type Workspace = {
   id: string; name: string; about: string; icon: Icon; tint: Tint;
@@ -106,7 +108,7 @@ export function workspacesFor(data: MemberData | null, staffOnly = false): Works
     tabs: [
       { label: 'Overview', to: '/leader/pastoral' },
       { label: 'Directory', to: '/leader/directory', sub: [{ pages: [page('Directory', '/leader/directory'), page('Families', '/leader/families')] }] },
-      { label: 'Follow-Up', to: '/leader/followup' },
+      { label: 'Follow-Up', to: '/leader/followup', count: n.followUp },
       { label: 'Cells', to: '/leader/cells' },
       { label: 'Growth', to: '/leader/growth' },
     ],
@@ -115,7 +117,7 @@ export function workspacesFor(data: MemberData | null, staffOnly = false): Works
   if (admin || data?.home?.finance) out.push({
     id: 'admin', name: 'Admin', about: admin ? 'People, services, rooms, giving and settings' : 'The giving ledger', icon: Cog6ToothIcon, tint: 'gray', group: 'Ministries', badge: plural(n.requests, 'request', 'requests'),
     tabs: [
-      ...only(admin, { label: 'People', to: '/leader/people' }, { label: 'Services', to: '/calendar', sub: [{ pages: [page('Calendar', '/calendar'), page('Weekly times', '/leader/services')] }] }),
+      ...only(admin, { label: 'People', to: '/leader/people', count: n.requests }, { label: 'Services', to: '/calendar', sub: [{ pages: [page('Calendar', '/calendar'), page('Weekly times', '/leader/services')] }] }),
       ...only(admin && !staffOnly, { label: 'Rooms', to: '/rooms' }),
       { label: 'Giving', to: '/finance' },
       ...only(admin, { label: 'Settings', to: '/leader/church', sub: [{ pages: [page('Church settings', '/leader/church'), page('Activity log', '/leader/activity')] }] }),

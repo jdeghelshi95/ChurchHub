@@ -140,7 +140,8 @@ export function TopNav() {
             const on = x === tab;
             const look = cn('rounded-full px-3 py-2 text-sm font-semibold whitespace-nowrap transition', ring, on ? 'bg-accent-50 text-accent-700 dark:bg-accent-400/15 dark:text-accent-300' : 'text-gray-600 hover:bg-gray-900/5 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-white/10 dark:hover:text-white');
             const pages = x.sub?.flatMap((g) => g.pages) || [];
-            if (pages.length < 2) return <Link key={x.to} to={x.to} aria-current={on ? 'page' : undefined} className={look}>{x.label}</Link>;
+            const dot = x.count ? <span aria-label={`${x.count} waiting`} className="ml-1.5 rounded-full bg-rose-500 px-1.5 py-px text-xs font-semibold text-white">{x.count}</span> : null;
+            if (pages.length < 2) return <Link key={x.to} to={x.to} aria-current={on ? 'page' : undefined} className={cn(look, 'flex items-center')}>{x.label}{dot}</Link>;
             // A tab with pages under it opens a menu of them.
             return (
               <Popover key={x.to} className="relative">

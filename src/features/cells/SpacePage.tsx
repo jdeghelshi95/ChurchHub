@@ -1,3 +1,4 @@
+import { PageFrame } from '@/components/AppShell';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { Button } from '@/components/ui/Button';
@@ -157,7 +158,7 @@ export function RoomsPage() {
   useEffect(() => { if (token) memberApi.spaces(token).then(setD, (e) => setError((e as Error).message)); }, [token]);
   const run = async (p: Promise<SpacesData>, done: string) => { try { setD(await p); toast(done); } catch (e) { toast((e as Error).message); } };
   return (
-    <div className="mx-auto grid max-w-3xl gap-5 px-4 pt-4 pb-16">
+    <PageFrame>
       <h1 className="text-2xl/7 font-bold text-gray-900 sm:text-3xl sm:tracking-tight dark:text-white">Rooms</h1>
       {!signedIn || !token ? <Empty>Please <Link className="font-semibold text-accent-600" to="/signin?next=/rooms">sign in</Link>.</Empty> : error ? <Empty>{error}</Empty> : !d ? <Empty>Loading…</Empty> : !d.admin ? <Empty>Only an admin can change the rooms.</Empty> : (
         <>
@@ -189,7 +190,7 @@ export function RoomsPage() {
           </Card>
         </>
       )}
-    </div>
+    </PageFrame>
   );
 }
 

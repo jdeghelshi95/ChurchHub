@@ -1,14 +1,13 @@
+import { PageFrame } from '@/components/AppShell';
 import { Link, Navigate } from 'react-router';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { ThemePicker } from '@/components/ThemePicker';
 import { t } from '@/lib/strings';
 import { Skeleton } from './ChurchHome';
 import { FamilyCard } from './components/FamilyCard';
 import { EncounterSignUp, GrowthPath, MyDetails } from './components/GrowthCards';
 import { PasswordCard, ShirtPicker } from './components/ProfileCards';
 import { useMember } from './MemberContext';
-import { memberApi } from './memberApi';
 
 /** Your own page: who you are here, your growth path, details, teams, password and signing out. */
 export function ProfilePage() {
@@ -19,13 +18,12 @@ export function ProfilePage() {
   const roles = [data.access === 'admin' ? 'Admin' : data.access ? 'Supervisor' : '', data.home?.pastor ? 'Pastor' : '', data.home?.finance && data.access !== 'admin' ? 'Finance Admin' : '', data.home?.cellLeader ? 'Cell Leader' : '', onTeam ? 'Volunteer' : '', data.home?.parent ? 'Parent' : ''].filter(Boolean).join(' · ') || 'Member';
   const teams = (data.teams || []).filter((x) => x.joined || x.requested);
   return (
-    <div className="stagger mx-auto grid max-w-3xl gap-5 px-4 pt-6 pb-10 sm:px-6">
+    <PageFrame>
       <header className="flex items-center gap-3">
         <div className="min-w-0 flex-1">
           <p className="text-xs font-medium text-gray-500 dark:text-gray-400">{roles}</p>
-          <h1 className="truncate text-xl font-semibold tracking-tight text-gray-900 dark:text-white">{data.me.name}</h1>
+          <h1 className="truncate text-2xl/7 font-bold text-gray-900 sm:text-3xl sm:tracking-tight dark:text-white">{data.me.name}</h1>
         </div>
-        <ThemePicker save={(theme) => memberApi.setTheme(token, theme)} />
       </header>
       <FamilyCard />
       <GrowthPath />
@@ -39,6 +37,6 @@ export function ProfilePage() {
       <ShirtPicker />
       <PasswordCard />
       <div><Button onClick={() => signOut()}>{t.signOut}</Button></div>
-    </div>
+    </PageFrame>
   );
 }

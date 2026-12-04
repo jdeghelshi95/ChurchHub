@@ -1,3 +1,4 @@
+import { PageFrame } from '@/components/AppShell';
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router';
 import { Badge } from '@/components/ui/Badge';
@@ -50,7 +51,7 @@ export function MemberPage() {
 
 
   return (
-    <div className="mx-auto grid max-w-5xl gap-5 px-4 pt-6 pb-10 sm:px-6 lg:px-8">
+    <PageFrame>
       <h1 className="text-2xl/7 font-bold text-gray-900 sm:text-3xl sm:tracking-tight dark:text-white">{tab === 'home' ? `${t.welcome}, ${data.me.name}` : tab === 'schedule' ? 'My schedule' : tab === 'guides' ? 'My guides' : 'Serving teams'}</h1>
 
       <div key={tab} className="stagger grid gap-5">
@@ -80,7 +81,7 @@ export function MemberPage() {
           </>
         )}
       </div>
-    </div>
+    </PageFrame>
   );
 }
 

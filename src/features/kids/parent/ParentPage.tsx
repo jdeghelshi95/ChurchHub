@@ -1,3 +1,4 @@
+import { PageFrame } from '@/components/AppShell';
 import { NameFields } from '@/components/ui/NameFields';
 import { signOutEverywhere } from '@/lib/session';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -8,7 +9,6 @@ import { Checkbox, Field } from '@/components/ui/Field';
 import { Segmented } from '@/components/ui/Segmented';
 import { CheckIcon, SignOutIcon } from '@/components/ui/icons';
 import { useToast } from '@/components/ui/Toast';
-import { ThemePicker } from '@/components/ThemePicker';
 import { Loading } from '@/features/member/MemberPage';
 import { ApiError } from '@/lib/api';
 import { dayName } from '@/lib/dates';
@@ -80,7 +80,7 @@ export function ParentPage() {
   const here = entries.filter((e) => !e.outAt);
 
   return (
-    <div className="mx-auto grid max-w-2xl gap-5 px-4 pt-4 pb-16">
+    <PageFrame>
       {here.filter((e) => e.care?.notified).map((e) => (
         <div key={e.kidId} role="alert" className="sticky top-2 z-20 rounded-2xl bg-rose-500 px-4 py-3 text-sm font-semibold text-white shadow-lg">
           Please come to {rooms.find((r) => r.id === e.roomId)?.name || 'the classroom'}: {e.name.split(' ')[0]} {e.care!.kind === 'diaper' ? 'needs a diaper change' : `needs you${e.care!.note ? ` (${e.care!.note})` : ''}`}.
@@ -94,9 +94,8 @@ export function ParentPage() {
       <header className="flex items-center gap-3">
         <div className="min-w-0 flex-1">
           <p className="text-xs font-medium text-gray-500">Kids Ministry</p>
-          <h1 className="truncate text-xl font-semibold tracking-tight">{family.parent}</h1>
+          <h1 className="truncate text-2xl/7 font-bold text-gray-900 sm:text-3xl sm:tracking-tight dark:text-white">{family.parent}</h1>
         </div>
-        <ThemePicker save={(t) => parentApi.act({ action: 'setTheme', theme: t })} />
         <button type="button" aria-label="Sign out" title="Sign out" onClick={() => signOut()} className="grid size-10 place-items-center rounded-full text-gray-600 hover:bg-gray-900/5 dark:text-gray-300 dark:hover:bg-white/10"><SignOutIcon /></button>
       </header>
       <Segmented label="View" value={tab} onChange={(t) => {
@@ -135,7 +134,7 @@ export function ParentPage() {
           </Card>
         )}
       </div>
-    </div>
+    </PageFrame>
   );
 }
 

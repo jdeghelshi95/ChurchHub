@@ -1,3 +1,4 @@
+import { PageFrame } from '@/components/AppShell';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { Dialog, DialogBackdrop, DialogPanel, DialogTitle } from '@headlessui/react';
@@ -116,7 +117,7 @@ export function CalendarPage() {
 }
 
 function Frame({ children }: { children: React.ReactNode }) {
-  return <div className="mx-auto grid max-w-5xl gap-5 px-4 pt-6 pb-10 sm:px-6 lg:px-8">{children}</div>;
+  return <PageFrame>{children}</PageFrame>;
 }
 
 type Draft = { key: string; kind: 'service' | 'event' | 'retreat'; service: string; title: string; date: string; endDate: string; start: string; end: string; repeats: boolean; until: string; teams: string[]; notes: string; roomId: string; location: string; scope: string; series: boolean };
