@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { Combobox, ComboboxInput, ComboboxOption, ComboboxOptions, Dialog, DialogBackdrop, DialogPanel, DialogTitle, Menu, MenuButton, MenuItem, MenuItems, CloseButton, Popover, PopoverButton, PopoverGroup, PopoverPanel } from '@headlessui/react';
-import { BellIcon, CheckIcon, MagnifyingGlassIcon, Squares2X2Icon, XMarkIcon } from '@heroicons/react/24/outline';
+import { BellIcon, CheckIcon, MagnifyingGlassIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import { ChevronDownIcon } from '@heroicons/react/20/solid';
 import { BrandMark } from '@/components/Logo';
 import { AppIcon } from '@/components/ui/AppIcon';
@@ -138,12 +138,21 @@ export function TopNav() {
               </PopoverPanel>
             </Popover>
           )}
-          {list.length > 1 && (
-            <button type="button" onClick={() => setSwitching(true)} aria-label={`Switch workspace. Now in ${ws.name}`} aria-haspopup="dialog" className={cn('flex h-10 shrink-0 items-center gap-2 rounded-full px-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-900/5 dark:text-gray-200 dark:hover:bg-white/10', ring)}>
-              <span className="relative"><Squares2X2Icon aria-hidden="true" className="size-6" /><span aria-hidden="true" className="absolute -top-0.5 -right-0.5 size-2.5 rounded-full bg-emerald-500 ring-2 ring-white sm:hidden dark:ring-gray-900" /></span>
-              <span className="hidden items-center gap-1.5 sm:flex"><span aria-hidden="true" className="size-2 rounded-full bg-emerald-500" />{ws.name}</span>
-            </button>
-          )}
+          {/* The view you're in: its icon and name. With more than one view, it opens the switcher. */}
+          {(() => {
+            const inner = (
+              <>
+                <span className="relative"><AppIcon icon={ws.icon} tint={ws.tint} className="size-8" /><span aria-hidden="true" className="absolute -top-0.5 -right-0.5 size-2.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-gray-900" /></span>
+                <span className="hidden sm:block">{ws.name}</span>
+              </>
+            );
+            const look = 'flex h-10 shrink-0 items-center gap-2 rounded-full pr-2.5 pl-1 text-sm font-semibold text-gray-700 dark:text-gray-200';
+            return list.length > 1 ? (
+              <button type="button" onClick={() => setSwitching(true)} aria-label={`Switch workspace. Now in ${ws.name}`} aria-haspopup="dialog" className={cn(look, 'hover:bg-gray-900/5 dark:hover:bg-white/10', ring)}>
+                {inner}<ChevronDownIcon aria-hidden="true" className="hidden size-4 opacity-60 sm:block" />
+              </button>
+            ) : <span title={ws.name} className={look}><span className="sr-only">You’re in </span>{inner}</span>;
+          })()}
           <Menu as="div" className="relative">
             <MenuButton aria-label={t.openMenu} className={cn('grid size-10 place-items-center rounded-full bg-accent-600 text-sm font-semibold text-white', ring)}>{initials}</MenuButton>
             <MenuItems transition anchor={{ to: 'bottom end', gap: 8 }} className="z-50 w-52 rounded-2xl bg-white p-1.5 shadow-lg ring-1 ring-gray-900/10 transition focus:outline-none data-closed:scale-95 data-closed:opacity-0 dark:bg-gray-800 dark:ring-white/10">
