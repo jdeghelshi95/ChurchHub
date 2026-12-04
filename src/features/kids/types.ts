@@ -2,7 +2,7 @@
 
 export type Diapers = 'no' | 'diapers' | 'pullups' | 'training';
 export type Kid = {
-  id: string; name: string; birth: string;
+  id: string; name: string; first?: string; last?: string; birth: string;
   allergies: string; medical: string; diapers: Diapers; bottle: string; food: string; notes: string;
   /** Filled in for staff: their age today and the room they belong in. */
   age?: number; roomId?: string;

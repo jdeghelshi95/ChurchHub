@@ -1,3 +1,4 @@
+import { personName } from './_lib/names.js';
 import { createHash, timingSafeEqual, randomInt, randomBytes } from 'node:crypto';
 import { autoSwap } from './_lib/swap.js';
 import { otherBusy, asOff } from './_lib/busy.js';
@@ -99,12 +100,13 @@ export default route(async (req, res, body) => {
     if (weakPassword(password) || /^\d+$/.test(password)) return res.status(400).json({ error: 'Admins need a password of at least 8 characters with a letter and a number.' });
     let person = people.find((p) => p.id === body.personId);
     if (!person) {
-      const name = String(body.name || '').trim().slice(0, 60);
-      if (!name) return res.status(400).json({ error: 'Pick your name, or type it if you’re not on the list.' });
+      const who = personName(body);
+      if (who.error) return res.status(400).json({ error: 'Pick your name, or type your first and last name if you’re not on the list.' });
+      const { name, first, last } = who;
       if (people.some((p) => p.name.toLowerCase() === name.toLowerCase())) return res.status(409).json({ error: 'That name is already on the list. Pick it instead.' });
       let number;
       do number = String(randomInt(100000, 1000000)); while (people.some((p) => p.number === number));
-      person = { id: nextPersonId(people), name, number, roles: {} };
+      person = { id: nextPersonId(people), name, first, last, number, roles: {} };
       people.push(person);
     }
     if (people.some((p) => p.id !== person.id && p.username === username)) return res.status(409).json({ error: 'That username is taken. Try another.' });
@@ -116,8 +118,9 @@ export default route(async (req, res, body) => {
     extra.adminToken = makeToken(person.id, salt);
     extra.adminUsername = username;
   } else if (action === 'addPerson') {
-    const first = String(body.first || '').trim().slice(0, 40), last = String(body.last || '').trim().slice(0, 40);
-    const name = first ? [first, last].filter(Boolean).join(' ') : String(body.name || '').trim().slice(0, 60);
+    const who = personName(body);
+    if (who.error) return res.status(400).json({ error: who.error });
+    const { name, first, last } = who;
     const roles = {};
     for (const g of new Set(Object.values(GROUP))) if (/^[01]{4}$/.test(body.roles?.[g] || '')) roles[g] = body.roles[g];
     if (!name) return res.status(400).json({ error: 'Enter a name.' });
@@ -131,9 +134,11 @@ export default route(async (req, res, body) => {
     const person = people.find((p) => p.id === personId);
     if (!person) return res.status(404).json({ error: 'Volunteer not found.' });
     if ('name' in body) {
-      const name = String(body.name || '').trim().slice(0, 60);
-      if (!name || people.some((p) => p !== person && p.name.toLowerCase() === name.toLowerCase())) return res.status(409).json({ error: 'Use a different name.' });
-      person.name = name;
+      const who = personName(body);
+      if (who.error) return res.status(400).json({ error: who.error });
+      const { name } = who;
+      if (people.some((p) => p !== person && p.name.toLowerCase() === name.toLowerCase())) return res.status(409).json({ error: 'Use a different name.' });
+      person.name = name; person.first = who.first; person.last = who.last;
     }
     if ('access' in body) {
       if (!['', 'admin', 'supervisor'].includes(body.access)) return res.status(400).json({ error: 'That access level isn\u2019t available.' });

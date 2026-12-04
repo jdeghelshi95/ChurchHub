@@ -395,7 +395,7 @@ async function readFamilies(c, ch, fid) {
       ...(f.theme ? { theme: f.theme } : {}), ...(f.made_by ? { madeBy: f.made_by } : {}), ...(f.account ? { accountId: f.account } : {}),
       adults: adults.filter((a) => a.family_id === f.id).map((a) => ({ id: a.legacy_id || a.id, name: a.name, relation: a.relationship === 'other' ? '' : a.relationship, phone: a.phone || '' })),
       kids: kids.filter((k) => k.family_id === f.id).map((k) => ({
-        id: k.legacy_id || k.id, name: joinName(k), birth: k.birthdate ? day(k.birthdate) : '', allergies: k.allergies, medical: k.medical, diapers: k.diapers,
+        id: k.legacy_id || k.id, name: joinName(k), first: k.first_name || '', last: k.last_name || '', birth: k.birthdate ? day(k.birthdate) : '', allergies: k.allergies, medical: k.medical, diapers: k.diapers,
         bottle: k.bottle, food: k.food, notes: k.notes, ...(k.room_id && roomKey[k.room_id] ? { roomId: roomKey[k.room_id] } : {}),
       })),
     };
@@ -432,7 +432,7 @@ async function writeFamily(c, ch, fid, f) {
   const kids = f.kids || [];
   await c.q('delete from children where family_id = $1 and not (coalesce(legacy_id, \'\') = any($2::text[]))', [id, kids.map((k) => k.id)]);
   for (const k of kids) {
-    const [first, last] = split(k.name);
+    const [first, last] = k.first && [k.first, k.last].filter(Boolean).join(' ') === String(k.name || '').trim() ? [k.first, k.last || ''] : split(k.name);
     const vals = [first, last, isDate(k.birth) ? k.birth : null, k.allergies || '', k.medical || '', k.food || '', k.notes || '', k.diapers || 'no', k.bottle || '', roomId[k.roomId] || null];
     const [x] = await c.q('select id from children where family_id = $1 and legacy_id = $2', [id, k.id]);
     if (x) await c.q(`update children set first_name = $2, last_name = $3, birthdate = $4, allergies = $5, medical = $6, food = $7, notes = $8, diapers = $9, bottle = $10, room_id = $11 where id = $1`, [x.id, ...vals]);

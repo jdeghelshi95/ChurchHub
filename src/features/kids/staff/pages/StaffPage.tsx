@@ -1,9 +1,10 @@
+import { NameFields } from '@/components/ui/NameFields';
 import { TeamRequests } from '@/components/TeamRequests';
 import { useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Card, Empty, PageHeader } from '@/components/ui/Card';
 import { ConfirmButton } from '@/components/ui/ConfirmButton';
-import { Input, Select } from '@/components/ui/Field';
+import { Select } from '@/components/ui/Field';
 import { useToast } from '@/components/ui/Toast';
 import { ROLE_LABEL, type StaffRole } from '../../types';
 import { useKids } from '../KidsContext';
@@ -54,7 +55,7 @@ export function StaffPage() {
       </Card>
       <Card title="Add a new volunteer" description="For someone who only serves in Kids Ministry. Add their email under Production › Admin tools › People so they can sign in.">
         <form className="grid gap-2 sm:grid-cols-[1fr_auto_auto]" onSubmit={addNew}>
-          <Input aria-label="Full name" placeholder="Full name" maxLength={60} required value={nw.name} onChange={(e) => setNw({ ...nw, name: e.target.value })} />
+          <NameFields className="contents" value={nw.name} onChange={(n) => setNw({ ...nw, ...n })} />
           <Select aria-label="Role" value={nw.role} onChange={(e) => setNw({ ...nw, role: e.target.value })}><RoleOptions /></Select>
           <Button variant="primary" type="submit">Add volunteer</Button>
         </form>

@@ -1,3 +1,4 @@
+import { personName } from './names.js';
 // Households: a member's family, adding children, asking another adult to join (they must accept),
 // direct linking by an admin, and merging two profiles of the same person.
 import { randomBytes } from 'node:crypto';
@@ -67,15 +68,16 @@ export async function myFamily(pid) {
 /** A parent adds their own child. The child belongs to the parent's household straight away. */
 export async function addChild(pid, body) {
   const m = await need(pid);
-  const name = text(body.name, 60);
+  const who = personName(body);
+  const { name, first, last } = who;
   const birth = /^\d{4}-\d{2}-\d{2}$/.test(body.birth || '') && body.birth <= new Date().toISOString().slice(0, 10) ? body.birth : '';
-  if (!name) throw err(400, 'What is the child’s name?');
+  if (who.error) throw err(400, 'Enter the child’s first and last name.');
   const fam = await ensureFamily(m);
   await updateJson(famPath(fam.legacy_id), (f) => {
     f.kids = f.kids || [];
     if (f.kids.length >= MAX_KIDS) throw err(400, `A family can have up to ${MAX_KIDS} children.`);
     if (f.kids.some((k) => k.name.toLowerCase() === name.toLowerCase())) throw err(409, `${name} is already in your family.`);
-    f.kids.push({ id: newId(), name, birth, allergies: text(body.allergies, 200), medical: '', diapers: 'no', bottle: '', food: '', notes: '' });
+    f.kids.push({ id: newId(), name, first, last, birth, allergies: text(body.allergies, 200), medical: '', diapers: 'no', bottle: '', food: '', notes: '' });
   });
 }
 

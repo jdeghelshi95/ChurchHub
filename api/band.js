@@ -1,3 +1,4 @@
+import { personName } from './_lib/names.js';
 import { randomBytes, randomInt, createHash, timingSafeEqual } from 'node:crypto';
 import { load, read, write, updateJson, route, tokenId, tokenValid, pinPath, ytId, leaderCodeOk, nextPersonId } from './_lib/store.js';
 import { otherBusy } from './_lib/busy.js';
@@ -65,12 +66,13 @@ export default route(async (req, res, body) => {
     change(person);
     await savePerson(person.id, change);
   } else if (action === 'addMember') {
-    const name = text(body.name, 60);
-    if (!name) return bad(res, 400, 'Enter a name.');
+    const who = personName(body);
+    if (who.error) return bad(res, 400, who.error);
+    const { name, first, last } = who;
     if (people.some((p) => p.name.toLowerCase() === name.toLowerCase())) return bad(res, 409, 'That name is already on the volunteer list. Pick them from the list instead.');
     let number;
     do number = String(randomInt(100000, 1000000)); while (people.some((p) => p.number === number));
-    const person = { id: nextPersonId(people), name, number, roles: {}, band: { role: 'member', part: text(body.part, 40) } };
+    const person = { id: nextPersonId(people), name, first, last, number, roles: {}, band: { role: 'member', part: text(body.part, 40) } };
     people.push(person);
     await updateJson('people.json', (list) => { if (!list.some((p) => p.id === person.id)) list.push(person); });
   } else if (action === 'saveSong') {

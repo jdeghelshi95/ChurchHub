@@ -1,3 +1,4 @@
+import { NameFields } from '@/components/ui/NameFields';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Field, Input, Select } from '@/components/ui/Field';
@@ -65,7 +66,7 @@ export function AdminSetup() {
               <option value={NEW}>I’m not on the list</option>
             </Select>
           </Field>
-          {f.personId === NEW && <Field label="Your full name" htmlFor="as-name"><Input id="as-name" maxLength={60} required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>}
+          {f.personId === NEW && <Field label="Your name"><NameFields who="Your" idPrefix="as-name" value={f.name} onChange={(n) => setF({ ...f, name: n.name })} /></Field>}
           <Field label="Username" htmlFor="as-user" hint="3 to 20 letters or numbers.">
             <Input id="as-user" autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={20} required value={f.username} onChange={(e) => setF({ ...f, username: e.target.value })} />
           </Field>

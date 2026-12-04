@@ -1,9 +1,10 @@
+import { NameFields } from '@/components/ui/NameFields';
 import { signOutEverywhere } from '@/lib/session';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, Empty } from '@/components/ui/Card';
-import { Checkbox, Field, Input } from '@/components/ui/Field';
+import { Checkbox, Field } from '@/components/ui/Field';
 import { Segmented } from '@/components/ui/Segmented';
 import { CheckIcon, SignOutIcon } from '@/components/ui/icons';
 import { useToast } from '@/components/ui/Toast';
@@ -183,7 +184,7 @@ function FamilyName({ parent, act }: { parent: string; act: (b: { action: string
   return (
     <Card title="Family details">
       <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); act({ action: 'saveFamily', parent: name }, 'Saved.'); }}>
-        <Field label="Your name" htmlFor="fparent"><Input id="fparent" maxLength={60} required value={name} onChange={(e) => setName(e.target.value)} /></Field>
+        <Field label="Your name"><NameFields who="Your" idPrefix="fparent" value={name} onChange={(n) => setName(n.name)} /></Field>
         <Button variant="primary" type="submit" className="justify-self-start">Save</Button>
       </form>
     </Card>

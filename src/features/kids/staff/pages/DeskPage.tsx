@@ -1,3 +1,4 @@
+import { NameFields } from '@/components/ui/NameFields';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { Badge } from '@/components/ui/Badge';
@@ -22,7 +23,7 @@ export function DeskPage() {
   const [q, setQ] = useState(() => data.families.find((f) => f.id === params.get('fam'))?.parent || '');
   const [picked, setPicked] = useState<string[] | null>(null);
   const [creating, setCreating] = useState(false);
-  const [nf, setNf] = useState({ parent: '', phone: '' });
+  const [nf, setNf] = useState({ parent: '', first: '', last: '', phone: '' });
   const { families, rooms, entries } = data;
 
   const famId = params.get('fam');
@@ -67,7 +68,7 @@ export function DeskPage() {
         {creating ? (
           <form className="mt-4 grid gap-2 border-t border-gray-100 pt-4 dark:border-white/5" onSubmit={create}>
             <h3 className="font-semibold">New family profile</h3>
-            <Input aria-label="Parent’s name" placeholder="Parent’s name" maxLength={60} required autoFocus value={nf.parent} onChange={(e) => setNf({ ...nf, parent: e.target.value })} />
+            <NameFields who="Parent’s" className="contents" autoFocus value={nf.parent} onChange={(n) => setNf({ ...nf, parent: n.name, first: n.first, last: n.last })} />
             <Input aria-label="Mobile number" type="tel" placeholder="Mobile number" maxLength={20} required value={nf.phone} onChange={(e) => setNf({ ...nf, phone: e.target.value })} />
             <div className="flex gap-2"><Button variant="primary" type="submit">Create</Button><Button onClick={() => setCreating(false)}>Cancel</Button></div>
           </form>

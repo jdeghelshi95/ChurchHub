@@ -1,3 +1,4 @@
+import { NameFields } from '@/components/ui/NameFields';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { Dialog, DialogBackdrop, DialogPanel, DialogTitle } from '@headlessui/react';
@@ -112,7 +113,7 @@ function AddSheet({ open, close, token, patch }: { open: boolean; close: () => v
           <Segmented label={t.addFamilyMember} value={kind} onChange={(v) => setKind(v as 'child' | 'adult')} options={[{ value: 'child', label: t.child }, { value: 'adult', label: t.adult }]} />
           {kind === 'child' ? (
             <form onSubmit={addChild} className="grid gap-4">
-              <Field label={t.childName} htmlFor="fm-name"><Input id="fm-name" required maxLength={60} value={kid.name} onChange={(e) => setKid({ ...kid, name: e.target.value })} /></Field>
+              <Field label={t.childName}><NameFields who="Child’s" idPrefix="fm-name" value={kid.name} onChange={(n) => setKid({ ...kid, ...n })} /></Field>
               <Field label={t.birthday} htmlFor="fm-birth"><Input id="fm-birth" type="date" max={new Date().toLocaleDateString('en-CA')} value={kid.birth} onChange={(e) => setKid({ ...kid, birth: e.target.value })} /></Field>
               <Field label={t.allergies} htmlFor="fm-allergy"><Input id="fm-allergy" maxLength={200} value={kid.allergies} onChange={(e) => setKid({ ...kid, allergies: e.target.value })} /></Field>
               <div className="flex gap-2"><Button type="submit" variant="primary" disabled={busy}>{t.addChild}</Button><Button onClick={close}>{t.cancel}</Button></div>

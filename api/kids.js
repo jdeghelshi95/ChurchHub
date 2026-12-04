@@ -1,3 +1,4 @@
+import { personName } from './_lib/names.js';
 import { randomBytes, randomInt, createHash, timingSafeEqual } from 'node:crypto';
 import { load, read, write, updateJson, readFolder, route, hashPin, weakPin, makeToken, tokenId, tokenValid, pinPath, ytId, leaderCodeOk, nextPersonId } from './_lib/store.js';
 import { otherBusy } from './_lib/busy.js';
@@ -43,13 +44,14 @@ function roomFor(kid, rooms, date) {
   return rooms.find((r) => age >= r.min && age <= r.max) || rooms[rooms.length - 1];
 }
 function cleanKid(input, date) {
-  const name = text(input?.name, 60);
+  const who = personName(input);
   const birth = text(input?.birth, 10);
-  if (!name) return { error: 'Enter your child’s name.' };
+  if (who.error) return { error: 'Enter the child’s first and last name.' };
+  const { name, first, last } = who;
   if (!/^\d{4}-\d\d-\d\d$/.test(birth) || Number.isNaN(Date.parse(birth)) || birth > date || ageOn(birth, date) > 17) return { error: 'Enter a valid birthday.' };
   return {
     kid: {
-      name, birth,
+      name, first, last, birth,
       allergies: text(input.allergies, 200),
       medical: text(input.medical, 300),
       diapers: DIAPERS.includes(input.diapers) ? input.diapers : 'no',
@@ -77,12 +79,13 @@ function editFamily(action, fam, body, date) {
   } else if (action === 'removeKid') {
     fam.kids = fam.kids.filter((k) => k.id !== body.kidId);
   } else if (action === 'saveFamily') {
-    const parent = text(body.parent, 60);
-    if (!parent) return 'Enter the parent\u2019s name.';
-    fam.parent = parent;
+    const who = personName(body, 'parent');
+    if (who.error) return 'Enter the parent\u2019s first and last name.';
+    fam.parent = who.name;
   } else if (action === 'addAdult') {
-    const name = text(body.name, 60);
-    if (!name) return 'Enter the adult\u2019s name.';
+    const who = personName(body);
+    if (who.error) return 'Enter the adult\u2019s first and last name.';
+    const name = who.name;
     if (fam.adults.length >= 6) return 'A family can have up to 6 other adults.';
     fam.adults.push({ id: newId(), name, relation: text(body.relation, 40), phone: phoneOf(body.phone) });
   } else if (action === 'removeAdult') {
@@ -403,9 +406,10 @@ export default route(async (req, res, body) => {
     if (error) return bad(res, 400, error);
     await write(famPath(fam.id), fam);
   } else if (action === 'famCreate') {
-    const parent = text(body.parent, 60);
+    const who = personName(body, 'parent');
     const phone = phoneOf(body.phone);
-    if (!parent) return bad(res, 400, 'Enter the parent\u2019s name.');
+    if (who.error) return bad(res, 400, 'Enter the parent\u2019s first and last name.');
+    const parent = who.name;
     if (!phone) return bad(res, 400, 'Enter a 10-digit mobile number.');
     const id = newId();
     let taken = false;
@@ -583,13 +587,14 @@ export default route(async (req, res, body) => {
     await updateJson('kids/settings.json', (st) => { st.label = label; });
   } else if (action === 'addStaff') {
     // A brand-new volunteer who only serves in Kids Ministry.
-    const name = text(body.name, 60);
-    if (!name) return bad(res, 400, 'Enter a name.');
+    const who = personName(body);
+    if (who.error) return bad(res, 400, who.error);
+    const { name, first, last } = who;
     if (!STAFF_ROLES.includes(body.role)) return bad(res, 400, 'Pick a role.');
     if (people.some((p) => p.name.toLowerCase() === name.toLowerCase())) return bad(res, 409, 'That name is already on the volunteer list. Pick them from the list instead.');
     let number;
     do number = String(randomInt(100000, 1000000)); while (people.some((p) => p.number === number));
-    const person = { id: nextPersonId(people), name, number, roles: {}, kids: { role: body.role } };
+    const person = { id: nextPersonId(people), name, first, last, number, roles: {}, kids: { role: body.role } };
     people.push(person);
     await updateJson('people.json', (list) => { if (!list.some((p) => p.id === person.id)) list.push(person); });
   } else if (action === 'approveTeam' || action === 'declineTeam') {

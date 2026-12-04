@@ -1,3 +1,4 @@
+import { NameFields } from '@/components/ui/NameFields';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { Badge } from '@/components/ui/Badge';
@@ -19,7 +20,7 @@ function FamilyList() {
   const { data, act } = useKids();
   const go = useNavigate();
   const [q, setQ] = useState('');
-  const [nf, setNf] = useState({ parent: '', phone: '' });
+  const [nf, setNf] = useState({ parent: '', first: '', last: '', phone: '' });
   const [made, setMade] = useState(false);
   const term = q.trim().toLowerCase(), digits = term.replace(/\D/g, '');
   const list = data.families.filter((x) => !term || x.parent.toLowerCase().includes(term) || (digits && x.phone.includes(digits)) || x.kids.some((k) => k.name.toLowerCase().includes(term)) || x.adults.some((a) => a.name.toLowerCase().includes(term)));
@@ -33,7 +34,7 @@ function FamilyList() {
       <PageHeader title="Families" description="Profiles for every family that has registered or checked in." />
       <Card title="New family" description="Start a profile at the desk, then add the children and other adults. Add the parent’s email on the family so they can sign in.">
         <form className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]" onSubmit={create}>
-          <Input aria-label="Parent’s name" placeholder="Parent’s name" maxLength={60} required value={nf.parent} onChange={(e) => setNf({ ...nf, parent: e.target.value })} />
+          <NameFields who="Parent’s" className="contents" value={nf.parent} onChange={(n) => setNf({ ...nf, parent: n.name, first: n.first, last: n.last })} />
           <Input aria-label="Mobile number" type="tel" placeholder="Mobile number" maxLength={20} required value={nf.phone} onChange={(e) => setNf({ ...nf, phone: e.target.value })} />
           <Button variant="primary" type="submit">Create family</Button>
         </form>
@@ -77,7 +78,7 @@ function FamilyProfile({ id }: { id: string }) {
         </div>
         {isLead && <ParentEmail key={f.email || ''} email={f.email || ''} onSave={(email) => act({ action: 'famEmail', fid: f.id, email }, email ? `The parent can now sign in with ${email}.` : 'Sign-in email removed.')} />}
         <form className="mt-4 flex gap-2" onSubmit={(e) => { e.preventDefault(); famAct({ action: 'saveFamily', parent: name }, 'Saved.'); }}>
-          <Input aria-label="Main parent" maxLength={60} required value={name} onChange={(e) => setName(e.target.value)} />
+          <NameFields who="Main parent’s" className="grid flex-1 grid-cols-2 gap-2" value={name} onChange={(n) => setName(n.name)} />
           <Button type="submit">Save name</Button>
         </form>
       </Card>

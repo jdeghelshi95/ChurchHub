@@ -1,3 +1,4 @@
+import { NameFields } from '@/components/ui/NameFields';
 import { useState, type FormEvent } from 'react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -22,7 +23,7 @@ export function KidForm({ kid, act, onDone }: { kid?: Kid; act: Act; onDone: () 
   return (
     <Card title={kid ? `Edit ${kid.name}` : 'Add a child'}>
       <form className="grid gap-4" onSubmit={save}>
-        {text('name', 'Child’s name', { maxLength: 60, required: true })}
+        <Field label="Child’s name"><NameFields who="Child’s" idPrefix="k-name" known={kid} value={k.name || ''} onChange={(n) => setK({ ...k, ...n })} /></Field>
         {text('birth', 'Birthday', { type: 'date', required: true })}
         {text('allergies', 'Allergies', { maxLength: 200, placeholder: 'Leave blank if none' })}
         {text('medical', 'Medical needs or medication', { maxLength: 300, placeholder: 'Leave blank if none' })}
@@ -59,10 +60,10 @@ export function KidBadges({ kid, full }: { kid: Partial<Kid>; full?: boolean }) 
 
 /** The other adults in a family who may drop off and pick up, with a form to add one. */
 export function AdultsPanel({ adults, act }: { adults: Adult[]; act: Act }) {
-  const [a, setA] = useState({ name: '', relation: '', phone: '' });
+  const [a, setA] = useState({ name: '', first: '', last: '', relation: '', phone: '' });
   const add = async (e: FormEvent) => {
     e.preventDefault();
-    if (await act({ action: 'addAdult', ...a }, 'Adult added.')) setA({ name: '', relation: '', phone: '' });
+    if (await act({ action: 'addAdult', ...a }, 'Adult added.')) setA({ name: '', first: '', last: '', relation: '', phone: '' });
   };
   return (
     <Card title="Other adults" description="Adults in this family who may also drop off and pick up.">
@@ -76,7 +77,7 @@ export function AdultsPanel({ adults, act }: { adults: Adult[]; act: Act }) {
       </ul>
       {!adults.length && <Empty>No other adults yet.</Empty>}
       <form className="mt-3 grid gap-2" onSubmit={add}>
-        <Input aria-label="Adult’s name" placeholder="Adult’s name" maxLength={60} required value={a.name} onChange={(e) => setA({ ...a, name: e.target.value })} />
+        <NameFields who="Adult’s" className="contents" value={a.name} onChange={(n) => setA({ ...a, ...n })} />
         <div className="grid gap-2 sm:grid-cols-2">
           <Input aria-label="Relation" placeholder="Relation, like Grandma" maxLength={40} value={a.relation} onChange={(e) => setA({ ...a, relation: e.target.value })} />
           <Input aria-label="Phone" type="tel" placeholder="Phone (optional)" maxLength={20} value={a.phone} onChange={(e) => setA({ ...a, phone: e.target.value })} />

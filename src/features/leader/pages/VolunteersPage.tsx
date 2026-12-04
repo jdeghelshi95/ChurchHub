@@ -1,3 +1,4 @@
+import { NameFields } from '@/components/ui/NameFields';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { Badge } from '@/components/ui/Badge';
@@ -22,7 +23,7 @@ export function VolunteersPage() {
   const { id } = useParams();
   const go = useNavigate();
   const who = sel.person(id || '') || data.people[0];
-  const [name, setName] = useState<{ id: string; value: string } | null>(null);
+  const [name, setName] = useState<{ id: string; value: string; first: string; last: string } | null>(null);
   const [offDate, setOffDate] = useState('');
   if (!who) return <Card><Empty>No volunteers yet.</Empty></Card>;
 
@@ -44,8 +45,8 @@ export function VolunteersPage() {
             {data.people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </Select>
           <div className="flex gap-2">
-            <Input aria-label="Name" maxLength={60} value={nameValue} onChange={(e) => setName({ id: who.id, value: e.target.value })} />
-            <Button onClick={() => act({ action: 'setPerson', personId: who.id, name: nameValue }, 'Name saved.')}>Save name</Button>
+            <NameFields key={who.id} known={who as { first?: string; last?: string }} className="grid flex-1 grid-cols-2 gap-2" value={nameValue} onChange={(n) => setName({ id: who.id, value: n.name, first: n.first, last: n.last })} />
+            <Button onClick={() => act({ action: 'setPerson', personId: who.id, name: nameValue, ...(name?.id === who.id ? { first: name.first, last: name.last } : {}) }, 'Name saved.')}>Save name</Button>
           </div>
         </div>
       </Card>
