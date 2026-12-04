@@ -4,6 +4,7 @@ import { Combobox, ComboboxInput, ComboboxOption, ComboboxOptions, Dialog, Dialo
 import { BellIcon, CheckIcon, MagnifyingGlassIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import { ChevronDownIcon } from '@heroicons/react/20/solid';
 import { BrandMark } from '@/components/Logo';
+import { ThemePicker } from '@/components/ThemePicker';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { cn } from '@/lib/cn';
 import { t } from '@/lib/strings';
@@ -89,6 +90,7 @@ export function TopNav() {
           <button type="button" onClick={() => setFinding(true)} aria-label="Search (Ctrl+K)" className={cn(iconBtn, 'xl:flex xl:w-auto xl:gap-2 xl:rounded-full xl:bg-gray-900/5 xl:px-3 xl:text-sm xl:text-gray-500 dark:xl:bg-white/10 dark:xl:text-gray-400')}>
             <MagnifyingGlassIcon aria-hidden="true" className="size-5" /><span className="hidden xl:flex xl:items-center xl:gap-2">Search<kbd className="rounded bg-white px-1.5 text-xs font-medium text-gray-500 ring-1 ring-gray-900/10 dark:bg-white/10 dark:text-gray-300 dark:ring-white/10">⌘K</kbd></span>
           </button>
+          <ThemePicker save={token ? (theme) => memberApi.setTheme(token, theme) : undefined} />
           {data && (
             <Popover className="relative">
               <PopoverButton aria-label={unread ? `${t.notifications} (${unread})` : t.notifications} className={iconBtn}>

@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { post } from '@/lib/api';
 import { hasStaffAuth, staffHeaders } from '@/lib/session';
 import { useToast } from '@/components/ui/Toast';
+import { useLiveRefresh } from '@/hooks/useLiveRefresh';
 
 export type Song = { id: string; title: string; artist: string; key: string; bpm: string; chartLink: string; tabLink: string; video: string; notes: string; chart: { fileId: string; name: string } | null };
 export type BandSet = { id: string; date: string; title: string; notes: string; songs: string[]; players: { id: string; part: string }[] };
@@ -42,6 +43,7 @@ export function BandProvider({ children }: { children: ReactNode }) {
     }
   }, [toast]);
   useEffect(() => { if (hasStaffAuth()) act({ action: 'load' }).then((ok) => ok && setError('')); }, [act]);
+  useLiveRefresh(!!data, () => { void act({ action: 'load' }); });
   return <BandContext.Provider value={{ data, error, act }}>{children}</BandContext.Provider>;
 }
 
