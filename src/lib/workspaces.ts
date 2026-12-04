@@ -7,7 +7,7 @@ import type { MemberData } from '@/lib/types';
 import { storage } from '@/lib/storage';
 
 type Icon = ComponentType<SVGProps<SVGSVGElement>>;
-export type WsPage = { label: string; to: string };
+export type WsPage = { label: string; to: string; /** One line for the tab's menu. */ about?: string };
 export type WsTab = WsPage & {
   /** Other paths that belong to this tab. A path may carry one query, like '/?tab=guides'. */
   also?: string[];
@@ -22,7 +22,18 @@ export type Workspace = {
   badge?: string;
 };
 
-const page = (label: string, to: string): WsPage => ({ label, to });
+const ABOUT: Record<string, string> = {
+  '/kids/desk': 'Check children in and print their tags', '/kids/stations': 'Set up kiosks and print stations', '/kids/live': 'Who is in each room right now', '/kids/station': 'The label printer for this device',
+  '/kids/families': 'Parents, children and their details', '/kids/messages': 'Text a parent or a whole room', '/kids/attendance': 'Who came, week by week',
+  '/kids/schedule': 'Who teaches and helps each week', '/kids/materials': 'Lessons and handouts', '/kids/plan': 'Assign teachers for the month',
+  '/leader/schedule': 'Who serves at each service', '/leader/availability': 'Dates people can’t serve', '/leader/reminder': 'Send the week’s reminder', '/?tab=schedule': 'The dates you’re serving',
+  '/leader/volunteers': 'Everyone on the team', '/leader/roles': 'Positions and who is trained', '/leader/profiles': 'Each volunteer’s record', '/leader/shirts': 'Sizes and who has one',
+  '/leader/attendance': 'Who showed up to serve', '/leader/stats': 'Trends across the team',
+  '/leader/directory': 'Every member and how to reach them', '/leader/families': 'Households, links and merging profiles',
+  '/calendar': 'Services, events and retreats by month or week', '/leader/services': 'The regular weekly service times',
+  '/leader/church': 'Name, address, sign-in and plan', '/leader/activity': 'Who changed what, and when',
+};
+const page = (label: string, to: string): WsPage => ({ label, to, about: ABOUT[to] });
 const only = <T,>(on: unknown, ...items: T[]) => (on ? items : []);
 
 /**
