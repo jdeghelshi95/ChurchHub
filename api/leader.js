@@ -10,7 +10,7 @@ import { cleanEmail } from './_lib/emailAuth.js';
 import { careBoard, assignLeader, addNote, setRules, setExpected } from './_lib/attendance.js';
 import { cellsBoard, saveCell, removeCell, setCellMember, saveSermon } from './_lib/cells.js';
 import { audit, auditTrail } from './_lib/giving.js';
-import { familiesBoard, adminLink, adminUnlink, mergePeople } from './_lib/family.js';
+import { familiesBoard, adminLink, adminUnlink, mergePeople, mergeFamilies } from './_lib/family.js';
 import { serviceTimes, churchEvents, saveServiceTime, removeServiceTime, saveEvent, removeEvent } from './_lib/churchHome.js';
 import { extraRoles, setExtraRoles, growthBoard, setMilestone, saveEncounter, removeEncounter, joinEncounter, encounterAttended } from './_lib/care.js';
 import { pending as pendingTeams, decide as decideTeam, isTeam, serving as servesOn, TEAM_LIST } from './_lib/teamRequests.js';
@@ -306,6 +306,8 @@ export default route(async (req, res, body) => {
     await updateJson('shirts.json', (s) => { if (body.size) s[personId] = body.size; else delete s[personId]; });
   } else if (action === 'linkFamily') {
     await adminLink(personId, String(body.toPersonId || ''), String(body.relation || ''));
+  } else if (action === 'mergeFamilies') {
+    await mergeFamilies(String(body.keepId || ''), String(body.mergeId || ''));
   } else if (action === 'unlinkFamily') {
     await adminUnlink(personId);
   } else if (action === 'mergePeople') {

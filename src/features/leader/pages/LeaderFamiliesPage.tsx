@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Card, Empty } from '@/components/ui/Card';
 import { Field, Input, Select } from '@/components/ui/Field';
@@ -13,6 +13,7 @@ export function LeaderFamiliesPage() {
   const [q, setQ] = useState('');
   const [link, setLink] = useState({ personId: '', toPersonId: '', relation: 'spouse' });
   const [merge, setMerge] = useState({ keepId: '', mergeId: '' });
+  const [join, setJoin] = useState({ keepId: '', mergeId: '' });
   if (!b) return <Empty>Only an admin can manage families.</Empty>;
   const person = (id: string) => data.people.find((p) => p.id === id);
   const term = q.trim().toLowerCase();
@@ -25,8 +26,25 @@ export function LeaderFamiliesPage() {
     if (!confirm(`Merge ${gone.name} into ${keep.name}?\n\nEverything recorded for the second profile moves to the first: teams, attendance, giving, family and sign-in. The second profile is then hidden. This can’t be undone from the app.`)) return;
     if (await act({ action: 'mergePeople', keepId, mergeId }, 'Profiles merged.')) setMerge({ keepId: '', mergeId: '' });
   };
+  const famLabel = (f: (typeof b.families)[number]) => { const others = f.adults.map((a) => a.name).filter((n) => n !== f.name); return others.length ? `${f.name} (with ${others.join(', ')})` : f.kids.length ? `${f.name} (${f.kids.length} ${f.kids.length === 1 ? 'child' : 'children'})` : f.name; };
+  const famOptions = (skip = '') => b.families.filter((f) => f.id !== skip).map((f) => <option key={f.id} value={f.id}>{famLabel(f)}</option>);
+  const doJoin = async (e: FormEvent) => {
+    e.preventDefault();
+    const keep = b.families.find((f) => f.id === join.keepId), gone = b.families.find((f) => f.id === join.mergeId);
+    if (!keep || !gone) return;
+    if (!confirm(`Put the ${gone.name} family into the ${keep.name} family?\n\nEvery adult and child moves across and the second family is removed. Anyone listed in both is kept once.`)) return;
+    if (await act({ action: 'mergeFamilies', ...join }, 'The two families are now one.')) setJoin({ keepId: '', mergeId: '' });
+  };
   return (
     <div className="grid gap-6">
+      <Card title="Merge two families" description="For a husband and wife who each ended up with a family of their own. Works for any two families, whether or not the adults have signed in. Someone listed in both, like a wife typed in as a pickup adult, is kept once.">
+        <form className="flex flex-wrap items-end gap-3" onSubmit={doJoin}>
+          <div className="min-w-0 flex-1 basis-56"><Field label="Keep this family" htmlFor="jf-k"><Select id="jf-k" required value={join.keepId} onChange={(e) => setJoin({ ...join, keepId: e.target.value })}><option value="">Choose…</option>{famOptions(join.mergeId)}</Select></Field></div>
+          <div className="min-w-0 flex-1 basis-56"><Field label="Move this family into it" htmlFor="jf-m"><Select id="jf-m" required value={join.mergeId} onChange={(e) => setJoin({ ...join, mergeId: e.target.value })}><option value="">Choose…</option>{famOptions(join.keepId)}</Select></Field></div>
+          <Button type="submit" variant="primary">Merge families</Button>
+        </form>
+      </Card>
+
       <Card title="Link two adults" description="Puts the first person into the second person’s family straight away, with no request to accept. If the first person had a family of their own, its children come too.">
         <form className="flex flex-wrap items-end gap-3" onSubmit={async (e) => { e.preventDefault(); if (await act({ action: 'linkFamily', ...link }, 'Linked.')) setLink({ personId: '', toPersonId: '', relation: 'spouse' }); }}>
           <div className="w-56"><Field label="Add" htmlFor="lf-a"><Select id="lf-a" required value={link.personId} onChange={(e) => setLink({ ...link, personId: e.target.value })}><option value="">Choose…</option>{options(link.toPersonId)}</Select></Field></div>

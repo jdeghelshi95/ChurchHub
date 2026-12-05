@@ -138,6 +138,33 @@ export async function inviteLink(pid, email, rel, origin) {
   await sendMail(to, `${fullName(m)} invited you to their family`, `${fullName(m)} invited you to join their family at ${currentOrg().name || 'church'}.\n\nSign up with this email address at ${origin || 'the church app'} and you’ll see the invitation under Profile → My Family. It stays open for 14 days.`);
 }
 
+const tidyKey = (v) => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z]/g, '');
+
+/**
+ * After two families become one, the same person can be listed twice: once typed in as a pickup adult, once as
+ * their own profile. Each adult and each child ends up listed once, and the profile link is kept.
+ */
+async function tidyFamily(c, fid) {
+  const group = (rows, key) => { const g = new Map(); for (const r of rows) { const k = key(r); if (k) g.set(k, [...(g.get(k) || []), r]); } return [...g.values()].filter((x) => x.length > 1); };
+  const adults = await c.q('select id, name, phone, relationship, member_id from guardians where family_id = $1 order by created_at, id', [fid]);
+  for (const g of group(adults, (a) => tidyKey(a.name))) {
+    if (new Set(g.filter((a) => a.member_id).map((a) => a.member_id)).size > 1) continue; // two real people with one name
+    const keep = g.find((a) => a.member_id) || g[0];
+    const rel = g.some((a) => a.relationship === 'parent') ? 'parent' : (g.find((a) => a.relationship !== 'other')?.relationship || 'other');
+    await c.q('update guardians set relationship = $2, phone = coalesce(nullif(phone, \'\'), $3) where id = $1', [keep.id, rel, g.find((a) => a.phone)?.phone || null]);
+    for (const a of g) if (a.id !== keep.id) { await c.q('select repoint_rows($1::regclass, $2, $3)', ['guardians', keep.id, a.id]); await c.q('delete from guardians where id = $1', [a.id]); }
+  }
+  const kids = await c.q('select id, first_name, last_name, birthdate from children where family_id = $1 order by created_at, id', [fid]);
+  const day = (k) => (k.birthdate ? new Date(k.birthdate).toISOString().slice(0, 10) : '');
+  for (const g of group(kids, (k) => tidyKey(`${k.first_name} ${k.last_name || ''}`))) {
+    if (new Set(g.map(day).filter(Boolean)).size > 1) continue; // same name, different birthdays: two children
+    const keep = g[0];
+    const born = g.find((k) => k.birthdate)?.birthdate || null;
+    if (born && !keep.birthdate) await c.q('update children set birthdate = $2 where id = $1', [keep.id, born]);
+    for (const k of g.slice(1)) { await c.q('select repoint_rows($1::regclass, $2, $3)', ['children', keep.id, k.id]); await c.q('delete from children where id = $1', [k.id]); }
+  }
+}
+
 /** Puts a member into a family as one of its adults. If they had a family of their own, its children and adults come too. */
 async function joinFamily(c, familyUuid, target, rel) {
   const C = church();
@@ -154,6 +181,7 @@ async function joinFamily(c, familyUuid, target, rel) {
   const [have] = await c.q('select id from guardians where family_id = $1 and member_id = $2', [familyUuid, target.id]);
   if (!have) await c.q(`insert into guardians (church_id, family_id, legacy_id, member_id, name, phone, relationship) values ($1, $2, $3, $4, $5, $6, $7)`, [C, familyUuid, newId(), target.id, fullName(target), target.phone || null, rel]);
   await c.q('update memberships set family_id = $3 where church_id = $1 and member_id = $2', [C, target.id, familyUuid]);
+  await tidyFamily(c, familyUuid);
 }
 
 /** Accept or decline a request sent to you. Only the person it was sent to can answer. */
@@ -207,6 +235,22 @@ export async function adminUnlink(pid) {
     }
     await c.q('delete from guardians where family_id = $1 and member_id = $2', [fam.id, m.id]);
     await c.q('update memberships set family_id = null where church_id = $1 and member_id = $2 and family_id = $3', [church(), m.id, fam.id]);
+  });
+}
+
+/** An admin joins two households into one: every adult and child of the second moves into the first. */
+export async function mergeFamilies(keepFid, goneFid) {
+  const C = church();
+  const find = async (id) => (await sq('select id, name from families where church_id = $1 and legacy_id = $2', [C, String(id || '')]))[0] || (() => { throw err(404, 'That family isn’t at this church.'); })();
+  const keep = await find(keepFid);
+  const gone = await find(goneFid);
+  if (keep.id === gone.id) throw err(400, 'Pick two different families.');
+  await tx(async (c) => {
+    // The second family's main contact becomes an ordinary adult of the family that's kept.
+    await c.q(`update guardians set relationship = 'other' where family_id = $1 and relationship = 'parent'`, [gone.id]);
+    await c.q('select repoint_rows($1::regclass, $2, $3)', ['families', keep.id, gone.id]);
+    await c.q('delete from families where id = $1', [gone.id]);
+    await tidyFamily(c, keep.id);
   });
 }
 
