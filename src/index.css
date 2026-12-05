@@ -3,7 +3,7 @@
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   /* Fixed heights for the top bar and the phone tab bar, shared by every page. */
-  --nav-h: 7rem; /* the top bar and the view's tab bar under it */
+  --nav-h: 4rem; /* the top bar; wider screens add the view's tab bar under it (see below) */
   --tabbar-h: 4rem;
   --animate-rise: rise .5s cubic-bezier(.2, .8, .2, 1) both;
   --animate-pop: pop .4s cubic-bezier(.3, 1.4, .5, 1) both;
@@ -145,3 +145,5 @@
 .pop-in { animation: pop-in 160ms ease-out; }
 @media (prefers-reduced-motion: reduce) { .pop-in { animation: none; } }
 
+/* From tablet width up the header has two rows: the top bar and the view's tabs. */
+@media (min-width: 48rem) { :root { --nav-h: 7rem; } }

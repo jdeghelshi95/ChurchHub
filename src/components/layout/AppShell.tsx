@@ -68,11 +68,10 @@ export function TopNav() {
   const waiting = useTabCounts();
   const [switching, setSwitching] = useState(false);
   const [finding, setFinding] = useState(false);
-  // Keep the team you're in, and the open tab, in sight when their rows scroll sideways.
+  // Keep the team you're in in sight when the row of team icons scrolls sideways.
   const strip = useRef<HTMLElement>(null);
   useEffect(() => {
     strip.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
-    document.querySelector('header nav[aria-label="Primary"] [aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [ws.id, tab?.to]);
   // Cmd/Ctrl+K opens search from anywhere.
   useEffect(() => {
@@ -105,19 +104,44 @@ export function TopNav() {
           <BrandMark className="size-9 shrink-0" />
           <span className="hidden truncate text-base font-semibold tracking-tight text-gray-900 sm:max-w-44 md:block dark:text-white">{church}</span>
         </Link>
-        {/* Phones: one icon per team, with the one you're in marked. Its pages are in the bar below. */}
+        {/* Phones: one icon per team, with the one you're in marked. Tapping one pops up that team's pages. */}
         <div className="flex min-w-0 flex-1 items-center md:hidden">
-          <nav ref={strip} aria-label="Teams" className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto py-2 pr-1 [scrollbar-width:none]">
+          <PopoverGroup as="nav" ref={strip} aria-label="Teams" className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto py-2 pr-1 [scrollbar-width:none]">
             {list.map((w) => {
               const on = w.id === ws.id;
               return (
-                <Link key={w.id} to={w.tabs[0].to} onClick={() => lastWorkspace.set(w.id)} aria-label={on ? `${w.name} (you’re here)` : w.name} aria-current={on ? 'true' : undefined} title={w.name}
-                  className={cn('relative grid size-11 shrink-0 place-items-center rounded-2xl transition', ring, on ? 'bg-gray-900/5 after:absolute after:inset-x-2.5 after:-bottom-1.5 after:h-1 after:rounded-full after:bg-accent-600 dark:bg-white/10 dark:after:bg-accent-400' : 'opacity-60')}>
-                  <AppIcon icon={w.icon} tint={w.tint} className={on ? 'size-9' : 'size-8'} />
-                </Link>
+                <Popover key={w.id}>
+                  <PopoverButton aria-label={on ? `${w.name} menu (you’re here)` : `${w.name} menu`} aria-current={on ? 'true' : undefined} title={w.name}
+                    className={cn('relative grid size-11 shrink-0 place-items-center rounded-2xl transition data-open:bg-gray-900/10 data-open:opacity-100 dark:data-open:bg-white/15', ring, on ? 'bg-gray-900/5 after:absolute after:inset-x-2.5 after:-bottom-1.5 after:h-1 after:rounded-full after:bg-accent-600 dark:bg-white/10 dark:after:bg-accent-400' : 'opacity-60')}>
+                    <AppIcon icon={w.icon} tint={w.tint} className={on ? 'size-9' : 'size-8'} />
+                  </PopoverButton>
+                  {/* The team's own menu pops up under its icon. */}
+                  <PopoverPanel transition anchor={{ to: 'bottom start', gap: 12, padding: 12 }} className="z-50 max-h-[calc(100dvh-6rem)] w-72 max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-3xl bg-white p-2 shadow-xl ring-1 ring-gray-900/10 transition data-closed:translate-y-1 data-closed:opacity-0 data-enter:duration-150 data-leave:duration-100 dark:bg-gray-800 dark:ring-white/10">
+                    <nav aria-label={`${w.name} pages`}>
+                      <p className="flex items-center gap-2.5 px-2 pt-1.5 pb-2 text-sm font-semibold text-gray-900 dark:text-white"><AppIcon icon={w.icon} tint={w.tint} className="size-7" />{w.name}</p>
+                      {w.tabs.map((x) => {
+                        const pages = x.sub?.flatMap((g) => g.pages) || [];
+                        const item = (to: string, label: string, here: boolean, n = 0) => (
+                          <CloseButton as={Link} key={to} to={to} onClick={() => lastWorkspace.set(w.id)} aria-current={here ? 'page' : undefined} className={cn('flex min-h-11 items-center gap-3 rounded-2xl px-3 text-base font-semibold', ring, here ? 'bg-accent-50 text-accent-700 dark:bg-accent-400/15 dark:text-accent-300' : 'text-gray-900 dark:text-white')}>
+                            <span aria-hidden="true" className={cn('size-2 shrink-0 rounded-full', here ? 'bg-accent-600 dark:bg-accent-300' : 'bg-gray-300 dark:bg-white/20')} />
+                            <span className="min-w-0 flex-1 truncate">{label}</span>
+                            {n > 0 && <span aria-label={`${n} waiting`} className="rounded-full bg-rose-500 px-1.5 py-px text-xs font-semibold text-white">{n}</span>}
+                          </CloseButton>
+                        );
+                        if (pages.length < 2) return item(x.to, x.label, on && x === tab, x.count);
+                        return (
+                          <div key={x.to}>
+                            <p className="px-3 pt-3 pb-1 text-xs font-semibold tracking-wide text-gray-500 uppercase dark:text-gray-400">{x.label}</p>
+                            {pages.map((pg) => item(pg.to, pg.label, on && isOpen(pg.to, pathname, search), waiting[pg.to]))}
+                          </div>
+                        );
+                      })}
+                    </nav>
+                  </PopoverPanel>
+                </Popover>
               );
             })}
-          </nav>
+          </PopoverGroup>
           <button type="button" onClick={() => setSwitching(true)} aria-haspopup="dialog" aria-label="All views, search and colour" className={iconBtn}><Squares2X2Icon aria-hidden="true" className="size-6" /></button>
         </div>
         <div className="flex shrink-0 items-center gap-1 md:ml-auto">
@@ -170,9 +194,8 @@ export function TopNav() {
         </div>
       </div>
       {/* The view's own bar: its tabs and their menus stay in reach on every page. Phones use the bottom tabs. */}
-      <div className={cn('border-t border-gray-100 dark:border-white/5', WASH[ws.tint])}>
+      <div className={cn('hidden border-t border-gray-100 md:block dark:border-white/5', WASH[ws.tint])}>
         <PopoverGroup as="nav" aria-label="Primary" className="mx-auto flex h-12 max-w-[96rem] items-center gap-0.5 overflow-x-auto px-3 [scrollbar-width:none] sm:px-5 lg:px-7">
-          <span className="shrink-0 pr-1.5 pl-1 text-xs font-bold tracking-wide text-gray-500 uppercase md:hidden dark:text-gray-400">{ws.name}</span>
           {ws.tabs.map((x) => {
             const on = x === tab;
             const look = cn('rounded-full px-3 py-2 text-sm font-semibold whitespace-nowrap transition', ring, on ? 'bg-accent-50 text-accent-700 dark:bg-accent-400/15 dark:text-accent-300' : 'text-gray-600 hover:bg-gray-900/5 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-white/10 dark:hover:text-white');
