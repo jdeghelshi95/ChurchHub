@@ -109,7 +109,7 @@ export function TopNav() {
             <span aria-hidden="true" className="absolute -right-0.5 -bottom-0.5 grid size-4.5 place-items-center rounded-full bg-white text-gray-600 shadow ring-1 ring-gray-900/10 dark:bg-gray-700 dark:text-gray-200 dark:ring-white/10"><ChevronDownIcon className="size-3.5" /></span>
           </button>
           <Popover className="min-w-0 flex-1">
-            <PopoverButton aria-label={`${ws.name} menu. You’re on ${here}`} className={cn('group flex h-11 w-full min-w-0 items-center gap-2 rounded-full bg-gray-900/5 pr-3 pl-4 text-left dark:bg-white/10', ring)}>
+            <PopoverButton aria-label={`${ws.name} menu. You’re on ${here}`} className={cn('group flex h-11 w-full min-w-0 items-center gap-2 rounded-full pr-3 pl-4 text-left transition-colors duration-300', WASH[ws.tint].split(' ').filter((c) => !c.includes('shadow')).join(' '), ring)}>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[0.7rem]/3 font-medium text-gray-500 dark:text-gray-400">{ws.name}</span>
                 <span className="block truncate text-sm/5 font-semibold text-gray-900 dark:text-white">{here}</span>
@@ -236,11 +236,11 @@ function Switcher({ open, close, list, active, onSearch, saveTheme }: { open: bo
   const pick = (w: Workspace) => { lastWorkspace.set(w.id); close(); go(w.tabs[0].to); };
   return (
     <Dialog open={open} onClose={close} className="relative z-50">
-      <DialogBackdrop className="fixed inset-0 bg-gray-900/40" />
-      <div className="fixed inset-0 flex items-center justify-center p-4 md:items-start md:justify-end md:pt-18">
-        <DialogPanel className="pop-in max-h-[calc(100dvh-2rem)] w-full max-w-sm overflow-y-auto rounded-3xl bg-white p-5 shadow-2xl ring-1 ring-gray-900/10 md:max-h-[calc(100dvh-6rem)] md:w-[30rem] md:max-w-none dark:bg-gray-900 dark:ring-white/10">
+      <DialogBackdrop transition className="fixed inset-0 bg-gray-900/40 backdrop-blur-xs transition duration-200 data-closed:opacity-0" />
+      <div className="fixed inset-0 flex items-center justify-center p-4">
+        <DialogPanel transition className="max-h-[calc(100dvh-2rem)] w-full max-w-sm overflow-y-auto rounded-3xl bg-white p-5 shadow-2xl ring-1 ring-gray-900/10 transition ease-out data-closed:scale-90 data-closed:opacity-0 data-enter:duration-200 data-leave:duration-150 md:max-w-md dark:bg-gray-900 dark:ring-white/10">
           <div className="flex items-center justify-between">
-            <DialogTitle className="text-lg font-semibold text-gray-900 dark:text-white"><span className="md:hidden">Choose a team</span><span className="max-md:hidden">Workspaces</span></DialogTitle>
+            <DialogTitle className="text-lg font-semibold text-gray-900 dark:text-white">Choose a team</DialogTitle>
             <div className="flex items-center gap-1">
               <button type="button" onClick={onSearch} aria-label="Search" className={cn(iconBtn, 'md:hidden')}><MagnifyingGlassIcon aria-hidden="true" className="size-5" /></button>
               <div className="md:hidden"><ThemePicker save={saveTheme} /></div>
@@ -253,20 +253,19 @@ function Switcher({ open, close, list, active, onSearch, saveTheme }: { open: bo
             return (
               <section key={group} className="mt-4">
                 <h3 className="text-xs font-semibold tracking-wide text-gray-500 uppercase dark:text-gray-400">{group}</h3>
-                <ul className="mt-2 grid grid-cols-3 gap-2 md:grid-cols-2">
+                <ul className="mt-2 grid grid-cols-3 gap-2">
                   {tiles.map((w) => {
                     const on = w.id === active.id;
                     return (
-                      <li key={w.id} className="grid">
-                        <button type="button" onClick={() => pick(w)} aria-current={on ? 'true' : undefined}
-                          className={cn('relative flex items-center gap-2 rounded-2xl p-3 transition max-md:aspect-square max-md:flex-col max-md:justify-center max-md:text-center md:items-start md:gap-3 md:text-left', ring, on ? 'bg-emerald-50 outline-2 -outline-offset-2 outline-emerald-500 dark:bg-emerald-400/10' : 'ring-1 ring-gray-900/10 hover:bg-gray-50 dark:ring-white/10 dark:hover:bg-white/5')}>
+                      <li key={w.id} className="grid min-w-0">
+                        <button type="button" onClick={() => pick(w)} title={w.about} aria-current={on ? 'true' : undefined}
+                          className={cn('relative flex items-center gap-2 rounded-2xl p-3 transition aspect-square flex-col justify-center text-center hover:scale-[1.03] active:scale-95', ring, on ? 'bg-emerald-50 outline-2 -outline-offset-2 outline-emerald-500 dark:bg-emerald-400/10' : 'ring-1 ring-gray-900/10 hover:bg-gray-50 dark:ring-white/10 dark:hover:bg-white/5')}>
                           <AppIcon icon={w.icon} tint={w.tint} className="size-11" />
-                          <span className="min-w-0 md:flex-1">
-                            <span className="flex items-center gap-1.5 text-sm font-semibold text-gray-900 max-md:justify-center dark:text-white">{on && <span aria-hidden="true" className="size-2 rounded-full bg-emerald-500" />}{w.name}{on && <span className="sr-only"> (active)</span>}</span>
-                            <span className="mt-0.5 block text-xs/5 text-gray-500 max-md:hidden dark:text-gray-400">{w.about}</span>
-                            {!on && w.badge && <span className="mt-1.5 inline-block rounded-full bg-gray-900 px-2 py-0.5 text-xs font-semibold text-white dark:bg-white dark:text-gray-900">{w.badge}</span>}
+                          <span className="min-w-0">
+                            <span className="flex items-center gap-1.5 text-sm font-semibold text-gray-900 justify-center dark:text-white"><span className="truncate">{w.name}</span>{on && <span className="sr-only"> (active)</span>}</span>
+                                                        {!on && w.badge && <span className="mt-1.5 inline-block rounded-full bg-gray-900 px-2 py-0.5 text-xs font-semibold text-white dark:bg-white dark:text-gray-900">{w.badge}</span>}
                           </span>
-                          {on && <CheckIcon aria-hidden="true" className="size-5 shrink-0 text-emerald-600 max-md:absolute max-md:top-1.5 max-md:right-1.5 dark:text-emerald-400" />}
+                          {on && <CheckIcon aria-hidden="true" className="size-5 shrink-0 text-emerald-600 absolute top-1.5 right-1.5 dark:text-emerald-400" />}
                         </button>
                       </li>
                     );
