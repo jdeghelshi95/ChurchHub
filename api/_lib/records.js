@@ -442,7 +442,10 @@ async function writeFamily(c, ch, fid, f) {
 }
 async function readFamilyIndex(c, ch) {
   const rows = await c.q(`select phone, legacy_id from families where church_id = $1 and phone <> '' and legacy_id is not null`, [ch.uuid]);
-  return Object.fromEntries(rows.map((r) => [r.phone, r.legacy_id]));
+  // Any adult's own mobile number finds the family too, so a merged-in spouse can still check in with hers.
+  const adults = await c.q(`select right(regexp_replace(g.phone, '\\D', '', 'g'), 10) as phone, f.legacy_id from guardians g join families f on f.id = g.family_id
+    where g.church_id = $1 and f.legacy_id is not null and length(regexp_replace(coalesce(g.phone, ''), '\\D', '', 'g')) >= 10`, [ch.uuid]);
+  return { ...Object.fromEntries(adults.map((r) => [r.phone, r.legacy_id])), ...Object.fromEntries(rows.map((r) => [r.phone, r.legacy_id])) };
 }
 
 /** Check-ins by date: each child's latest that day, with their own pickup code, and the reminders sent to families. */

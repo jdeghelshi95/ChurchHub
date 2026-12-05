@@ -5,7 +5,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, Empty, PageHeader } from '@/components/ui/Card';
 import { ConfirmButton } from '@/components/ui/ConfirmButton';
-import { Input } from '@/components/ui/Field';
+import { Input, Select } from '@/components/ui/Field';
 import { AdultsPanel, KidBadges, KidForm } from '../../shared/FamilyForms';
 import { fmtPhone, roomName } from '../../types';
 import { useKids } from '../KidsContext';
@@ -97,6 +97,7 @@ function FamilyProfile({ id }: { id: string }) {
         {!f.kids.length && <Empty>No children yet.</Empty>}
       </Card>
       <AdultsPanel adults={f.adults} act={famAct} />
+      {isLead && data.families.length > 1 && <MergeFamily into={f} others={data.families.filter((x) => x.id !== f.id)} onMerge={(mergeId) => act({ action: 'famMerge', fid: f.id, mergeId }, 'The two families are now one.')} />}
       {isLead && (
         <ConfirmButton variant="danger" className="justify-self-start" confirmLabel="Tap again to delete this family and its messages"
           onConfirm={() => act({ action: 'famDelete', fid: f.id }, 'Family deleted.').then((ok) => ok && go('/kids/families'))}>
@@ -104,6 +105,24 @@ function FamilyProfile({ id }: { id: string }) {
         </ConfirmButton>
       )}
     </>
+  );
+}
+
+/** Joins another family into this one, for a husband and wife who each ended up with their own profile. */
+function MergeFamily({ into, others, onMerge }: { into: { parent: string }; others: { id: string; parent: string; kids: { name: string }[] }[]; onMerge: (id: string) => Promise<boolean> }) {
+  const [pick, setPick] = useState('');
+  const gone = others.find((x) => x.id === pick);
+  const sorted = [...others].sort((a, b) => a.parent.localeCompare(b.parent));
+  return (
+    <Card title="Merge another family into this one" description="For a husband and wife who each have a family profile. Every adult and child from the other family moves here and the other profile is removed. Anyone listed in both is kept once.">
+      <form className="flex flex-wrap gap-2" onSubmit={async (e) => { e.preventDefault(); if (gone && confirm(`Move the ${gone.parent} family into the ${into.parent} family?\n\nThis can’t be undone.`) && (await onMerge(gone.id))) setPick(''); }}>
+        <Select aria-label="Family to merge into this one" required className="w-auto min-w-0 flex-1 basis-56" value={pick} onChange={(e) => setPick(e.target.value)}>
+          <option value="">Choose the other family…</option>
+          {sorted.map((x) => <option key={x.id} value={x.id}>{x.parent}{x.kids.length ? ` (${x.kids.map((k) => k.name.split(' ')[0]).join(', ')})` : ''}</option>)}
+        </Select>
+        <Button type="submit">Merge families</Button>
+      </form>
+    </Card>
   );
 }
 

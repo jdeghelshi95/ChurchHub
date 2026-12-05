@@ -247,7 +247,7 @@ export async function mergeFamilies(keepFid, goneFid) {
   if (keep.id === gone.id) throw err(400, 'Pick two different families.');
   await tx(async (c) => {
     // The second family's main contact becomes an ordinary adult of the family that's kept.
-    await c.q(`update guardians set relationship = 'other' where family_id = $1 and relationship = 'parent'`, [gone.id]);
+    await c.q(`update guardians g set relationship = 'other', phone = coalesce(nullif(g.phone, ''), f.phone) from families f where f.id = g.family_id and g.family_id = $1 and g.relationship = 'parent'`, [gone.id]);
     await c.q('select repoint_rows($1::regclass, $2, $3)', ['families', keep.id, gone.id]);
     await c.q('delete from families where id = $1', [gone.id]);
     await tidyFamily(c, keep.id);

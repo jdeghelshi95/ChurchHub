@@ -2,6 +2,7 @@ import { personName } from './_lib/names.js';
 import { randomBytes, randomInt, createHash, timingSafeEqual } from 'node:crypto';
 import { load, read, write, updateJson, readFolder, route, hashPin, weakPin, makeToken, tokenId, tokenValid, pinPath, ytId, leaderCodeOk, nextPersonId } from './_lib/store.js';
 import { otherBusy } from './_lib/busy.js';
+import { mergeFamilies } from './_lib/family.js';
 import { LABEL_SIZES, DEFAULT_LABEL_SIZE } from '../shared/labels.js';
 import { codesOn, startCheck, resend, checkCode, leaderCodeFor } from './_lib/textCode.js';
 import { setRecordEmail, recordEmails } from './_lib/accounts.js';
@@ -388,7 +389,7 @@ export default route(async (req, res, body) => {
   }
 
   const manager = staff.level === 'admin' || staff.level === 'lead';
-  const managerOnly = ['setRooms', 'setStaff', 'addStaff', 'setLabel', 'famDelete', 'famEmail', 'approveTeam', 'declineTeam', 'schedMonth', 'schedService', 'schedRemove', 'schedSlot', 'schedFill'];
+  const managerOnly = ['setRooms', 'setStaff', 'addStaff', 'setLabel', 'famDelete', 'famMerge', 'famEmail', 'approveTeam', 'declineTeam', 'schedMonth', 'schedService', 'schedRemove', 'schedSlot', 'schedFill'];
   if (managerOnly.includes(action) && !manager) return bad(res, 403, 'Only a Kids Ministry leader can change this.');
 
   // A parent's text didn't arrive: a leader gives them a one-time code to type in instead.
@@ -417,6 +418,10 @@ export default route(async (req, res, body) => {
     if (taken) return bad(res, 409, 'A family with that number is already on file.');
     await write(famPath(id), { id, parent, phone, adults: [], kids: [], createdAt: new Date().toISOString(), madeBy: staff.name });
     return res.json({ ...(await staffView(staff, people)), newFamily: id });
+  } else if (action === 'famMerge') {
+    const ids = [body.fid, body.mergeId].map((x) => String(x || ''));
+    if (!ids.every((x) => /^[0-9a-f]{12}$/.test(x))) return bad(res, 404, 'Family not found.');
+    try { await mergeFamilies(ids[0], ids[1]); } catch (e) { if (e.status) return bad(res, e.status, e.message); throw e; }
   } else if (action === 'famDelete') {
     const fam = /^[0-9a-f]{12}$/.test(body.fid || '') ? await read(famPath(body.fid)) : null;
     if (!fam?.id) return bad(res, 404, 'Family not found.');
