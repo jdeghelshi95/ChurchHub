@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { Combobox, ComboboxInput, ComboboxOption, ComboboxOptions, Dialog, DialogBackdrop, DialogPanel, DialogTitle, Menu, MenuButton, MenuItem, MenuItems, CloseButton, Popover, PopoverButton, PopoverGroup, PopoverPanel } from '@headlessui/react';
-import { BellIcon, CheckIcon, MagnifyingGlassIcon, XMarkIcon } from '@heroicons/react/24/outline';
+import { BellIcon, CheckIcon, MagnifyingGlassIcon, Squares2X2Icon, XMarkIcon } from '@heroicons/react/24/outline';
 import { ChevronDownIcon } from '@heroicons/react/20/solid';
 import { BrandMark } from '@/components/Logo';
 import { ThemePicker } from '@/components/ThemePicker';
@@ -68,6 +68,12 @@ export function TopNav() {
   const waiting = useTabCounts();
   const [switching, setSwitching] = useState(false);
   const [finding, setFinding] = useState(false);
+  // Keep the team you're in, and the open tab, in sight when their rows scroll sideways.
+  const strip = useRef<HTMLElement>(null);
+  useEffect(() => {
+    strip.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+    document.querySelector('header nav[aria-label="Primary"] [aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [ws.id, tab?.to]);
   // Cmd/Ctrl+K opens search from anywhere.
   useEffect(() => {
     if (!shell) return;
@@ -92,26 +98,28 @@ export function TopNav() {
   const menu = [{ label: 'My Profile', to: '/profile' }, { label: t.giving, to: '/giving' }, ...(data?.access === 'admin' ? [{ label: t.settings, to: '/leader/church' }] : [])];
   const signOut = () => { signOutEverywhere(); location.assign('/'); };
   // Where you are, in a few words: the open page of the open tab.
-  const openPage = tab?.sub?.flatMap((g) => g.pages).find((pg) => isOpen(pg.to, pathname, search));
-  const here = tab ? (openPage && openPage.label !== tab.label ? `${tab.label} · ${openPage.label}` : tab.label) : ws.name;
-  const count = ws.tabs.reduce((n, x) => n + (x.count || 0) + (x.sub?.flatMap((g) => g.pages).reduce((m, pg) => m + (waiting[pg.to] || 0), 0) || 0), 0);
   return (
     <header className="pt-safe sticky top-0 z-40 border-b border-gray-200 bg-white/85 backdrop-blur-xl dark:border-white/10 dark:bg-gray-900/85 print:hidden">
       <div className="mx-auto flex h-16 max-w-[96rem] items-center gap-2 px-4 sm:gap-3 sm:px-6 lg:px-8">
-        <Link to="/" className={cn('flex min-w-0 shrink items-center gap-2.5 rounded-lg', ring)}>
+        <Link to="/" className={cn('min-w-0 shrink items-center gap-2.5 rounded-lg', list.length > 1 ? 'hidden md:flex' : 'flex', ring)}>
           <BrandMark className="size-9 shrink-0" />
           <span className="hidden truncate text-base font-semibold tracking-tight text-gray-900 sm:max-w-44 md:block dark:text-white">{church}</span>
         </Link>
-        {/* Phones: one button that says where you are and opens the one menu for everything. */}
-        <button type="button" onClick={() => setSwitching(true)} aria-haspopup="dialog" aria-label={`Menu. You’re in ${ws.name}, ${here}`} className={cn('flex h-11 min-w-0 flex-1 items-center gap-2 rounded-full bg-gray-900/5 pr-3 pl-1.5 text-left md:hidden dark:bg-white/10', ring)}>
-          <AppIcon icon={ws.icon} tint={ws.tint} className="size-8" />
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-[0.7rem]/3 font-medium text-gray-500 dark:text-gray-400">{ws.name}</span>
-            <span className="block truncate text-sm/5 font-semibold text-gray-900 dark:text-white">{here}</span>
-          </span>
-          {count > 0 && <span aria-hidden="true" className="rounded-full bg-rose-500 px-1.5 py-px text-xs font-semibold text-white">{count}</span>}
-          <ChevronDownIcon aria-hidden="true" className="size-5 shrink-0 text-gray-500" />
-        </button>
+        {/* Phones: one icon per team, with the one you're in marked. Its pages are in the bar below. */}
+        <div className="flex min-w-0 flex-1 items-center md:hidden">
+          <nav ref={strip} aria-label="Teams" className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto py-2 pr-1 [scrollbar-width:none]">
+            {list.map((w) => {
+              const on = w.id === ws.id;
+              return (
+                <Link key={w.id} to={w.tabs[0].to} onClick={() => lastWorkspace.set(w.id)} aria-label={on ? `${w.name} (you’re here)` : w.name} aria-current={on ? 'true' : undefined} title={w.name}
+                  className={cn('relative grid size-11 shrink-0 place-items-center rounded-2xl transition', ring, on ? 'bg-gray-900/5 after:absolute after:inset-x-2.5 after:-bottom-1.5 after:h-1 after:rounded-full after:bg-accent-600 dark:bg-white/10 dark:after:bg-accent-400' : 'opacity-60')}>
+                  <AppIcon icon={w.icon} tint={w.tint} className={on ? 'size-9' : 'size-8'} />
+                </Link>
+              );
+            })}
+          </nav>
+          <button type="button" onClick={() => setSwitching(true)} aria-haspopup="dialog" aria-label="All views, search and colour" className={iconBtn}><Squares2X2Icon aria-hidden="true" className="size-6" /></button>
+        </div>
         <div className="flex shrink-0 items-center gap-1 md:ml-auto">
           <button type="button" onClick={() => setFinding(true)} aria-label="Search (Ctrl+K)" className={cn(iconBtn, 'max-md:hidden xl:flex xl:w-auto xl:gap-2 xl:rounded-full xl:bg-gray-900/5 xl:px-3 xl:text-sm xl:text-gray-500 dark:xl:bg-white/10 dark:xl:text-gray-400')}>
             <MagnifyingGlassIcon aria-hidden="true" className="size-5" /><span className="hidden xl:flex xl:items-center xl:gap-2">Search<kbd className="rounded bg-white px-1.5 text-xs font-medium text-gray-500 ring-1 ring-gray-900/10 dark:bg-white/10 dark:text-gray-300 dark:ring-white/10">⌘K</kbd></span>
@@ -162,8 +170,9 @@ export function TopNav() {
         </div>
       </div>
       {/* The view's own bar: its tabs and their menus stay in reach on every page. Phones use the bottom tabs. */}
-      <div className={cn('hidden border-t border-gray-100 md:block dark:border-white/5', WASH[ws.tint])}>
-        <PopoverGroup as="nav" aria-label="Primary" className="mx-auto flex h-12 max-w-[96rem] items-center gap-0.5 overflow-x-auto px-3 sm:px-5 lg:px-7">
+      <div className={cn('border-t border-gray-100 dark:border-white/5', WASH[ws.tint])}>
+        <PopoverGroup as="nav" aria-label="Primary" className="mx-auto flex h-12 max-w-[96rem] items-center gap-0.5 overflow-x-auto px-3 [scrollbar-width:none] sm:px-5 lg:px-7">
+          <span className="shrink-0 pr-1.5 pl-1 text-xs font-bold tracking-wide text-gray-500 uppercase md:hidden dark:text-gray-400">{ws.name}</span>
           {ws.tabs.map((x) => {
             const on = x === tab;
             const look = cn('rounded-full px-3 py-2 text-sm font-semibold whitespace-nowrap transition', ring, on ? 'bg-accent-50 text-accent-700 dark:bg-accent-400/15 dark:text-accent-300' : 'text-gray-600 hover:bg-gray-900/5 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-white/10 dark:hover:text-white');
